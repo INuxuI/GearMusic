@@ -9,7 +9,6 @@
 
 <br/>
 
-<img src="./.github/assets/album.png" alt="Liner Album Page" width="100%" />
 
 </div>
 
