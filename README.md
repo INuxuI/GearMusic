@@ -5,7 +5,7 @@
 **Modern desktop music streaming player with syllable-synced lyrics and reactive dynamic visuals.**
 
 
- • [Getting Started](#getting-started) • [Building](#building) • [Docs](#docs) • [Contributing](#contributing) • [License](#license)
+ • [Getting Started](#getting-started) • 
 
 <br/>
 
