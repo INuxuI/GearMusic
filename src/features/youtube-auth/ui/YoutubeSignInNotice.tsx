@@ -62,7 +62,7 @@ export default function YoutubeSignInNotice() {
             <p className="mt-[8px] text-label leading-[1.45] text-text-secondary">
               {syncing
                 ? t("youtube_auth.sync_description") ||
-                  "Sign in with your Google/YouTube account to show your playlists in Liner and keep them in sync."
+                  "Sign in with your Google/YouTube account to show your playlists in GearMusic and keep them in sync."
                 : t("youtube_auth.description") ||
                   "YouTube blocks audio streams without sign-in (BotGuard check). Signing in with your Google/YouTube account confirms you are a real listener and lifts the limits."}
             </p>

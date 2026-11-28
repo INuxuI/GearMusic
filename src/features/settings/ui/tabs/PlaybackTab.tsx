@@ -131,8 +131,8 @@ export function PlaybackTab({ searchQuery }: { searchQuery?: string }) {
       typeof window.linerElectron?.getLaunchAtLogin === "function" ? (
         <SettingSection label="General">
           <SettingRow
-            title="Open Liner at startup"
-            description="Start Liner automatically when Windows starts."
+            title="Open GearMusic at startup"
+            description="Start GearMusic automatically when Windows starts."
             control={
               <ToggleSwitch
                 checked={launchAtLogin.enabled}

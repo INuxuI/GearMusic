@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { Link } from "react-router-dom";
-import logo from "@/assets/logo.svg";
+import appIcon from "@/assets/app-icon.png";
 import { SidebarLibrary } from "./SidebarLibrary";
 import { SidebarNavItems } from "./SidebarNavItems";
 import { SidebarSettingsButton } from "./SidebarSettingsButton";
@@ -19,15 +19,15 @@ function Sidebar({ searchOpen, onSearchToggle }: SidebarProps) {
         <nav className="shrink-0 flex flex-col items-center gap-[20px] py-[16px]">
           <Link
             to="/"
-            title="Liner"
+            title="GearMusic"
             className="flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
           >
             <img
-              src={logo}
-              alt="Liner"
-              width={30}
+              src={appIcon}
+              alt="GearMusic"
+              width={23}
               height={23}
-              className="h-[23px] w-auto object-contain theme-logo invert dark:invert-0 select-none"
+              className="h-[23px] w-[23px] object-contain select-none"
               draggable={false}
             />
           </Link>

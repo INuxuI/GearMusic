@@ -2,10 +2,7 @@ import { useCallback, useState } from "react";
 import { api, toClientTrack } from "@/shared/api";
 import { linerDb } from "@/shared/storage";
 import type { Track } from "@/shared/types";
-import {
-  notifyLibraryChanged,
-  evictPlaylistFromCache,
-} from "./usePlaylists";
+import { notifyLibraryChanged, evictPlaylistFromCache } from "./usePlaylists";
 import { setTrackLiked, toggleTrackLike } from "./useLikedTracks";
 import {
   useLocalPlaylistsStore,
@@ -114,9 +111,7 @@ export function useAddPlaylistTracks() {
           });
         }
         const resolved = await resolveTrack(trackId, track);
-        useLocalPlaylistsStore
-          .getState()
-          .addTracks(playlistId, [resolved]);
+        useLocalPlaylistsStore.getState().addTracks(playlistId, [resolved]);
         return;
       }
       return api.addPlaylistTrack(playlistId, trackId);
@@ -154,12 +149,7 @@ export function useReorderPlaylistTracks() {
           .reorderTracks(playlistId, itemId, beforeItemId);
         return;
       }
-      return api.movePlaylistItem(
-        playlistId,
-        itemId,
-        beforeItemId,
-        1,
-      );
+      return api.movePlaylistItem(playlistId, itemId, beforeItemId, 1);
     },
   );
 }
@@ -246,8 +236,7 @@ export function useRemoveExternalItem() {
 }
 
 type TrackMutationInput =
-  | string
-  | { trackId: string; track?: Track; [key: string]: unknown };
+  string | { trackId: string; track?: Track; [key: string]: unknown };
 
 const trackIdFrom = (input: TrackMutationInput) =>
   typeof input === "string" ? input : input.trackId;

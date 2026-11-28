@@ -103,10 +103,7 @@ export async function captureYoutubeLikedOrder(): Promise<void> {
   const id = getAccountId();
   useLikedOrderStore
     .getState()
-    .setOrder(
-      id === "local" ? null : id,
-      buildLikedOrderKeys(details.tracks),
-    );
+    .setOrder(id === "local" ? null : id, buildLikedOrderKeys(details.tracks));
 }
 
 /**

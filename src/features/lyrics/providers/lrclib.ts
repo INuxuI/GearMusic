@@ -89,7 +89,10 @@ function scoreRow(
 
   if (wantedArtist) {
     if (rowArtist === wantedArtist) score += 4;
-    else if (rowArtist.includes(wantedArtist) || wantedArtist.includes(rowArtist))
+    else if (
+      rowArtist.includes(wantedArtist) ||
+      wantedArtist.includes(rowArtist)
+    )
       score += 2;
     else score -= 3;
   }
@@ -136,9 +139,12 @@ async function search(
     throw Object.assign(new Error("LRCLIB rate limited"), { status: 429 });
   }
   if (!response.ok) {
-    throw Object.assign(new Error(`LRCLIB search failed (${response.status})`), {
-      status: response.status,
-    });
+    throw Object.assign(
+      new Error(`LRCLIB search failed (${response.status})`),
+      {
+        status: response.status,
+      },
+    );
   }
   const data = (await response.json()) as unknown;
   return Array.isArray(data) ? (data as LrclibRow[]) : [];

@@ -25,10 +25,7 @@ export {
   type LyricsWord,
   type SyncedLine,
 } from "./hooks/useLyricsAnimator";
-export {
-  fetchLrclibLyrics,
-  type LrclibLyricsResult,
-} from "./providers/lrclib";
+export { fetchLrclibLyrics, type LrclibLyricsResult } from "./providers/lrclib";
 export { LyricsProviderIsland } from "./ui/LyricsProviderIsland";
 export {
   LyricsCanvasRenderer,

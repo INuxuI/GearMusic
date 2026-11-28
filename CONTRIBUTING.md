@@ -1,10 +1,10 @@
-# Contributing to Liner
+﻿# Contributing to GearMusic
 
-This file is for people sending a change to [tryliner/desktop](https://github.com/tryliner/desktop). Setup for just running the app is in the [README](./README.md).
+This file is for people sending a change to [INuxuI/GearMusic](https://github.com/INuxuI/GearMusic). Setup for just running the app is in the [README](./README.md).
 
-Read [LICENSE](./LICENSE) before you open a pull request. Liner is source-available. It is not an open-source license. You may fork and modify the code in order to send a fix, a feature, or a docs change back to this repository. You may not publish a competing app, ship your own installer, or lift the signer, lyrics, shader, or interface work into another product. Sending a pull request gives the maintainers the rights described in section 3 of the license, including the right to ship your change inside Liner.
+Read [LICENSE](./LICENSE) before you open a pull request. GearMusic is source-available. It is not an open-source license. You may fork and modify the code in order to send a fix, a feature, or a docs change back to this repository. You may not publish a competing app, ship your own installer, or lift the signer, lyrics, shader, or interface work into another product. Sending a pull request gives the maintainers the rights described in section 3 of the license, including the right to ship your change inside GearMusic.
 
-Questions and bug reports go in [issues](https://github.com/tryliner/desktop/issues). Longer design talk can go in [discussions](https://github.com/tryliner/desktop/discussions).
+Questions and bug reports go in [issues](https://github.com/INuxuI/GearMusic/issues). Longer design talk can go in [discussions](https://github.com/INuxuI/GearMusic/discussions) or on the [Discord server](https://discord.gg/gearud).
 
 ## What to send
 
@@ -22,7 +22,7 @@ Search the issue list first. If it is already open, add what you know there.
 
 If you open a new issue, include:
 
-- Liner version (the app version, or the commit you built)
+- GearMusic version (the app version, or the commit you built)
 - Operating system
 - What you did
 - What you expected
@@ -32,12 +32,12 @@ A screen recording or a log line helps. A report that cannot be repeated is hard
 
 ## Set up
 
-You need Node.js 20 or newer, and pnpm or Bun. The lockfile is pnpm's.
+You need Node.js 22 or newer, and pnpm or Bun. The lockfile is pnpm's.
 
 ```bash
-git clone https://github.com/YOUR_NAME/desktop.git
-cd desktop
-git remote add upstream https://github.com/tryliner/desktop.git
+git clone https://github.com/YOUR_NAME/GearMusic.git
+cd GearMusic
+git remote add upstream https://github.com/INuxuI/GearMusic.git
 pnpm install
 pnpm dev
 ```
@@ -46,7 +46,7 @@ pnpm dev
 
 ### Simulating outages
 
-Set `LINER_SIMULATE` before `pnpm dev`, or put it in `.env.local`, to test how the app behaves when YouTube or Liner's servers fail. Packaged builds ignore it.
+Set `LINER_SIMULATE` before `pnpm dev`, or put it in `.env.local`, to test how the app behaves when YouTube or GearMusic's servers fail. Packaged builds ignore it.
 
 | Value             | Effect                                                                                                                 |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
@@ -56,7 +56,7 @@ Set `LINER_SIMULATE` before `pnpm dev`, or put it in `.env.local`, to test how t
 | `liner-timeout`   | Requests to `*.tryliner.fun` and `VITE_API_URL` hang until the caller gives up.                                        |
 | `liner-down`      | Requests to `*.tryliner.fun` and `VITE_API_URL` fail at once.                                                          |
 
-Combine values with commas, for example `LINER_SIMULATE=liner-down,youtube-blocked`. `LINER_SIMULATE_COUNTRY=RU` makes the network probe report that country, which the "YouTube isn't available in …" modal names. To test the device-offline modal, open DevTools (`Ctrl+Shift+I`), choose Network, then Offline, or turn off Wi-Fi. The switch lives in `electron/netsim/` and cancels matching requests in the default session, so renderer fetches, `<audio>` streams and main-process `net.fetch` calls all see the failure. Node `fetch` calls in the main process, such as the bundle updater, are not affected.
+Combine values with commas, for example `LINER_SIMULATE=liner-down,youtube-blocked`. `LINER_SIMULATE_COUNTRY=RU` makes the network probe report that country, which the "YouTube isn't available in â€¦" modal names. To test the device-offline modal, open DevTools (`Ctrl+Shift+I`), choose Network, then Offline, or turn off Wi-Fi. The switch lives in `electron/netsim/` and cancels matching requests in the default session, so renderer fetches, `<audio>` streams and main-process `net.fetch` calls all see the failure. Node `fetch` calls in the main process, such as the bundle updater, are not affected.
 
 Packaging is optional. You only need it when the change is in the installer or the packaged window:
 
@@ -117,7 +117,7 @@ docs: add a contributing guide
 
 The subject is the scope and the result, not a diary of the edit. Small commits on the branch are fine. Maintainers may squash when they merge.
 
-Push the branch to your fork and open the pull request against `tryliner/desktop` `main`. A draft is the right state when you still want a look before it is ready for review.
+Push the branch to your fork and open the pull request against `INuxuI/GearMusic` `main`. A draft is the right state when you still want a look before it is ready for review.
 
 Use this shape. It is the shape of pull requests that have been merged here.
 

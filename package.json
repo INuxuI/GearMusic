@@ -1,15 +1,16 @@
 {
-  "name": "@liner/client",
-  "version": "0.1.1",
+  "name": "@gearmusic/client",
+  "version": "0.1.2",
   "type": "module",
   "private": true,
   "packageManager": "pnpm@12.18.0",
-  "description": "Liner Music Player",
+  "description": "GearMusic Music Player",
+  "productName": "GearMusic",
   "author": {
     "name": "hkamori",
     "email": "dev@tryliner.fun"
   },
-  "desktopName": "liner",
+  "desktopName": "gearmusic",
   "main": "dist-electron/main.js",
   "scripts": {
     "dev": "vite",
@@ -38,8 +39,8 @@
   },
   "build": {
     "appId": "com.hkamori.liner",
-    "productName": "Liner",
-    "executableName": "liner",
+    "productName": "GearMusic",
+    "executableName": "GearMusic",
     "artifactName": "${productName}-${version}-${arch}.${ext}",
     "publish": {
       "provider": "github",
@@ -52,8 +53,9 @@
     },
     "protocols": [
       {
-        "name": "Liner",
+        "name": "GearMusic",
         "schemes": [
+          "gearmusic",
           "liner"
         ]
       }
@@ -64,7 +66,7 @@
       "native/snap-preview/build/Release/snap_preview.node"
     ],
     "linux": {
-      "executableName": "liner",
+      "executableName": "gearmusic",
       "syncDesktopName": true,
       "maintainer": "hkamori <dev@tryliner.fun>",
       "icon": "build/icons",
@@ -75,21 +77,21 @@
       "category": "Audio"
     },
     "deb": {
-      "packageName": "liner",
-      "artifactName": "liner_${version}_${arch}.${ext}"
+      "packageName": "gearmusic",
+      "artifactName": "gearmusic_${version}_${arch}.${ext}"
     },
     "appImage": {
-      "artifactName": "Liner-${version}.${ext}"
+      "artifactName": "GearMusic-${version}.${ext}"
     },
     "win": {
-      "executableName": "liner",
+      "executableName": "GearMusic",
       "icon": "build/icon.ico",
       "target": [
         "nsis"
       ]
     },
     "nsis": {
-      "artifactName": "Liner-Setup-${version}.${ext}",
+      "artifactName": "GearMusic-Setup-${version}.${ext}",
       "allowToChangeInstallationDirectory": true,
       "oneClick": false
     },

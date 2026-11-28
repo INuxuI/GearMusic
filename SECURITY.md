@@ -1,9 +1,9 @@
-# Security
+﻿# Security
 
 ## Reporting a vulnerability
 
 Please don't open a public issue for security problems. Report them privately through
-[GitHub security advisories](https://github.com/tryliner/desktop/security/advisories/new)
+[GitHub security advisories](https://github.com/INuxuI/GearMusic/security/advisories/new)
 or by email to dev@tryliner.fun.
 
 Include what you found, how to reproduce it, and which version you tested. We'll reply

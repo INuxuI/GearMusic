@@ -1,6 +1,6 @@
-# Publier une mise à jour de Liner
+# Publier une mise à jour de GearMusic
 
-Ce document décrit le système de mise à jour GitHub Releases de Liner.
+Ce document décrit le système de mise à jour GitHub Releases de GearMusic.
 Objectif : publier une version, la voir arriver dans l'app installée, puis
 installer la mise à jour sans intervention manuelle.
 
@@ -10,9 +10,9 @@ installer la mise à jour sans intervention manuelle.
    (`build.publish`).
 2. Un tag `v<version>` déclenche GitHub Actions.
 3. GitHub construit l'installateur Windows et publie une release avec :
-   - `Liner-Setup-<version>.exe`
+   - `GearMusic-Setup-<version>.exe`
    - `latest.yml`
-   - `Liner-Setup-<version>.exe.blockmap`
+   - `GearMusic-Setup-<version>.exe.blockmap`
 4. L'app installée lit `latest.yml`, compare les versions, télécharge et
    lance l'installateur.
 
@@ -29,42 +29,28 @@ mise à jour. Ne publie jamais uniquement le `.exe` à la main.
 ## Règles de version
 
 - `package.json` est la seule source de vérité.
-- Le tag doit correspondre exactement à la version : version `0.1.1` → tag
-  `v0.1.1`.
+- Le tag doit correspondre exactement à la version : version `0.1.2` → tag
+  `v0.1.2`.
 - Le workflow vérifie cette correspondance et échoue sinon.
 - L'app refuse les downgrades (`allowDowngrade = false`). Une version plus
   ancienne ne sera jamais proposée.
 
-## Première release (0.1.0)
+## Première installation
 
-La version installée actuelle peut être supérieure (0.2.12). Dans ce cas, la
-0.1.0 ne sera **pas** proposée automatiquement : il faut l'installer à la main
-une première fois.
+La version installée peut être plus récente que la première release publiée
+(par exemple une 0.2.12 locale face à une 0.1.0). Dans ce cas, la 0.1.0 ne sera
+**pas** proposée automatiquement : il faut l'installer à la main une première
+fois.
 
-```powershell
-# 1. Vérifier la version
-node -p "require('./package.json').version"   # 0.1.0
+Depuis la 0.1.2, l'app migre automatiquement son dossier de données de
+`%APPDATA%\@liner\client` (ou `%APPDATA%\Liner`) vers
+`%APPDATA%\GearMusic`. Ferme l'ancienne app avant de lancer la nouvelle pour
+que la migration puisse déplacer les fichiers.
 
-# 2. Commit et tag
-git add -A
-git commit -m "chore: release 0.1.0"
-git tag v0.1.0
-
-# 3. Pousser le code et le tag
-git push -u origin main
-git push origin v0.1.0
-```
-
-GitHub Actions construit et publie la release. Suivre l'avancement dans
-l'onglet **Actions** du dépôt.
-
-Ensuite, installer manuellement la 0.1.0 depuis la release GitHub, par-dessus
-l'ancienne version. Les données utilisateur sont conservées.
-
-## Release suivante (exemple 0.1.1)
+## Publier une release
 
 ```powershell
-pnpm version patch          # passe à 0.1.1, crée le commit et le tag v0.1.1
+pnpm version patch          # passe à la version suivante, crée le commit et le tag
 git push --follow-tags      # pousse le commit et le tag
 ```
 
@@ -73,13 +59,28 @@ Ou manuellement :
 ```powershell
 # modifier "version" dans package.json
 git add package.json
-git commit -m "chore: release 0.1.1"
-git tag v0.1.1
+git commit -m "chore: release 0.1.2"
+git tag v0.1.2
 git push --follow-tags
 ```
 
 Le tag déclenche le workflow. La release est publiée automatiquement (pas en
 brouillon, pas en prerelease).
+
+### Ce que fait le workflow
+
+1. Vérifie que le tag et `package.json` ont la même version.
+2. Compile l'addon natif, le renderer et le processus principal.
+3. Lance `electron-builder --win --publish always` (installeur, `latest.yml`,
+   blockmap).
+4. Vérifie les fichiers produits.
+5. **Finalise la release** : supprime les doublons éventuels créés par
+   electron-builder, garde la release complète (celle qui contient
+   `latest.yml`) et y ajoute les notes de version (liste des commits depuis le
+   tag précédent).
+
+La finalisation passe par l'API GitHub (`Invoke-RestMethod`), pas par `gh`, pour
+rester fiable sur les runners Windows.
 
 ## Vérifier le parcours de mise à jour
 
@@ -110,6 +111,9 @@ Remove-Item Env:GH_TOKEN
 `--publish always` publie l'exe, `latest.yml` et le blockmap. Sans
 `--publish always`, rien n'est envoyé sur GitHub.
 
+Si la publication locale crée plusieurs releases pour le même tag, garde celle
+qui contient `latest.yml` et supprime les autres dans l'onglet **Releases**.
+
 ## Vérifier `app-update.yml`
 
 Après un build, le fichier généré doit pointer vers le bon dépôt :
@@ -124,8 +128,13 @@ Attendu :
 owner: INuxuI
 repo: GearMusic
 provider: github
-updaterCacheDirName: "@linerclient-updater"
+updaterCacheDirName: "@gearmusicclient-updater"
 ```
+
+`updaterCacheDirName` est calculé à partir du nom du paquet. C'est un
+identifiant interne, pas un nom visible. L'ancien dossier
+`%LOCALAPPDATA%\@linerclient-updater` n'est plus utilisé et peut être supprimé
+pour libérer de l'espace.
 
 Si l'owner ou le repo est faux, l'app cherchera les mises à jour au mauvais
 endroit.
@@ -143,7 +152,7 @@ utilise `minAppVersion` dans le manifeste du bundle.
 ## Rollback
 
 - **Solution recommandée** : publier une version supérieure avec le correctif
-  (ex. 0.1.2). `latest.yml` pointera vers elle.
+  (ex. 0.1.3). `latest.yml` pointera vers elle.
 - **Arrêter les nouvelles propositions** : passer la mauvaise release en
   prerelease ou en brouillon. GitHub `/releases/latest` ignore ces releases.
   Les clients qui ont déjà téléchargé la mauvaise version peuvent encore
@@ -178,14 +187,14 @@ doit construire sa réputation au fil des téléchargements.
 
 ## Dépannage
 
-| Symptôme                              | Cause probable                                                   | Action                                                             |
-| ------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------ |
-| « No published versions on GitHub »   | Aucune release publiée, ou uniquement des brouillons/prereleases | Publier une release stable (`releaseType: release`)                |
-| « Cannot find latest.yml »            | Release sans `latest.yml`                                        | Relancer `electron-builder --publish always` ou ajouter le fichier |
-| « Tag does not match package.json »   | Tag et version différents                                        | Corriger le tag ou `package.json`                                  |
-| Erreur réseau au démarrage            | Hors ligne ou proxy                                              | L'app log l'erreur sans crash ; réessayer plus tard                |
-| La mise à jour n'est pas proposée     | Version installée plus récente                                   | Comportement normal : downgrade bloqué                             |
-| Le build CI échoue sur le addon natif | Outils C++ indisponibles                                         | Vérifier `pnpm native:build` sur `windows-latest`                  |
+| Symptôme                              | Cause probable                                                   | Action                                                           |
+| ------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------- |
+| « No published versions on GitHub »   | Aucune release publiée, ou uniquement des brouillons/prereleases | Publier une release stable (`releaseType: release`)              |
+| « Cannot find latest.yml »            | Release sans `latest.yml`                                        | Relancer le workflow ; la finalisation garde la release complète |
+| « Tag does not match package.json »   | Tag et version différents                                        | Corriger le tag ou `package.json`                                |
+| Erreur réseau au démarrage            | Hors ligne ou proxy                                              | L'app log l'erreur sans crash ; réessayer plus tard              |
+| La mise à jour n'est pas proposée     | Version installée plus récente                                   | Comportement normal : downgrade bloqué                           |
+| Le build CI échoue sur le addon natif | Outils C++ indisponibles                                         | Vérifier `pnpm native:build` sur `windows-latest`                |
 
 ## Sécurité
 

@@ -28,7 +28,7 @@ export function SettingsUserFooter({ onClose }: SettingsUserFooterProps) {
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-[2px] font-sans">
           <span className="truncate text-body leading-[16px] font-[500] text-text-primary">
-            {nickname ?? "Liner"}
+            {nickname ?? "GearMusic"}
           </span>
           <span className="truncate text-caption leading-[15px] text-text-tertiary">
             {user

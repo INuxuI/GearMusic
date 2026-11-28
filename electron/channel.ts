@@ -1,4 +1,5 @@
 import path from "node:path";
+import fs from "node:fs";
 import type { App } from "electron";
 
 declare const __LINER_CHANNEL__: string;
@@ -15,6 +16,16 @@ export const FORCE_LOCAL_RENDERER =
 
 export function useChannelData(app: App): void {
   if (IS_STAGING) {
-    app.setPath("userData", path.join(app.getPath("appData"), "Liner Staging"));
+    const appData = app.getPath("appData");
+    const target = path.join(appData, "GearMusic Staging");
+    const legacy = path.join(appData, "Liner Staging");
+    if (!fs.existsSync(target) && fs.existsSync(legacy)) {
+      try {
+        fs.renameSync(legacy, target);
+      } catch {
+        // Start with a fresh staging profile if the move is not possible.
+      }
+    }
+    app.setPath("userData", target);
   }
 }

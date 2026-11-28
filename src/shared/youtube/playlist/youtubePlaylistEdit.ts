@@ -87,7 +87,7 @@ export async function addVideoToYoutubePlaylist(
   }
 
   console.error(
-    "[Liner] YouTube playlist edit failed for all profiles:",
+    "[GearMusic] YouTube playlist edit failed for all profiles:",
     attempts.join(" | "),
   );
   throw lastError instanceof Error

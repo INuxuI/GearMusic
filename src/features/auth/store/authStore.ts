@@ -5,10 +5,7 @@ import {
   registerSignOutTask,
   runSignOutTasks,
 } from "@/shared/api/signOutTasks";
-import type {
-  AuthUser,
-  PublicUser,
-} from "@/shared/contracts/auth";
+import type { AuthUser, PublicUser } from "@/shared/contracts/auth";
 import type { UpdateProfileInput } from "@/shared/contracts/users";
 import { getSupabase } from "@/features/social/supabase";
 import { rehydrateAccountData } from "@/features/social/accountData";
@@ -68,7 +65,7 @@ function accountName(user: SupabaseUser, profile?: ProfileRow | null): string {
     (user.user_metadata?.display_name as string | undefined)?.trim() ||
     (user.user_metadata?.username as string | undefined)?.trim() ||
     user.email?.split("@")[0] ||
-    "Liner"
+    "GearMusic"
   );
 }
 
@@ -272,7 +269,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (patch.avatarUrl !== undefined) row.avatar_url = patch.avatarUrl;
     if (patch.bio !== undefined) row.bio = patch.bio;
     if (patch.isPublic !== undefined) row.is_public = patch.isPublic;
-    if (patch.showActivity !== undefined) row.show_activity = patch.showActivity;
+    if (patch.showActivity !== undefined)
+      row.show_activity = patch.showActivity;
     if (patch.showHistory !== undefined) row.show_history = patch.showHistory;
     if (patch.showLikedTracks !== undefined)
       row.show_liked_tracks = patch.showLikedTracks;
@@ -382,8 +380,7 @@ export function authErrorMessage(error: unknown): string {
     return "Confirme ton email avant de te connecter.";
   if (code === "rate_limit")
     return "Trop de tentatives. Réessaie dans quelques instants.";
-  if (code === "server_unavailable")
-    return "Impossible de joindre le serveur.";
+  if (code === "server_unavailable") return "Impossible de joindre le serveur.";
   return error instanceof Error
     ? error.message
     : "Une erreur est survenue. Réessaie.";

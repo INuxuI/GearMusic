@@ -38,7 +38,7 @@ export async function signInSpotify(clientId: string): Promise<SpotifySession> {
   const api = bridge();
   if (!api) {
     throw new Error(
-      "Spotify connection is not available — restart Liner completely.",
+      "Spotify connection is not available — restart GearMusic completely.",
     );
   }
   const session = await api.signIn(clientId);

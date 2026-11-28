@@ -1,6 +1,6 @@
-# Design guidelines
+﻿# Design guidelines
 
-How Liner looks and moves, and why. Read this before a UI change. The code rules in
+How GearMusic looks and moves, and why. Read this before a UI change. The code rules in
 [AGENTS.md](../AGENTS.md) still apply: Tailwind v4, `cn()` for conditional classes, theme
 tokens instead of raw hex, shared primitives from `@/shared/ui`.
 
@@ -60,7 +60,7 @@ as one surface):
 - Type scale: `text-caption` 12px, `text-body` 13px, `text-label` 14px (row and card titles, labels), `text-title` 15px, `text-heading`
   18px. Prefer these over `text-[Npx]`.
 - Body and list rows: 14px / 500 for titles, `text-body` tertiary for the second line.
-- Toast: 13px / 600 message, 12.5px tertiary description after a `·`.
+- Toast: 13px / 600 message, 12.5px tertiary description after a `Â·`.
 
 ## Shape
 
@@ -96,14 +96,14 @@ as one surface):
   `src/features/settings/ui/controls.tsx`. A section is a fill panel of rows.
 
 - **Entity page** (playlist, album, local files): `EntityHero` with a 168px cover, title,
-  subtitle, a meta chip (`HERO_CHIP_CLASS`: count · duration), primary "Play all", a
+  subtitle, a meta chip (`HERO_CHIP_CLASS`: count Â· duration), primary "Play all", a
   glass shuffle button, then search, sort and secondary actions on the right. Under it,
   the glass list panel with virtualised `SongCardWithMenu` rows of 64px.
 - **Menus**: `DropdownMenu` from `@/shared/ui`. One line per item, icon on the left,
   `danger` for destructive items, `active` for the current one.
 - **Toasts**: `showToast(message, variant, { description })`. Keep the message short; put
   the name of the thing in the description. Toasts size to their content.
-- **Generated covers** (Liked Songs, On this device): 1000×1000 SVG in `src/assets/`.
+- **Generated covers** (Liked Songs, On this device): 1000Ã—1000 SVG in `src/assets/`.
   Dark radial gradient, three large blurred glow shapes at 30% opacity, a 20% black
   shade, and one white glyph at 70% opacity in the middle. Each virtual collection gets
   its own hue (Liked Songs violet, On this device teal). Take the glyph from Mingcute,

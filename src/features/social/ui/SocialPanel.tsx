@@ -340,9 +340,7 @@ export function SocialPanel() {
     const merge = (incoming: SearchResult[]) => {
       if (cancelled) return;
       setPinRemoteItems((current) => {
-        const seen = new Set(
-          current.map((item) => `${item.type}:${item.id}`),
-        );
+        const seen = new Set(current.map((item) => `${item.type}:${item.id}`));
         return [
           ...current,
           ...incoming.filter((item) => {
@@ -575,7 +573,7 @@ export function SocialPanel() {
     );
   }
 
-  const title = profile?.display_name || nickname || "Liner";
+  const title = profile?.display_name || nickname || "GearMusic";
   const handle = profile?.username || user.email?.split("@")[0] || "liner";
   const totalMinutes = Math.round(stats.totalMs / 60000);
 
@@ -1404,61 +1402,61 @@ export function SocialPanel() {
                     </p>
                   ) : null}
                   <div className="grid grid-cols-2 gap-[4px]">
-                  {filteredTracks.map((track) => {
-                    const active = pinned.some(
-                      (entry) =>
-                        entry.kind === "track" && entry.id === track.id,
-                    );
-                    return (
-                      <button
-                        key={track.id}
-                        type="button"
-                        onClick={() =>
-                          pinItem({
-                            kind: "track",
-                            id: track.id,
-                            title: track.title,
-                            subtitle: track.artist,
-                            coverUrl: track.coverUrl,
-                          })
-                        }
-                        className={`flex min-w-0 cursor-pointer items-center gap-[8px] rounded-[9px] border-0 p-[6px] text-left ${
-                          active
-                            ? "bg-fill text-text-primary"
-                            : "bg-transparent text-text-secondary hover:bg-fill"
-                        }`}
-                      >
-                        <div className="flex h-[38px] w-[38px] shrink-0 items-center justify-center overflow-hidden rounded-[7px] bg-fill-hover">
-                          {track.coverUrl ? (
-                            <img
-                              src={track.coverUrl}
-                              alt=""
-                              className="h-full w-full object-cover"
+                    {filteredTracks.map((track) => {
+                      const active = pinned.some(
+                        (entry) =>
+                          entry.kind === "track" && entry.id === track.id,
+                      );
+                      return (
+                        <button
+                          key={track.id}
+                          type="button"
+                          onClick={() =>
+                            pinItem({
+                              kind: "track",
+                              id: track.id,
+                              title: track.title,
+                              subtitle: track.artist,
+                              coverUrl: track.coverUrl,
+                            })
+                          }
+                          className={`flex min-w-0 cursor-pointer items-center gap-[8px] rounded-[9px] border-0 p-[6px] text-left ${
+                            active
+                              ? "bg-fill text-text-primary"
+                              : "bg-transparent text-text-secondary hover:bg-fill"
+                          }`}
+                        >
+                          <div className="flex h-[38px] w-[38px] shrink-0 items-center justify-center overflow-hidden rounded-[7px] bg-fill-hover">
+                            {track.coverUrl ? (
+                              <img
+                                src={track.coverUrl}
+                                alt=""
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <Music2Fill
+                                size={16}
+                                className="text-text-tertiary"
+                              />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="m-0 truncate text-[11px] font-[600] text-text-primary">
+                              {track.title}
+                            </p>
+                            <p className="m-0 truncate text-[9px] text-text-tertiary">
+                              {track.artist}
+                            </p>
+                          </div>
+                          {active ? (
+                            <PinFill
+                              size={12}
+                              className="shrink-0 text-emerald-400"
                             />
-                          ) : (
-                            <Music2Fill
-                              size={16}
-                              className="text-text-tertiary"
-                            />
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="m-0 truncate text-[11px] font-[600] text-text-primary">
-                            {track.title}
-                          </p>
-                          <p className="m-0 truncate text-[9px] text-text-tertiary">
-                            {track.artist}
-                          </p>
-                        </div>
-                        {active ? (
-                          <PinFill
-                            size={12}
-                            className="shrink-0 text-emerald-400"
-                          />
-                        ) : null}
-                      </button>
-                    );
-                  })}
+                          ) : null}
+                        </button>
+                      );
+                    })}
                   </div>
                 </>
               )
@@ -1480,67 +1478,67 @@ export function SocialPanel() {
                   </p>
                 ) : null}
                 <div className="grid grid-cols-2 gap-[4px]">
-                {filteredPlaylists.map((playlist) => {
-                  const active = pinned.some(
-                    (entry) =>
-                      entry.kind === "playlist" && entry.id === playlist.id,
-                  );
-                  return (
-                    <button
-                      key={playlist.id}
-                      type="button"
-                      onClick={() =>
-                        pinItem({
-                          kind: "playlist",
-                          id: playlist.id,
-                          title: playlist.title,
-                          subtitle:
-                            playlist.plays > 0
+                  {filteredPlaylists.map((playlist) => {
+                    const active = pinned.some(
+                      (entry) =>
+                        entry.kind === "playlist" && entry.id === playlist.id,
+                    );
+                    return (
+                      <button
+                        key={playlist.id}
+                        type="button"
+                        onClick={() =>
+                          pinItem({
+                            kind: "playlist",
+                            id: playlist.id,
+                            title: playlist.title,
+                            subtitle:
+                              playlist.plays > 0
+                                ? `${playlist.plays} ${t("social.tracks")}`
+                                : playlist.subtitle,
+                            coverUrl: playlist.coverUrl,
+                          })
+                        }
+                        className={`flex min-w-0 cursor-pointer items-center gap-[8px] rounded-[9px] border-0 p-[6px] text-left ${
+                          active
+                            ? "bg-fill text-text-primary"
+                            : "bg-transparent text-text-secondary hover:bg-fill"
+                        }`}
+                      >
+                        <div className="flex h-[38px] w-[38px] shrink-0 items-center justify-center overflow-hidden rounded-[7px] bg-fill-hover">
+                          {playlist.coverUrl ? (
+                            <img
+                              src={playlist.coverUrl}
+                              alt=""
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <Music2Fill
+                              size={16}
+                              className="text-text-tertiary"
+                            />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="m-0 truncate text-[11px] font-[600] text-text-primary">
+                            {playlist.title}
+                          </p>
+                          <p className="m-0 truncate text-[9px] text-text-tertiary">
+                            {playlist.plays > 0
                               ? `${playlist.plays} ${t("social.tracks")}`
-                              : playlist.subtitle,
-                          coverUrl: playlist.coverUrl,
-                        })
-                      }
-                      className={`flex min-w-0 cursor-pointer items-center gap-[8px] rounded-[9px] border-0 p-[6px] text-left ${
-                        active
-                          ? "bg-fill text-text-primary"
-                          : "bg-transparent text-text-secondary hover:bg-fill"
-                      }`}
-                    >
-                      <div className="flex h-[38px] w-[38px] shrink-0 items-center justify-center overflow-hidden rounded-[7px] bg-fill-hover">
-                        {playlist.coverUrl ? (
-                          <img
-                            src={playlist.coverUrl}
-                            alt=""
-                            className="h-full w-full object-cover"
+                              : playlist.subtitle}
+                          </p>
+                        </div>
+                        {active ? (
+                          <PinFill
+                            size={12}
+                            className="shrink-0 text-emerald-400"
                           />
-                        ) : (
-                          <Music2Fill
-                            size={16}
-                            className="text-text-tertiary"
-                          />
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="m-0 truncate text-[11px] font-[600] text-text-primary">
-                          {playlist.title}
-                        </p>
-                        <p className="m-0 truncate text-[9px] text-text-tertiary">
-                          {playlist.plays > 0
-                            ? `${playlist.plays} ${t("social.tracks")}`
-                            : playlist.subtitle}
-                        </p>
-                      </div>
-                      {active ? (
-                        <PinFill
-                          size={12}
-                          className="shrink-0 text-emerald-400"
-                        />
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </div>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
               </>
             )}
           </div>

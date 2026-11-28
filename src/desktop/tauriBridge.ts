@@ -17,10 +17,7 @@ import type {
   SavedTracksPartUsage,
 } from "../../electron/saved-tracks/types";
 import type { SpotifySession } from "../../electron/spotifySessionStore";
-import {
-  mobileSignCoverUrl,
-  mobileSignRequest,
-} from "../mobile/mobileBridge";
+import { mobileSignCoverUrl, mobileSignRequest } from "../mobile/mobileBridge";
 import type { SolveResult } from "./youtube/n-solver";
 import type { TvSession } from "./youtube/tv-session";
 import { prepareTauriIpc, tauriCall as call, tauriInternals } from "./tauriIpc";
@@ -46,7 +43,9 @@ try {
   spotifySession = null;
 }
 
-function cacheSpotifySession(next: SpotifySession | null): SpotifySession | null {
+function cacheSpotifySession(
+  next: SpotifySession | null,
+): SpotifySession | null {
   spotifySession = next;
   try {
     if (next) localStorage.setItem(SPOTIFY_CACHE_KEY, JSON.stringify(next));
@@ -244,7 +243,9 @@ export function installTauriBridge(): void {
           timestamp: input.timestamp,
         });
       } catch (error) {
-        return { error: error instanceof Error ? error.message : String(error) };
+        return {
+          error: error instanceof Error ? error.message : String(error),
+        };
       }
     },
     signMonitorRequest: async (input) => {
@@ -256,7 +257,9 @@ export function installTauriBridge(): void {
           timestamp: input.timestamp,
         });
       } catch (error) {
-        return { error: error instanceof Error ? error.message : String(error) };
+        return {
+          error: error instanceof Error ? error.message : String(error),
+        };
       }
     },
     signCoverUrl: async (payload) => mobileSignCoverUrl(payload),
@@ -264,13 +267,17 @@ export function installTauriBridge(): void {
     getServerTimeOffset: async () => 0,
     onDeeplink: (callback) => {
       let disposed = false;
-      const off = subscribe<DeeplinkTarget>("liner://deeplink", callback, () => {
-        void call<DeeplinkTarget | null>("deeplink_take_pending")
-          .then((target) => {
-            if (target && !disposed) callback(target);
-          })
-          .catch(noop);
-      });
+      const off = subscribe<DeeplinkTarget>(
+        "liner://deeplink",
+        callback,
+        () => {
+          void call<DeeplinkTarget | null>("deeplink_take_pending")
+            .then((target) => {
+              if (target && !disposed) callback(target);
+            })
+            .catch(noop);
+        },
+      );
       return () => {
         disposed = true;
         off();
@@ -284,8 +291,7 @@ export function installTauriBridge(): void {
     localTracksList: () => call<LocalTrackRecord[]>("local_tracks_list"),
     localTracksImport: (paths) =>
       call<LocalImportResult>("local_tracks_import", { paths }),
-    localTracksPick: () =>
-      call<LocalImportResult | null>("local_tracks_pick"),
+    localTracksPick: () => call<LocalImportResult | null>("local_tracks_pick"),
     localTracksRemove: (ids) => call<void>("local_tracks_remove", { ids }),
     localTracksRemoveAll: () => call<number>("local_tracks_remove_all"),
     localTracksUsage: () => call<LocalLibraryUsage>("local_tracks_usage"),
@@ -315,8 +321,7 @@ export function installTauriBridge(): void {
     savedTracksUsage: () => call<SavedLibraryUsage>("saved_tracks_usage"),
     savedTracksUsageOf: (trackIds) =>
       call<SavedTracksPartUsage>("saved_tracks_usage_of", { trackIds }),
-    savedTracksOpenFolder: () =>
-      call<boolean>("saved_tracks_open_folder"),
+    savedTracksOpenFolder: () => call<boolean>("saved_tracks_open_folder"),
     savedTracksGetLyrics: (trackId) =>
       call<unknown | null>("saved_tracks_lyrics_get", { trackId }),
     savedTracksSetLyrics: (
@@ -449,7 +454,8 @@ export function installTauriBridge(): void {
     },
     onOverlayState: (callback) =>
       subscribe<unknown>("liner://overlay-state", callback),
-    getOverlayInitialState: () => call<unknown | null>("overlay_get_initial_state"),
+    getOverlayInitialState: () =>
+      call<unknown | null>("overlay_get_initial_state"),
     updateOverlaySettings: (settings) => {
       void call("overlay_update_settings", { settings }).catch(noop);
     },
@@ -482,9 +488,12 @@ export function installTauriBridge(): void {
       void call("discord_update_settings", { settings }).catch(noop);
     },
     getDiscordStatus: () =>
-      call<{ connected: boolean; username?: string; avatarUrl?: string; viaArrpc?: boolean }>(
-        "discord_get_status",
-      ),
+      call<{
+        connected: boolean;
+        username?: string;
+        avatarUrl?: string;
+        viaArrpc?: boolean;
+      }>("discord_get_status"),
 
     getLaunchAtLogin: () => call<boolean>("get_launch_at_login"),
     setLaunchAtLogin: (enabled) =>
@@ -495,9 +504,12 @@ export function installTauriBridge(): void {
 
     mintPoToken: async (identifier) =>
       (
-        await call<{ token: string; expiresAt: number }>("youtube_worker_mint", {
-          identifier,
-        })
+        await call<{ token: string; expiresAt: number }>(
+          "youtube_worker_mint",
+          {
+            identifier,
+          },
+        )
       ).token,
     youtubeTvSession: () => call<TvSession>("youtube_worker_tv_session"),
     youtubeSolveN: (playerId, values) =>

@@ -159,7 +159,7 @@ export function useProfile() {
       const next = {
         id: user.id,
         username: user.email?.split("@")[0] ?? user.id,
-        display_name: user.email?.split("@")[0] ?? "Liner",
+        display_name: user.email?.split("@")[0] ?? "GearMusic",
         bio: "",
         banner_url: "",
         avatar_url: "",

@@ -24,12 +24,10 @@ export async function finalizeImportedPlaylist(
   tracks: Track[],
 ): Promise<FinalizedPlaylist> {
   const unique = uniqueTracks(tracks);
-  const playlist = useLocalPlaylistsStore
-    .getState()
-    .create(
-      title.trim().slice(0, 200) || "Imported playlist",
-      unique.map((track) => toClientTrack(track)),
-      description?.trim() ? description.trim().slice(0, 2000) : undefined,
-    );
+  const playlist = useLocalPlaylistsStore.getState().create(
+    title.trim().slice(0, 200) || "Imported playlist",
+    unique.map((track) => toClientTrack(track)),
+    description?.trim() ? description.trim().slice(0, 2000) : undefined,
+  );
   return { playlistId: playlist.id, saved: unique.length };
 }

@@ -34,7 +34,9 @@ function buildView(): typeof view {
     };
   }
 
-  let tracks = base.filter((track) => optimisticOverrides.get(track.id) !== false);
+  let tracks = base.filter(
+    (track) => optimisticOverrides.get(track.id) !== false,
+  );
   for (const [id, liked] of optimisticOverrides) {
     if (liked && !tracks.some((track) => track.id === id)) {
       const known = base.find((track) => track.id === id);
@@ -62,7 +64,11 @@ function snapshot() {
   return view;
 }
 
-const SERVER_SNAPSHOT = { data: EMPTY, isLoading: false, error: false as unknown };
+const SERVER_SNAPSHOT = {
+  data: EMPTY,
+  isLoading: false,
+  error: false as unknown,
+};
 
 function cachedRecordToTrack(record: {
   id: string;
@@ -176,7 +182,8 @@ export async function setTrackLiked(
 
   try {
     if (liked) {
-      const resolved = (await resolveTrack(trackId, track)) ?? placeholderTrack(trackId);
+      const resolved =
+        (await resolveTrack(trackId, track)) ?? placeholderTrack(trackId);
       useLocalLikesStore.getState().setLiked(resolved, true);
     } else {
       const existing =

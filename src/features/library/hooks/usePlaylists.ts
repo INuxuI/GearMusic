@@ -110,7 +110,7 @@ export function refreshPlaylists(): Promise<void> {
 export function usePlaylist(id: string | null) {
   const playlists = useLocalPlaylistsStore((state) => state.playlists);
   const playlist = id
-    ? playlists.find((item) => item.id === id) ?? null
+    ? (playlists.find((item) => item.id === id) ?? null)
     : null;
   const data = useMemo(
     () => (playlist ? toDetail(playlist) : null),

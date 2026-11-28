@@ -29,8 +29,7 @@ interface SentPosition {
 export function useOverlaySync() {
   const authStatus = useAuthStore((s) => s.status);
   const nickname = useLocalProfile((s) => s.nickname);
-  const isAuthenticated =
-    Boolean(nickname) || authStatus === "authenticated";
+  const isAuthenticated = Boolean(nickname) || authStatus === "authenticated";
   const status = usePlayerStore((s) => s.status);
   const currentTrack = usePlayerStore((s) => s.currentTrack);
   const durationMs = usePlayerStore((s) => s.durationMs);

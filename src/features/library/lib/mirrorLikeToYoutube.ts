@@ -158,7 +158,7 @@ export async function addTrackToYoutubePlaylist(
       synced = true;
     } catch (error) {
       editError = error instanceof Error ? error.message : String(error);
-      console.error("[Liner] YouTube playlist edit failed:", editError);
+      console.error("[GearMusic] YouTube playlist edit failed:", editError);
     }
   }
 
@@ -241,7 +241,7 @@ export async function unmirrorLikeToYoutube(trackId: string): Promise<void> {
       await removeYoutubeLike(videoId);
     } catch (error) {
       console.error(
-        "[Liner] YouTube unlike failed:",
+        "[GearMusic] YouTube unlike failed:",
         error instanceof Error ? error.message : error,
       );
     }

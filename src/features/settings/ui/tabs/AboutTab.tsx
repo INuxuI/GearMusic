@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Refresh1Line } from "@mingcute/react";
 import { useTranslation, getTranslationsForAllLocales } from "@/languages";
-import logo from "@/assets/logo.svg";
+import appIcon from "@/assets/app-icon.png";
 import { AboutTabLinks } from "./AboutTabLinks";
 import { AboutBackdrop } from "./AboutBackdrop";
 import { useAboutAppVersion } from "./useAboutAppVersion";
@@ -40,11 +40,11 @@ export function AboutTab({ searchQuery }: { searchQuery?: string }) {
       <div className="relative flex items-start justify-between">
         <div className="flex flex-col items-start gap-[8px]">
           <img
-            src={logo}
+            src={appIcon}
             alt=""
-            width={45}
-            height={35}
-            className="theme-logo h-[34px] w-auto"
+            width={34}
+            height={34}
+            className="h-[34px] w-[34px]"
             draggable={false}
           />
           <span className="font-montserrat text-[22px] font-[700] leading-none text-text-primary">

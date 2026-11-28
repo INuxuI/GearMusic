@@ -1,10 +1,5 @@
 import type { ReactNode } from "react";
-import {
-  DiscordFill,
-  GithubFill,
-  World2Line,
-  TelegramFill,
-} from "@mingcute/react";
+import { DiscordFill, GithubFill } from "@mingcute/react";
 import { useTranslation } from "@/languages";
 import { openExternalUrl } from "@/shared/lib/openExternal";
 
@@ -20,14 +15,8 @@ export function AboutTabLinks() {
 
   const links: AboutLink[] = [
     {
-      id: "telegram",
-      url: "https://t.me/liner_app",
-      label: t("settings.about.telegram"),
-      icon: <TelegramFill size={17} />,
-    },
-    {
       id: "discord",
-      url: "https://discord.gg/liner",
+      url: "https://discord.gg/gearud",
       label: t("settings.about.discord"),
       icon: <DiscordFill size={17} />,
     },
@@ -36,12 +25,6 @@ export function AboutTabLinks() {
       url: "https://github.com/INuxuI/GearMusic",
       label: t("settings.about.github"),
       icon: <GithubFill size={17} />,
-    },
-    {
-      id: "website",
-      url: "https://tryliner.fun",
-      label: t("settings.about.website"),
-      icon: <World2Line size={17} />,
     },
   ];
 

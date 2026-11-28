@@ -36,8 +36,7 @@ export const useLocalLikesStore = create<LocalLikesState>()(
           };
         }),
       replace: (tracks) => set({ tracks }),
-      isLiked: (trackId) =>
-        get().tracks.some((track) => track.id === trackId),
+      isLiked: (trackId) => get().tracks.some((track) => track.id === trackId),
       clear: () => set({ tracks: [] }),
       rehydrate: async () => {
         await useLocalLikesStore.persist.rehydrate();

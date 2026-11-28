@@ -1,7 +1,7 @@
 {
-  "name": "Liner",
-  "short_name": "Liner",
-  "description": "Liner Music Player",
+  "name": "GearMusic",
+  "short_name": "GearMusic",
+  "description": "GearMusic Music Player",
   "start_url": "/?mobile=1",
   "scope": "/",
   "display": "standalone",

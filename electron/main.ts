@@ -21,6 +21,7 @@ import tls from "node:tls";
 import https from "node:https";
 import {
   execFile as nodeExecFile,
+  spawnSync,
   type ChildProcess,
 } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -35,7 +36,7 @@ import {
   type SignRequestInput,
 } from "./crypto.js";
 import {
-  DEEP_LINK_SCHEME,
+  DEEP_LINK_SCHEMES,
   findDeeplinkArg,
   parseDeeplink,
   type DeeplinkTarget,
@@ -102,6 +103,10 @@ import {
   YOUTUBE_REQUEST_URLS,
   youtubeOriginFor,
 } from "./youtube/request-origin.js";
+
+// Keep the runtime name (userData, dialogs, notifications) on the new brand.
+// electron-builder also reads the top-level productName from package.json.
+app.setName("GearMusic");
 
 // root error handling for main process
 process.on("uncaughtException", (error) => {
@@ -313,7 +318,7 @@ const shutdown = createShutdown({
   watchdogMs: 4000,
 });
 
-// liner:// deeplink support (share links bounce here from link.tryliner.fun)
+// gearmusic:// deeplink support (legacy liner:// links still work)
 
 // cold-start url arrives before the window exists, stash it until renderer is ready
 let pendingDeeplink: DeeplinkTarget | null = findDeeplinkArg(process.argv)
@@ -349,7 +354,7 @@ function createWindow() {
     { width: MIN_WINDOW_WIDTH, height: MIN_WINDOW_HEIGHT },
   );
   mainWindow = new BrowserWindow({
-    title: "Liner",
+    title: "GearMusic",
     icon: path.join(process.env.VITE_PUBLIC!, "icon.png"),
     ...(restoredBounds ?? {
       width: DEFAULT_WINDOW_WIDTH,
@@ -600,16 +605,109 @@ function createWindow() {
 
 useChannelData(app);
 
+// One-time move from the Liner userData folders. Runs before the
+// single-instance lock so Chromium cannot create the new folder first.
+// 0.1.x stored its profile in @liner/client because Electron used the scoped
+// package name; older packaged builds may also have used Liner.
+const LEGACY_USER_DATA_PATHS = [["@liner", "client"], ["Liner"], ["liner"]];
+
+function copyLegacyProfile(source: string, target: string): boolean {
+  try {
+    fs.rmSync(target, { recursive: true, force: true });
+    if (process.platform === "win32") {
+      // Robocopy handles long paths and retries; its exit codes 0-7 mean the
+      // copy completed, 8+ means at least one file could not be copied.
+      const result = spawnSync(
+        "robocopy",
+        [
+          source,
+          target,
+          "/E",
+          "/R:1",
+          "/W:1",
+          "/NFL",
+          "/NDL",
+          "/NJH",
+          "/NJS",
+          "/NP",
+        ],
+        { windowsHide: true, stdio: "ignore" },
+      );
+      return result.status !== null && result.status < 8;
+    }
+    fs.cpSync(source, target, { recursive: true, dereference: true });
+    return true;
+  } catch (error) {
+    console.error("[GearMusic] user data copy failed:", error);
+    return false;
+  }
+}
+
+function migrateLegacyUserData(): string | null {
+  if (IS_STAGING) return null;
+  const appData = app.getPath("appData");
+  const target = app.getPath("userData");
+  if (fs.existsSync(target)) {
+    try {
+      if (fs.readdirSync(target).length > 0) return null;
+      fs.rmdirSync(target);
+    } catch {
+      return null;
+    }
+  }
+  for (const parts of LEGACY_USER_DATA_PATHS) {
+    const source = path.join(appData, ...parts);
+    if (!fs.existsSync(source)) continue;
+    try {
+      fs.renameSync(source, target);
+      console.log(`[GearMusic] migrated user data from ${source}`);
+      return null;
+    } catch {
+      // A running old app, a junction or a locked cache file can block the
+      // rename. Copy instead, then leave the old folder as a backup.
+    }
+    // Copy into a staging folder and rename it into place only when the whole
+    // profile is there, so an interrupted copy never becomes the live profile.
+    const staging = `${target}.migrating`;
+    if (copyLegacyProfile(source, staging)) {
+      try {
+        fs.renameSync(staging, target);
+        console.log(
+          `[GearMusic] copied user data from ${source}; the old folder can be removed after verifying the app.`,
+        );
+        return null;
+      } catch (error) {
+        console.error("[GearMusic] user data staging rename failed:", error);
+      }
+    }
+    try {
+      fs.rmSync(staging, { recursive: true, force: true });
+    } catch {
+      // Best effort: leave no half-copied profile behind.
+    }
+    console.error(
+      `[GearMusic] could not migrate ${source}; keeping the old profile for this session.`,
+    );
+    return source;
+  }
+  return null;
+}
+
+const legacyUserData = migrateLegacyUserData();
+if (legacyUserData) {
+  app.setPath("userData", legacyUserData);
+}
+
 // Single instance lock
 const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) {
   console.warn(
-    "\n\x1b[33m[Liner]\x1b[0m Another instance of Liner is already running in the background. Exiting development instance.\nTo run in development mode, please close the running Liner application first.\n",
+    "\n\x1b[33m[GearMusic]\x1b[0m Another instance of GearMusic is already running in the background. Exiting development instance.\nTo run in development mode, please close the running GearMusic application first.\n",
   );
   app.quit();
 } else {
   app.on("second-instance", (_event, argv) => {
-    // running instance gets here when xdg-open / os launches liner:// again
+    // running instance gets here when xdg-open / os launches a deeplink again
     const raw = findDeeplinkArg(argv);
     if (shutdown.isQuitting()) {
       // this process is on its way out and can no longer show a window; the new
@@ -645,14 +743,16 @@ if (!gotTheLock) {
       );
     }
 
-    // register liner:// so browsers / xdg-open route share links to us
-    // (on linux the packaged .desktop carries the mime handler too)
-    if (process.defaultApp && process.argv.length >= 2) {
-      app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME, process.execPath, [
-        path.resolve(process.argv[1]!),
-      ]);
-    } else {
-      app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME);
+    // register gearmusic:// (and legacy liner://) so browsers / xdg-open route
+    // share links to us (on linux the packaged .desktop carries the mime handler)
+    for (const scheme of DEEP_LINK_SCHEMES) {
+      if (process.defaultApp && process.argv.length >= 2) {
+        app.setAsDefaultProtocolClient(scheme, process.execPath, [
+          path.resolve(process.argv[1]!),
+        ]);
+      } else {
+        app.setAsDefaultProtocolClient(scheme);
+      }
     }
     const savedTracks = createSavedTrackLibrary();
     setupLocalTracks(savedTracks);
@@ -931,7 +1031,7 @@ if (!gotTheLock) {
           return desktopName.trim();
         }
       } catch {}
-      return "liner";
+      return "gearmusic";
     };
 
     const installLinuxAppIcon = async (iconName: string, png: Buffer) => {

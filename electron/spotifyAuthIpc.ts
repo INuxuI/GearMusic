@@ -111,7 +111,7 @@ async function authorizeInBrowser(
       }
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       res.end(
-        "<!doctype html><html><body style='font-family:sans-serif;background:#121212;color:#fff;display:grid;place-items:center;height:100vh;margin:0'><div><h1>Connecté à Spotify</h1><p>Tu peux fermer cette page et revenir sur Liner.</p></div></body></html>",
+        "<!doctype html><html><body style='font-family:sans-serif;background:#121212;color:#fff;display:grid;place-items:center;height:100vh;margin:0'><div><h1>Connecté à Spotify</h1><p>Tu peux fermer cette page et revenir sur GearMusic.</p></div></body></html>",
       );
       if (settled) return;
       settled = true;

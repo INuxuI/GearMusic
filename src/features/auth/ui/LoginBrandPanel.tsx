@@ -1,6 +1,6 @@
 import { MenuSelect } from "@/shared/ui";
 import { useTranslation, LOCALE_OPTIONS } from "@/languages";
-import logo from "@/assets/logo.svg";
+import appIcon from "@/assets/app-icon.png";
 import loginMark from "@/assets/login-mark.svg";
 
 export interface LoginBrandPanelProps {
@@ -26,15 +26,15 @@ export function LoginBrandPanel({ title, subtitle }: LoginBrandPanelProps) {
 
       <div className="relative flex items-center gap-[10px]">
         <img
-          src={logo}
-          alt="Liner"
-          width={45}
-          height={35}
+          src={appIcon}
+          alt="GearMusic"
+          width={22}
+          height={22}
           draggable={false}
-          className="theme-logo h-[22px] w-auto object-contain select-none"
+          className="h-[22px] w-[22px] object-contain select-none"
         />
         <span className="text-heading font-[650] tracking-[-0.03em] text-text-primary">
-          Liner
+          GearMusic
         </span>
       </div>
 

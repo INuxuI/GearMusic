@@ -71,28 +71,83 @@ jobs:
           Get-ChildItem release | Format-Table Name,Length
           if (-not (Test-Path "release/latest.yml")) { throw "latest.yml missing" }
           if (-not (Get-ChildItem release -Filter "*.blockmap")) { throw "blockmap missing" }
-          if (-not (Get-ChildItem release -Filter "Liner-Setup-*.exe")) { throw "installer missing" }
+          if (-not (Get-ChildItem release -Filter "GearMusic-Setup-*.exe")) { throw "installer missing" }
 
-      - name: Add release notes
+      - name: Finalize GitHub release
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $prev = git describe --tags --abbrev=0 "HEAD^" 2>$null
-          if ($LASTEXITCODE -eq 0 -and $prev) {
-            $notes = git log "$prev..HEAD" --pretty=format:"- %s"
-          } else {
-            $notes = git log --pretty=format:"- %s"
+          $ErrorActionPreference = "Stop"
+          $tag = "${{ github.ref_name }}"
+          $headers = @{
+            Authorization = "Bearer $env:GH_TOKEN"
+            Accept = "application/vnd.github+json"
+            "User-Agent" = "GearMusic-release"
           }
-          $notes | Out-File -FilePath release-notes.md -Encoding utf8
-          gh release edit "$env:GITHUB_REF_NAME" --notes-file release-notes.md
+          $api = "https://api.github.com/repos/$env:GITHUB_REPOSITORY"
+
+          # Release notes since the previous tag.
+          $prev = git describe --tags --abbrev=0 "$tag^" 2>$null
+          if ($LASTEXITCODE -eq 0 -and $prev) {
+            $commits = git log "$prev..$tag" --pretty=format:"- %s"
+          } else {
+            $commits = git log $tag --pretty=format:"- %s"
+          }
+          if (-not $commits) { $commits = "- Initial release" }
+          $notes = "## Changes`n`n$commits`n"
+
+          # electron-builder 26 can create more than one release for a tag when
+          # the installer and the blockmap are uploaded in parallel. Keep the
+          # release that has latest.yml and delete the incomplete duplicates.
+          $releases = @(Invoke-RestMethod -Uri "$api/releases?per_page=100" -Headers $headers)
+          foreach ($group in ($releases | Group-Object tag_name)) {
+            if ($group.Count -le 1) { continue }
+            $keep = $group.Group |
+              Where-Object { @($_.assets.name) -contains "latest.yml" } |
+              Select-Object -First 1
+            if (-not $keep) {
+              Write-Warning "No release with latest.yml for $($group.Name); leaving duplicates."
+              continue
+            }
+            foreach ($release in $group.Group) {
+              if ($release.id -eq $keep.id) { continue }
+              Write-Host "Deleting duplicate release $($release.id) for $($group.Name)"
+              Invoke-RestMethod -Method Delete -Uri "$api/releases/$($release.id)" -Headers $headers
+            }
+          }
+
+          # The current tag must now have exactly one complete release.
+          $releases = @(Invoke-RestMethod -Uri "$api/releases?per_page=100" -Headers $headers)
+          $current = @($releases | Where-Object { $_.tag_name -eq $tag })
+          if ($current.Count -ne 1) {
+            throw "Expected 1 release for $tag, found $($current.Count)"
+          }
+          $release = $current[0]
+          $assets = @($release.assets.name)
+          if ($assets -notcontains "latest.yml") { throw "Release $tag has no latest.yml" }
+          if (-not ($assets | Where-Object { $_ -like "GearMusic-Setup-*.exe" })) { throw "Release $tag has no installer" }
+          if (-not ($assets | Where-Object { $_ -like "*.blockmap" })) { throw "Release $tag has no blockmap" }
+
+          $body = @{
+            name = "GearMusic $tag"
+            body = $notes
+            draft = $false
+            prerelease = $false
+          } | ConvertTo-Json -Depth 5
+          Invoke-RestMethod -Method Patch `
+            -Uri "$api/releases/$($release.id)" `
+            -Headers $headers `
+            -Body ([System.Text.Encoding]::UTF8.GetBytes($body)) `
+            -ContentType "application/json; charset=utf-8"
+          Write-Host "Release $tag finalized."
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Liner-${{ github.ref_name }}
+          name: GearMusic-${{ github.ref_name }}
           path: |
-            release/Liner-Setup-*.exe
+            release/GearMusic-Setup-*.exe
             release/latest.yml
             release/*.blockmap
           if-no-files-found: error

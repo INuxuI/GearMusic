@@ -20,7 +20,7 @@ import {
 
 export type OverlayPosition = "top-left" | "top-center" | "top-right";
 
-const OVERLAY_TITLE = "Liner Overlay";
+const OVERLAY_TITLE = "GearMusic Overlay";
 const OVERLAY_MARGIN = 20;
 const TOGGLE_ACTION = "toggle-overlay";
 const LIKE_ACTION = "like-track";
@@ -467,7 +467,7 @@ export class OverlayManager {
           this.wasAutoOpened = false;
           return;
         }
-        // Returning to Liner (Alt+Tab) must not hide the overlay — it stays
+        // Returning to GearMusic (Alt+Tab) must not hide the overlay — it stays
         // visible until the user toggles it off with the shortcut.
         this.wasAutoOpened = false;
       });
@@ -1291,7 +1291,7 @@ export class OverlayManager {
       return false;
     }
     // A manual hotkey press must work at any time, even with no track loaded
-    // or while Liner itself is focused.
+    // or while GearMusic itself is focused.
     this.showOverlay(true);
     return true;
   }
@@ -1614,7 +1614,7 @@ export class OverlayManager {
           if (!this.enabled) {
             this.closeOverlay();
             this.unregisterShortcut();
-            // Don't leave a second "Liner Overlay" window in the task switcher.
+            // Don't leave a second "GearMusic Overlay" window in the task switcher.
             this.destroyOverlayWindow();
           } else {
             this.registerShortcut();

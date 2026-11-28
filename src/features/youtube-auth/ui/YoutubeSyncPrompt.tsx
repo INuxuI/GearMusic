@@ -47,7 +47,11 @@ export default function YoutubeSyncPrompt() {
   };
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && close()} maxWidth={420}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => !next && close()}
+      maxWidth={420}
+    >
       <div className="flex flex-col gap-[16px] p-[20px]">
         <div className="flex items-start gap-[12px]">
           <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[11px] bg-fill text-text-secondary">

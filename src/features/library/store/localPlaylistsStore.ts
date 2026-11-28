@@ -18,14 +18,15 @@ interface LocalPlaylistsState {
     tracks: Track[],
     description?: string,
   ) => LocalPlaylist;
-  update: (
-    id: string,
-    patch: { title?: string; description?: string },
-  ) => void;
+  update: (id: string, patch: { title?: string; description?: string }) => void;
   remove: (id: string) => void;
   addTracks: (id: string, tracks: Track[]) => void;
   removeTrack: (id: string, trackId: string) => void;
-  reorderTracks: (id: string, trackId: string, beforeTrackId: string | null) => void;
+  reorderTracks: (
+    id: string,
+    trackId: string,
+    beforeTrackId: string | null,
+  ) => void;
   rehydrate: () => Promise<void>;
 }
 

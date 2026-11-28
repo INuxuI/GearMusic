@@ -82,7 +82,7 @@ export function NicknameGate() {
 
       <section className="relative z-10 mx-4 my-auto grid max-h-[calc(100%-48px)] w-full max-w-[780px] grid-cols-[300px_1fr] gap-[8px] overflow-y-auto rounded-panel border border-border-primary bg-bg-panel p-[8px]">
         <LoginBrandPanel
-          title={t("auth.nickname_title") || "Bienvenue sur Liner"}
+          title={t("auth.nickname_title") || "Bienvenue sur GearMusic"}
           subtitle={
             t("auth.nickname_subtitle") ||
             "Choisis un pseudo pour commencer à écouter."

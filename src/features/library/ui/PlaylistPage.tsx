@@ -768,12 +768,11 @@ function LibraryPlaylistContent() {
                         if (!isEditingTitle) return;
                         const title = e.currentTarget.textContent?.trim();
                         if (title && decodedId && title !== viewData.title) {
-                          void updatePlaylistMetadata(decodedId, { title })
-                            .then(() =>
-                              window.dispatchEvent(
-                                new Event("library:changed"),
-                              ),
-                            );
+                          void updatePlaylistMetadata(decodedId, {
+                            title,
+                          }).then(() =>
+                            window.dispatchEvent(new Event("library:changed")),
+                          );
                         }
                         setIsEditingTitle(false);
                       }}
