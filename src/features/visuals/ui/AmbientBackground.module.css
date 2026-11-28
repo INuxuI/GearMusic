@@ -1,0 +1,195 @@
+.root {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.base {
+  position: absolute;
+  inset: 0;
+  transition: background 1.2s ease;
+}
+
+.cover {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: cover;
+  transform: scale(1.04);
+  will-change: transform;
+  transition:
+    filter 0.35s ease,
+    opacity 0.45s ease;
+}
+
+.motion {
+  animation: coverOrbit 48s linear infinite;
+}
+
+@keyframes coverOrbit {
+  from {
+    transform: rotate(0deg) scale(1.18);
+  }
+  to {
+    transform: rotate(360deg) scale(1.18);
+  }
+}
+
+.paused .motion,
+.paused .blob,
+.paused .wave,
+.paused .grain {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion {
+    animation: none;
+  }
+}
+
+.blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.55;
+  will-change: transform;
+  transition:
+    background-color 1.2s ease,
+    opacity 0.6s ease;
+}
+
+.blobA {
+  width: 55%;
+  height: 55%;
+  left: -12%;
+  top: -18%;
+  animation: driftA 18s ease-in-out infinite alternate;
+}
+
+.blobB {
+  width: 60%;
+  height: 60%;
+  right: -16%;
+  top: 6%;
+  animation: driftB 22s ease-in-out infinite alternate;
+}
+
+.blobC {
+  width: 48%;
+  height: 48%;
+  left: 24%;
+  bottom: -22%;
+  animation: driftC 26s ease-in-out infinite alternate;
+}
+
+.wave {
+  position: absolute;
+  left: -30%;
+  width: 160%;
+  height: 70%;
+  border-radius: 50%;
+  filter: blur(46px);
+  opacity: 0.38;
+  will-change: transform;
+  transition: background-color 1.2s ease;
+}
+
+.waveA {
+  top: -30%;
+  animation: waveA 17s ease-in-out infinite alternate;
+}
+
+.waveB {
+  bottom: -38%;
+  animation: waveB 21s ease-in-out infinite alternate;
+}
+
+.grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.12;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  animation: grainShift 6s steps(5) infinite;
+}
+
+@keyframes driftA {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(8%, 6%, 0) scale(1.18);
+  }
+  100% {
+    transform: translate3d(-4%, 12%, 0) scale(0.94);
+  }
+}
+
+@keyframes driftB {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1.05);
+  }
+  50% {
+    transform: translate3d(-10%, 8%, 0) scale(0.9);
+  }
+  100% {
+    transform: translate(6%, -6%, 0) scale(1.2);
+  }
+}
+
+@keyframes driftC {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.95);
+  }
+  50% {
+    transform: translate3d(6%, -10%, 0) scale(1.22);
+  }
+  100% {
+    transform: translate3d(-8%, -4%, 0) scale(1);
+  }
+}
+
+@keyframes waveA {
+  0% {
+    transform: translate3d(-6%, 0, 0) rotate(-4deg) scaleY(0.9);
+  }
+  100% {
+    transform: translate3d(8%, 8%, 0) rotate(5deg) scaleY(1.15);
+  }
+}
+
+@keyframes waveB {
+  0% {
+    transform: translate3d(6%, 0, 0) rotate(4deg) scaleY(1.1);
+  }
+  100% {
+    transform: translate3d(-8%, -6%, 0) rotate(-5deg) scaleY(0.85);
+  }
+}
+
+@keyframes grainShift {
+  0% {
+    background-position: 0 0;
+  }
+  40% {
+    background-position: 40px -30px;
+  }
+  70% {
+    background-position: -25px 45px;
+  }
+  100% {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blob,
+  .wave,
+  .grain {
+    animation: none;
+  }
+}

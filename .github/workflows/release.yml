@@ -1,0 +1,98 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    name: Build and publish Windows release
+    runs-on: windows-latest
+    env:
+      # GitHub builds always run their own renderer. The OTA BundleManager stays
+      # available for other channels but can no longer override these builds.
+      LINER_FORCE_LOCAL_RENDERER: "1"
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.18.0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify tag matches package.json
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}".TrimStart("v")
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          Write-Host "tag=$tag package=$version"
+          if ($tag -ne $version) {
+            throw "Tag $tag does not match package.json version $version"
+          }
+
+      - name: Build native add-on
+        run: pnpm native:build
+
+      - name: Build renderer and main process
+        run: |
+          pnpm exec tsc -b
+          pnpm exec vite build
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: pnpm exec electron-builder --win --publish always
+
+      - name: Verify release assets
+        shell: pwsh
+        run: |
+          Get-ChildItem release | Format-Table Name,Length
+          if (-not (Test-Path "release/latest.yml")) { throw "latest.yml missing" }
+          if (-not (Get-ChildItem release -Filter "*.blockmap")) { throw "blockmap missing" }
+          if (-not (Get-ChildItem release -Filter "Liner-Setup-*.exe")) { throw "installer missing" }
+
+      - name: Add release notes
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $prev = git describe --tags --abbrev=0 "HEAD^" 2>$null
+          if ($LASTEXITCODE -eq 0 -and $prev) {
+            $notes = git log "$prev..HEAD" --pretty=format:"- %s"
+          } else {
+            $notes = git log --pretty=format:"- %s"
+          }
+          $notes | Out-File -FilePath release-notes.md -Encoding utf8
+          gh release edit "$env:GITHUB_REF_NAME" --notes-file release-notes.md
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Liner-${{ github.ref_name }}
+          path: |
+            release/Liner-Setup-*.exe
+            release/latest.yml
+            release/*.blockmap
+          if-no-files-found: error

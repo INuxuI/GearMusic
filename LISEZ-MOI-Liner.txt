@@ -1,0 +1,26 @@
+LINER PC - version modifiée (v0.2.12)
+
+INSTALLATION
+1) Lancer "Liner-Setup-0.2.12.exe" et suivre l'installation.
+   OU lancer "Liner-0.2.12-x64.exe" (portable, sans installation).
+
+2) Windows peut afficher un avertissement SmartScreen (fichier non signé) :
+   clique sur "Plus d'infos" puis "Exécuter quand même".
+
+3) Au premier lancement, saisis un pseudo. Aucun compte Liner n'est nécessaire.
+
+NOUVEAUTES
+- Mode sans compte (pseudo local), playlists sauvegardées sur l'ordinateur.
+- Import Spotify / SoundCloud, playlists, stats d'ecoute, paroles.
+- Overlay (fenetre flottante) avec raccourcis, invisible dans l'Alt-Tab.
+- "Ecouter entre potes" : icone deux personnes dans le lecteur.
+  Cree une room, partage le code, l'ami rejoint et suit ta lecture.
+  Le host peut autoriser : suivant, precedent, lecture/pause, ajouter un titre.
+- Recherche SoundCloud + YouTube Music, lecture synchronisee.
+- Fenetre opaque : l'apercu dans la barre des taches Windows est plein.
+
+NOTES
+- Les donnees (pseudo, playlists, stats) restent sur le PC de chaque utilisateur.
+- La synchro entre potes passe par un broker MQTT public : il faut Internet.
+- Pour tester a deux sur un meme PC :
+  Liner.exe --user-data-dir=A:\LinerTestProfil

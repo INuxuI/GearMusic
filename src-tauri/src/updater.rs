@@ -1,0 +1,561 @@
+//! App updater backed by the public GitHub releases of `INuxuI/GearMusic`.
+//!
+//! The Electron build used `electron-updater` with a GitHub provider. Tauri
+//! embeds the renderer in the executable, so the renderer-side OTA bundle
+//! system is intentionally not ported: updating the app updates the UI too.
+//!
+//! Only Tauri installers (`*_x64-setup.exe`, `*_arm64-setup.exe`) are accepted.
+//! The upstream Electron feed publishes `Liner-Setup-<version>.exe`; that file
+//! must never be installed by the Rust port, so it is ignored on purpose.
+
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::fs;
+use std::io::{Read, Write};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter, Manager, State};
+
+const RELEASES_API: &str = "https://api.github.com/repos/INuxuI/GearMusic/releases/latest";
+
+#[derive(Default)]
+struct Inner {
+    pending: Mutex<Option<PendingUpdate>>,
+    downloaded: Mutex<Option<PathBuf>>,
+}
+
+/// Shared updater state. Cheap to clone so blocking tasks can own it.
+#[derive(Clone, Default)]
+pub struct UpdaterState {
+    inner: Arc<Inner>,
+}
+
+impl UpdaterState {
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+#[derive(Clone)]
+struct PendingUpdate {
+    version: String,
+    url: String,
+    file_name: String,
+    size: u64,
+    sha256: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct GhRelease {
+    tag_name: String,
+    #[serde(default)]
+    body: Option<String>,
+    #[serde(default)]
+    assets: Vec<GhAsset>,
+}
+
+#[derive(Deserialize)]
+struct GhAsset {
+    name: String,
+    browser_download_url: String,
+    #[serde(default)]
+    size: u64,
+    #[serde(default)]
+    digest: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateCheck {
+    available: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    release_notes: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct InstallResult {
+    success: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
+}
+
+fn version_parts(value: &str) -> [u64; 3] {
+    let core = value
+        .trim()
+        .trim_start_matches('v')
+        .split(['-', '+'])
+        .next()
+        .unwrap_or("0");
+    let mut parts = [0u64; 3];
+    for (index, part) in core.split('.').take(3).enumerate() {
+        parts[index] = part.parse().unwrap_or(0);
+    }
+    parts
+}
+
+fn compare_versions(left: &str, right: &str) -> std::cmp::Ordering {
+    version_parts(left).cmp(&version_parts(right))
+}
+
+fn is_tauri_installer(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    if !lower.ends_with(".exe") {
+        return false;
+    }
+    lower.contains("_x64-setup") || lower.contains("_arm64-setup") || lower.contains("_x86-setup")
+}
+
+fn sha256sums_hash(
+    client: &reqwest::blocking::Client,
+    assets: &[GhAsset],
+    file_name: &str,
+) -> Option<String> {
+    let sums = assets
+        .iter()
+        .find(|asset| asset.name.eq_ignore_ascii_case("SHA256SUMS.txt"))?;
+    let text = client
+        .get(&sums.browser_download_url)
+        .send()
+        .ok()?
+        .error_for_status()
+        .ok()?
+        .text()
+        .ok()?;
+
+    for line in text.lines() {
+        let mut parts = line.split_whitespace();
+        let Some(hash) = parts.next() else {
+            continue;
+        };
+        let Some(name) = parts.next() else {
+            continue;
+        };
+        let name = name.trim_start_matches('*');
+        if name == file_name
+            && hash.len() == 64
+            && hash.chars().all(|value| value.is_ascii_hexdigit())
+        {
+            return Some(hash.to_ascii_lowercase());
+        }
+    }
+    None
+}
+
+fn error_check(message: impl Into<String>) -> UpdateCheck {
+    UpdateCheck {
+        available: false,
+        version: None,
+        release_notes: None,
+        error: Some(message.into()),
+    }
+}
+
+fn build_client(timeout: Duration) -> Result<reqwest::blocking::Client, String> {
+    reqwest::blocking::Client::builder()
+        .user_agent(format!("Liner/{}", env!("CARGO_PKG_VERSION")))
+        .timeout(timeout)
+        // The harness proxy breaks HTTP/2; GitHub works fine over HTTP/1.1.
+        .http1_only()
+        .build()
+        .map_err(|error| error.to_string())
+}
+
+fn check_blocking(app: &AppHandle, state: &UpdaterState) -> UpdateCheck {
+    if cfg!(debug_assertions) && std::env::var_os("LINER_UPDATER_FORCE").is_none() {
+        return error_check("Updater is disabled in dev mode");
+    }
+
+    let current = app.package_info().version.to_string();
+    let client = match build_client(Duration::from_secs(15)) {
+        Ok(client) => client,
+        Err(error) => return error_check(error),
+    };
+
+    let response = match client
+        .get(RELEASES_API)
+        .header("Accept", "application/vnd.github+json")
+        .send()
+    {
+        Ok(response) => response,
+        Err(error) => return error_check(error.to_string()),
+    };
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        // A brand-new repository has no published release yet. That is not an
+        // error: it simply means there is nothing to install.
+        return UpdateCheck {
+            available: false,
+            version: None,
+            release_notes: None,
+            error: None,
+        };
+    }
+    if !response.status().is_success() {
+        return error_check(format!("GitHub returned {}", response.status()));
+    }
+    let release: GhRelease = match response.json() {
+        Ok(release) => release,
+        Err(error) => return error_check(format!("Invalid release payload: {error}")),
+    };
+
+    let latest = release.tag_name.trim_start_matches('v').to_string();
+    let notes = release.body.clone();
+    if compare_versions(&latest, &current) != std::cmp::Ordering::Greater {
+        return UpdateCheck {
+            available: false,
+            version: Some(latest),
+            release_notes: notes,
+            error: None,
+        };
+    }
+
+    let Some(asset) = release
+        .assets
+        .iter()
+        .find(|asset| is_tauri_installer(&asset.name))
+    else {
+        // The latest release has no Tauri installer. Offering an Electron
+        // artifact would replace the Rust port with the upstream app.
+        return UpdateCheck {
+            available: false,
+            version: Some(latest),
+            release_notes: notes,
+            error: None,
+        };
+    };
+
+    let sha256 = asset
+        .digest
+        .as_deref()
+        .and_then(|digest| digest.strip_prefix("sha256:"))
+        .map(|value| value.to_ascii_lowercase())
+        .or_else(|| sha256sums_hash(&client, &release.assets, &asset.name));
+
+    let pending = PendingUpdate {
+        version: latest.clone(),
+        url: asset.browser_download_url.clone(),
+        file_name: asset.name.clone(),
+        size: asset.size,
+        sha256,
+    };
+    *state.inner.pending.lock().unwrap() = Some(pending);
+    *state.inner.downloaded.lock().unwrap() = None;
+
+    let _ = app.emit(
+        "updater:update-available",
+        serde_json::json!({
+            "version": latest,
+            "releaseNotes": notes,
+        }),
+    );
+
+    UpdateCheck {
+        available: true,
+        version: Some(latest),
+        release_notes: notes,
+        error: None,
+    }
+}
+
+fn emit_progress(app: &AppHandle, transferred: u64, total: u64, started: &Instant) {
+    let percent = if total > 0 {
+        (transferred as f64 / total as f64 * 100.0).min(100.0)
+    } else {
+        0.0
+    };
+    let seconds = started.elapsed().as_secs_f64().max(0.001);
+    let bytes_per_second = (transferred as f64 / seconds) as u64;
+    let _ = app.emit(
+        "updater:download-progress",
+        serde_json::json!({
+            "percent": (percent * 10.0).round() / 10.0,
+            "transferred": transferred,
+            "total": total,
+            "bytesPerSecond": bytes_per_second,
+        }),
+    );
+}
+
+fn download_blocking(app: &AppHandle, state: &UpdaterState) -> InstallResult {
+    let pending = state.inner.pending.lock().unwrap().clone();
+    let Some(pending) = pending else {
+        return InstallResult {
+            success: false,
+            error: Some("No update available".into()),
+        };
+    };
+
+    let dir = match app.path().app_data_dir() {
+        Ok(dir) => dir.join("updates"),
+        Err(error) => {
+            return InstallResult {
+                success: false,
+                error: Some(error.to_string()),
+            }
+        }
+    };
+    if let Err(error) = fs::create_dir_all(&dir) {
+        return InstallResult {
+            success: false,
+            error: Some(error.to_string()),
+        };
+    }
+
+    let target = dir.join(&pending.file_name);
+    let part = dir.join(format!("{}.part", pending.file_name));
+    let client = match build_client(Duration::from_secs(10 * 60)) {
+        Ok(client) => client,
+        Err(error) => {
+            return InstallResult {
+                success: false,
+                error: Some(error),
+            }
+        }
+    };
+
+    let mut response = match client.get(&pending.url).send() {
+        Ok(response) => response,
+        Err(error) => {
+            return InstallResult {
+                success: false,
+                error: Some(error.to_string()),
+            }
+        }
+    };
+    if !response.status().is_success() {
+        return InstallResult {
+            success: false,
+            error: Some(format!("Download failed with status {}", response.status())),
+        };
+    }
+
+    let total = if pending.size > 0 {
+        pending.size
+    } else {
+        response.content_length().unwrap_or(0)
+    };
+    let mut file = match fs::File::create(&part) {
+        Ok(file) => file,
+        Err(error) => {
+            return InstallResult {
+                success: false,
+                error: Some(error.to_string()),
+            }
+        }
+    };
+
+    let mut hasher = Sha256::new();
+    let mut transferred = 0u64;
+    let started = Instant::now();
+    let mut last_emit = Instant::now();
+    let mut buffer = vec![0u8; 128 * 1024];
+
+    loop {
+        let read = match response.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(read) => read,
+            Err(error) => {
+                let _ = fs::remove_file(&part);
+                return InstallResult {
+                    success: false,
+                    error: Some(error.to_string()),
+                };
+            }
+        };
+        if let Err(error) = file.write_all(&buffer[..read]) {
+            let _ = fs::remove_file(&part);
+            return InstallResult {
+                success: false,
+                error: Some(error.to_string()),
+            };
+        }
+        hasher.update(&buffer[..read]);
+        transferred += read as u64;
+        if last_emit.elapsed() >= Duration::from_millis(200) {
+            emit_progress(app, transferred, total, &started);
+            last_emit = Instant::now();
+        }
+    }
+
+    let _ = file.flush();
+    drop(file);
+    emit_progress(app, transferred, total, &started);
+
+    let hash = format!("{:x}", hasher.finalize());
+    if pending.size > 0 && transferred != pending.size {
+        let _ = fs::remove_file(&part);
+        return InstallResult {
+            success: false,
+            error: Some(format!(
+                "Download incomplete: expected {} bytes, got {transferred}",
+                pending.size
+            )),
+        };
+    }
+    if let Some(expected) = pending.sha256.as_deref() {
+        if !hash.eq_ignore_ascii_case(expected) {
+            let _ = fs::remove_file(&part);
+            return InstallResult {
+                success: false,
+                error: Some(format!("SHA256 mismatch: expected {expected}, got {hash}")),
+            };
+        }
+    }
+
+    if target.exists() {
+        let _ = fs::remove_file(&target);
+    }
+    if let Err(error) = fs::rename(&part, &target) {
+        let _ = fs::remove_file(&part);
+        return InstallResult {
+            success: false,
+            error: Some(error.to_string()),
+        };
+    }
+
+    *state.inner.downloaded.lock().unwrap() = Some(target);
+    let _ = app.emit(
+        "updater:update-downloaded",
+        serde_json::json!({ "version": pending.version }),
+    );
+
+    InstallResult {
+        success: true,
+        error: None,
+    }
+}
+
+fn install(app: &AppHandle, state: &UpdaterState) -> bool {
+    let path = state.inner.downloaded.lock().unwrap().clone();
+    let Some(path) = path else {
+        return false;
+    };
+    if !path.is_file() {
+        return false;
+    }
+
+    let mut command = std::process::Command::new(&path);
+    #[cfg(windows)]
+    {
+        // NSIS silent install. The installer waits for this process to exit.
+        command.arg("/S");
+    }
+
+    match command.spawn() {
+        Ok(_) => {
+            let handle = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(400));
+                handle.exit(0);
+            });
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+/// Background check used at startup. It never downloads: the renderer decides
+/// whether to call `updater_download`, exactly like the Electron flow.
+pub fn check_background(app: AppHandle) {
+    let Some(state) = app.try_state::<UpdaterState>() else {
+        return;
+    };
+    let state = state.inner().clone();
+    let result = check_blocking(&app, &state);
+    if let Some(message) = result.error {
+        let _ = app.emit("updater:error", serde_json::json!({ "message": message }));
+    }
+}
+
+#[tauri::command]
+pub async fn updater_check(
+    app: AppHandle,
+    state: State<'_, UpdaterState>,
+) -> Result<UpdateCheck, String> {
+    let app = app.clone();
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || check_blocking(&app, &state))
+        .await
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub async fn updater_download(
+    app: AppHandle,
+    state: State<'_, UpdaterState>,
+) -> Result<InstallResult, String> {
+    let app = app.clone();
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || download_blocking(&app, &state))
+        .await
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub fn updater_quit_and_install(app: AppHandle, state: State<'_, UpdaterState>) -> bool {
+    install(&app, state.inner())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn compares_versions() {
+        assert_eq!(
+            compare_versions("0.2.12", "0.2.11"),
+            std::cmp::Ordering::Greater
+        );
+        assert_eq!(
+            compare_versions("v0.2.11", "0.2.11"),
+            std::cmp::Ordering::Equal
+        );
+        assert_eq!(
+            compare_versions("0.2.9", "0.2.10"),
+            std::cmp::Ordering::Less
+        );
+        assert_eq!(
+            compare_versions("1.0.0-beta.2", "1.0.0"),
+            std::cmp::Ordering::Equal
+        );
+    }
+
+    #[test]
+    fn only_accepts_tauri_installers() {
+        assert!(is_tauri_installer("Liner_0.2.13_x64-setup.exe"));
+        assert!(is_tauri_installer("Liner_0.2.13_arm64-setup.exe"));
+        assert!(!is_tauri_installer("Liner-Setup-0.2.13.exe"));
+        assert!(!is_tauri_installer("Liner-0.2.13-x64.zip"));
+        assert!(!is_tauri_installer("latest.yml"));
+    }
+
+    #[test]
+    fn release_feed_targets_gear_music() {
+        assert!(RELEASES_API.starts_with("https://api.github.com/repos/INuxuI/GearMusic/releases/"));
+    }
+
+    #[test]
+    #[ignore]
+    fn github_release_endpoint_is_reachable() {
+        let client = build_client(Duration::from_secs(30)).expect("client");
+        let response = client
+            .get(RELEASES_API)
+            .header("Accept", "application/vnd.github+json")
+            .send()
+            .expect("request");
+        // 404 is expected until the first release is published.
+        assert!(
+            response.status().is_success() || response.status() == reqwest::StatusCode::NOT_FOUND,
+            "unexpected status: {}",
+            response.status()
+        );
+        if response.status().is_success() {
+            let release: GhRelease = response.json().expect("release payload");
+            assert!(release.tag_name.starts_with('v'));
+        }
+    }
+}
