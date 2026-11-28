@@ -71,16 +71,20 @@ brouillon, pas en prerelease).
 
 1. Vérifie que le tag et `package.json` ont la même version.
 2. Compile l'addon natif, le renderer et le processus principal.
-3. Lance `electron-builder --win --publish always` (installeur, `latest.yml`,
-   blockmap).
+3. Lance `electron-builder --win --publish never` (installeur, `latest.yml`,
+   blockmap) : electron-builder ne touche pas à GitHub.
 4. Vérifie les fichiers produits.
-5. **Finalise la release** : supprime les doublons éventuels créés par
-   electron-builder, garde la release complète (celle qui contient
-   `latest.yml`) et y ajoute les notes de version (liste des commits depuis le
-   tag précédent).
+5. **Publie la release lui-même** :
+   - supprime les releases existantes portant déjà ce tag (relance d'un run) ;
+   - crée la release stable avec les notes de version (commits depuis le tag
+     précédent) ;
+   - envoie l'exe, `latest.yml` et le blockmap avec `gh release upload
+--clobber` ;
+   - vérifie via l'API que les trois assets sont bien présents.
 
-La finalisation passe par l'API GitHub (`Invoke-RestMethod`), pas par `gh`, pour
-rester fiable sur les runners Windows.
+Publier via `gh` plutôt que via le publisher d'electron-builder évite les
+releases en double : electron-builder pouvait créer deux releases pour un même
+tag en uploadant l'exe et le blockmap en parallèle.
 
 ## Vérifier le parcours de mise à jour
 
@@ -111,8 +115,9 @@ Remove-Item Env:GH_TOKEN
 `--publish always` publie l'exe, `latest.yml` et le blockmap. Sans
 `--publish always`, rien n'est envoyé sur GitHub.
 
-Si la publication locale crée plusieurs releases pour le même tag, garde celle
-qui contient `latest.yml` et supprime les autres dans l'onglet **Releases**.
+Avant de relancer une publication locale pour un tag déjà publié, supprime la
+release existante dans l'onglet **Releases** : electron-builder ne sait pas
+mettre à jour une release existante et peut créer un doublon.
 
 ## Vérifier `app-update.yml`
 
