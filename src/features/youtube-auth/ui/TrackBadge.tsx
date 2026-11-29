@@ -6,7 +6,7 @@ export default function TrackBadge() {
   return (
     <div className="relative aspect-square size-[60px] shrink-0">
       <div className="absolute inset-0 overflow-hidden rounded-item bg-fill">
-        {coverUrl && <CoverImage src={coverUrl} alt="" fill />}
+        {coverUrl && <CoverImage src={coverUrl} alt="" fill sizes="60px" />}
       </div>
       <span className="absolute -bottom-[5px] -right-[5px] flex size-[22px] items-center justify-center rounded-full bg-white text-body font-[800] leading-none text-black">
         !

@@ -46,9 +46,9 @@ const COVER_FADE = { duration: 0.25, ease: TRACK_SWAP_EASE };
 const TEXT_SWAP = { duration: 0.2, ease: TRACK_SWAP_EASE };
 const PROGRESS_JUMP_TRANSITION =
   "transform 380ms cubic-bezier(0.22, 1, 0.36, 1)";
-// timeupdate fires ~4x/s; a short linear transition bridges the gaps so the
-// fill crawls continuously instead of jumping once per second
-const PROGRESS_TICK_TRANSITION = "transform 240ms linear";
+// The regular tick intentionally has no CSS transition: the fill advances by
+// ~1px every ~250ms, and a continuous transform animation forces the whole bar
+// to re-rasterize every frame (measured ~25% GPU / ~70% of one core on Windows).
 
 function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
   r /= 255;
@@ -419,8 +419,8 @@ function MiniPlayer({
       : 0;
 
   const isPlaying = player.status === "playing";
-  // Use the real position instead of a 1s-quantized value: the short linear
-  // CSS transition smooths the ~250ms timeupdate cadence into a continuous crawl.
+  // Use the real position instead of a 1s-quantized value: the bar updates on
+  // each ~250ms timeupdate, which is already smooth to the eye.
   const secondProgress = progress;
   const isLoading = player.status === "loading";
   const trackTitle = player.currentTrack?.title ?? t("player.nothing_playing");
@@ -716,14 +716,10 @@ function MiniPlayer({
       <div
         className={`relative h-[64px] w-full overflow-hidden cursor-pointer ${
           usesRoundedStyle
-            ? "rounded-full border-[0.5px] border-border-tertiary bg-bg-glass backdrop-blur-[48px] backdrop-saturate-150"
+            ? "rounded-full border-[0.5px] border-border-tertiary"
             : embedded
-              ? `rounded-item ${
-                  hasPageBackdrop
-                    ? "bg-bg-glass backdrop-blur-[48px] backdrop-saturate-150"
-                    : "bg-bg-glass/80 backdrop-blur-[40px] backdrop-saturate-150"
-                }`
-              : "rounded-3xl border-[0.5px] border-border-tertiary bg-bg-glass backdrop-blur-[48px] backdrop-saturate-150"
+              ? "rounded-item"
+              : "rounded-3xl border-[0.5px] border-border-tertiary"
         }`}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
@@ -774,6 +770,17 @@ function MiniPlayer({
           window.addEventListener("pointercancel", onUp);
         }}
       >
+        {/* Kept separate from the progress fill: a transform animation inside
+            a backdrop-filter element forces the whole bar to re-blur every
+            frame (measured ~25% GPU / ~80% of one core during playback). */}
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 ${
+            usesRoundedStyle || !embedded || hasPageBackdrop
+              ? "bg-bg-glass backdrop-blur-[48px] backdrop-saturate-150"
+              : "bg-bg-glass/80 backdrop-blur-[40px] backdrop-saturate-150"
+          }`}
+        />
         {usesBackgroundProgress && (
           <div
             className="absolute inset-0 z-0 pointer-events-none origin-left"
@@ -781,11 +788,9 @@ function MiniPlayer({
               backgroundColor: accentColor,
               transform: `scaleX(${activeProgress})`,
               transition:
-                scrubRatio !== null
+                scrubRatio !== null || (isPlaying && !progressJumped)
                   ? "none"
-                  : isPlaying && !progressJumped
-                    ? PROGRESS_TICK_TRANSITION
-                    : PROGRESS_JUMP_TRANSITION,
+                  : PROGRESS_JUMP_TRANSITION,
             }}
           />
         )}

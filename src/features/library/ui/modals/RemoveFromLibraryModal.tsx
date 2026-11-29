@@ -11,6 +11,12 @@ import CoverImage from "@/features/covers/ui/CoverImage";
 import { useRemoveExternalItem } from "../../hooks";
 import { useTranslation } from "@/languages";
 import { useModalStore } from "../../store/modalStore";
+import { useHiddenPlaylistsStore } from "../../store/hiddenPlaylistsStore";
+import {
+  toPinnedPlaylist,
+  usePinnedPlaylistsStore,
+} from "../../store/pinnedPlaylistsStore";
+import { isProtectedPlaylist } from "../../lib/playlistProtection";
 
 function RemoveFromLibraryModalContent() {
   const { toast } = useToast();
@@ -26,11 +32,23 @@ function RemoveFromLibraryModalContent() {
 
   const removeExternal = useRemoveExternalItem();
 
+  const hidePlaylist = useHiddenPlaylistsStore((state) => state.hide);
+  const unhidePlaylist = useHiddenPlaylistsStore((state) => state.unhide);
+  const unpin = usePinnedPlaylistsStore((state) => state.unpin);
+  const pin = usePinnedPlaylistsStore((state) => state.pin);
+
   const handleRemove = useCallback(() => {
     if (!detail) return;
 
     const targetType = detail.type;
     const targetId = detail.id;
+
+    // Liked Music is generated from likes and cannot be deleted or hidden.
+    if (targetType === "playlist" && isProtectedPlaylist(targetId)) {
+      close();
+      toast(t("common.liked_music_protected"), "info");
+      return;
+    }
 
     close();
 
@@ -45,6 +63,35 @@ function RemoveFromLibraryModalContent() {
       searchParams.get("id") === targetId
     ) {
       navigate("/library");
+    }
+
+    // Account playlists (YouTube/Spotify) are only hidden from this device.
+    // They stay on the account, so the action is reversible.
+    if (detail.hideOnly) {
+      hidePlaylist(targetId);
+      unpin(targetId);
+      toast(t("common.removed_from_library_success"), "info", {
+        description: detail.title || undefined,
+        duration: 8000,
+        action: {
+          label: t("common.undo"),
+          onClick: () => {
+            unhidePlaylist(targetId);
+            if (detail.pinned && detail.href) {
+              pin(
+                toPinnedPlaylist({
+                  id: targetId,
+                  title: detail.title,
+                  coverUrl: detail.coverUrl,
+                  coverUrls: detail.coverUrls,
+                  href: detail.href,
+                }),
+              );
+            }
+          },
+        },
+      });
+      return;
     }
 
     removeExternal.mutate(
@@ -66,6 +113,10 @@ function RemoveFromLibraryModalContent() {
     toast,
     t,
     close,
+    hidePlaylist,
+    unhidePlaylist,
+    unpin,
+    pin,
   ]);
 
   return (
@@ -126,7 +177,9 @@ function RemoveFromLibraryModalContent() {
           >
             {removeExternal.isPending
               ? t("common.removing")
-              : t("common.confirm")}
+              : detail?.isOwned && detail?.type === "playlist"
+                ? t("common.delete")
+                : t("common.remove")}
           </DialogButton>
         </DialogActions>
       </div>

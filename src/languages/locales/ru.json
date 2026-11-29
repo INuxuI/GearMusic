@@ -775,12 +775,12 @@
         "description": "Сохранять статус в Discord с индикатором паузы при остановке музыки."
       },
       "show_button": {
-        "title": "Кнопка «Слушать в GearMusic»",
-        "description": "Добавлять интерактивную кнопку со ссылкой на трек в GearMusic."
+        "title": "Кнопка «GearMusic на GitHub»",
+        "description": "Добавлять интерактивную кнопку со ссылкой на репозиторий GearMusic на GitHub."
       },
       "show_download_button": {
         "title": "Кнопка «Скачать GearMusic»",
-        "description": "Добавлять интерактивную кнопку со ссылкой на tryliner.fun для загрузки приложения."
+        "description": "Добавлять интерактивную кнопку со ссылкой на релизы GearMusic на GitHub для загрузки приложения."
       },
       "status": {
         "connected": "Подключено к Discord ({user})",

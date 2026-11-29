@@ -4,6 +4,7 @@ import { usePlayerStore } from "../store/playerStore";
 import { useGlassBlur, useKawarpEnabled } from "../store/visualModeStore";
 import { useLyricsVisibilityStore } from "../store/lyricsVisibilityStore";
 import { cn } from "@/shared/lib";
+import { useWindowFocus } from "@/shared/hooks";
 import { Notch } from "@/shared/ui";
 import { FullscreenTopNotch } from "./FullscreenTopNotch";
 import { LyricsNotchStatus } from "./LyricsNotchStatus";
@@ -71,6 +72,7 @@ export function FullscreenPlayer({
   const glassBlur = useGlassBlur();
   const backgroundStyle = useBackgroundStyleStore((state) => state.style);
   const isPlaying = usePlayerStore((state) => state.status === "playing");
+  const windowFocused = useWindowFocus();
   const [kawarpShown, setKawarpShown] = useState(false);
   const [kawarpWasEnabled, setKawarpWasEnabled] = useState(kawarpEnabled);
   if (kawarpWasEnabled !== kawarpEnabled) {
@@ -136,6 +138,7 @@ export function FullscreenPlayer({
         {effectsReady && useKawarp ? (
           <KawarpWrapper
             src={kawarpSrc}
+            active={windowFocused}
             onLoad={onKawarpLoad}
             onError={onError}
           />
@@ -146,7 +149,7 @@ export function FullscreenPlayer({
             variant={backgroundStyle}
             coverUrl={kawarpSrc || coverUrl}
             opacity={0.8}
-            active={isPlaying}
+            active={isPlaying && windowFocused}
           />
         ) : null}
       </div>

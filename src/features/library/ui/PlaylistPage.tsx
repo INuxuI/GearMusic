@@ -1,4 +1,4 @@
-import { useSearchParams } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 import { preloadCoverArt } from "@/features/covers/lib/coverArt";
 import {
   useCallback,
@@ -55,6 +55,8 @@ import SongCardWithMenu from "@/features/player/ui/SongCardWithMenu";
 import CoverImage from "@/features/covers/ui/CoverImage";
 import { useModalStore } from "../store/modalStore";
 import { useLocalPlaylistsStore } from "../store/localPlaylistsStore";
+import { isProtectedPlaylist } from "../lib/playlistProtection";
+import { collectionHrefForPlaylistId } from "../lib/playlistLinks";
 import {
   toPinnedPlaylist,
   usePinnedPlaylistsStore,
@@ -1012,22 +1014,28 @@ function LibraryPlaylistContent() {
                               label: t("common.share"),
                               onClick: handleShare,
                             },
-                            {
-                              id: "delete",
-                              icon: <LuTrash2 size={15} />,
-                              label: t("common.delete"),
-                              danger: true,
-                              onClick: () => {
-                                if (!decodedId) return;
-                                useModalStore.getState().openRemoveFromLibrary({
-                                  id: decodedId,
-                                  title: viewData.title,
-                                  coverUrl: viewData.coverUrl,
-                                  type: "playlist",
-                                  isOwned: true,
-                                });
-                              },
-                            },
+                            ...(decodedId && !isProtectedPlaylist(decodedId)
+                              ? [
+                                  {
+                                    id: "delete",
+                                    icon: <LuTrash2 size={15} />,
+                                    label: t("common.delete"),
+                                    danger: true,
+                                    onClick: () => {
+                                      if (!decodedId) return;
+                                      useModalStore
+                                        .getState()
+                                        .openRemoveFromLibrary({
+                                          id: decodedId,
+                                          title: viewData.title,
+                                          coverUrl: viewData.coverUrl,
+                                          type: "playlist",
+                                          isOwned: true,
+                                        });
+                                    },
+                                  },
+                                ]
+                              : []),
                           ]}
                         />
                       )}
@@ -1236,9 +1244,16 @@ function LibraryPlaylistContent() {
 }
 
 export default function LibraryPlaylistPage() {
+  const [searchParams] = useSearchParams();
+  const id = searchParams.get("id");
+  const collectionTarget = id ? collectionHrefForPlaylistId(id) : null;
   return (
     <Suspense fallback={<PlaylistPageSkeleton />}>
-      <LibraryPlaylistContent />
+      {collectionTarget ? (
+        <Navigate to={collectionTarget} replace />
+      ) : (
+        <LibraryPlaylistContent />
+      )}
     </Suspense>
   );
 }

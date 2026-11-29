@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { PlaylistFill } from "@mingcute/react";
 import { LuPinOff } from "react-icons/lu";
 import { CoverCollage, usePinnedPlaylistsStore } from "@/features/library";
+import { resolvePlaylistHref } from "@/features/library/lib/playlistLinks";
 import type { PinnedPlaylist } from "@/features/library";
 import CoverImage from "@/features/covers/ui/CoverImage";
 import { useTranslation } from "@/languages";
@@ -42,7 +43,7 @@ function pinnedSidebarItems(
   return pinned.map((playlist) => ({
     key: `pinned:${playlist.id}`,
     title: playlist.title,
-    href: playlist.href,
+    href: resolvePlaylistHref(playlist.id, playlist.href),
     cover: (
       <PlaylistCover
         urls={

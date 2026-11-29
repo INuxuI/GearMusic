@@ -8,6 +8,7 @@ import {
   screen,
   session,
   nativeImage,
+  net as electronNet,
   powerSaveBlocker,
 } from "electron";
 import type { Display, Rectangle } from "electron";
@@ -159,6 +160,25 @@ let updateCheckPromise: ReturnType<typeof autoUpdater.checkForUpdates> | null =
   null;
 let updateDownloadInProgress = false;
 let updateErrorToastAllowed = false;
+
+// The renderer must keep running at full speed while audio is playing, but a
+// hidden window that is paused has no reason to burn CPU/GPU on animations.
+// Throttling stays off for the overlay and whenever playback is active.
+let playbackStatus = "idle";
+let mainWindowThrottled = false;
+
+function isPlaybackActive(status: string): boolean {
+  return status === "playing" || status === "loading" || status === "buffering";
+}
+
+function syncMainWindowThrottling() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const hidden = !mainWindow.isVisible() || mainWindow.isMinimized();
+  const shouldThrottle = hidden && !isPlaybackActive(playbackStatus);
+  if (shouldThrottle === mainWindowThrottled) return;
+  mainWindowThrottled = shouldThrottle;
+  mainWindow.webContents.setBackgroundThrottling(shouldThrottle);
+}
 
 function updaterDisabledReason(): string | null {
   if (!app.isPackaged) return "Updater is disabled in dev mode";
@@ -377,7 +397,11 @@ function createWindow() {
       preload: path.join(__dirname, "preload.cjs"),
       nodeIntegration: false,
       contextIsolation: true,
-      sandbox: false,
+      // The preload only uses `electron` (contextBridge/ipcRenderer/webUtils) and
+      // already runs sandboxed in the hidden PoToken window. Keeping the main
+      // renderer sandboxed avoids loading the Node.js environment in it, which
+      // costs tens of MB of private memory for no API we actually use.
+      sandbox: true,
       devTools: true,
       backgroundThrottling: false, // keeps audio timer and playback ticks running when app is in background or another workspace
       webSecurity: true,
@@ -387,7 +411,14 @@ function createWindow() {
   // the custom window controls replace the native traffic lights
   if (process.platform === "darwin")
     mainWindow.setWindowButtonVisibility(false);
-  mainWindow.on("focus", () => poTokenService?.warm());
+
+  // keep throttling in sync with the window being hidden/minimized; the
+  // playback status arrives through the touchbar state channel below
+  mainWindowThrottled = false;
+  mainWindow.on("minimize", syncMainWindowThrottling);
+  mainWindow.on("restore", syncMainWindowThrottling);
+  mainWindow.on("hide", syncMainWindowThrottling);
+  mainWindow.on("show", syncMainWindowThrottling);
 
   // sync window state changes to renderer
   const broadcastWindowState = () => {
@@ -770,6 +801,8 @@ if (!gotTheLock) {
       "touchbar:update-state",
       (_event, state: { status: string; track?: unknown }) => {
         updateSleepBlocker(state.status);
+        playbackStatus = state.status;
+        syncMainWindowThrottling();
         poTokenService?.setPlaybackActive(
           state.status === "playing" || state.status === "loading",
         );
@@ -809,11 +842,6 @@ if (!gotTheLock) {
 
     discordRpcManager = new DiscordRpcManager();
     poTokenService = new PoTokenService(path.join(__dirname, "preload.cjs"));
-    onTrusted("window:presence", (event) => {
-      if (event.sender !== mainWindow?.webContents) return;
-      overlayManager?.noteMainPresence();
-      poTokenService?.warm();
-    });
 
     const isHyprland = Boolean(
       process.env.HYPRLAND_INSTANCE_SIGNATURE ||
@@ -2293,6 +2321,7 @@ if (!gotTheLock) {
     // automatic update check after window initialization (packaged app only)
     if (app.isPackaged && !IS_STAGING) {
       setTimeout(() => {
+        if (!electronNet.isOnline()) return;
         checkForUpdatesOnce().catch((err) => {
           console.error(
             "\x1b[31m updater \x1b[0m background check error:",
@@ -2304,7 +2333,7 @@ if (!gotTheLock) {
       // periodic app update check; background checks never open an error toast
       setInterval(
         () => {
-          if (updateDownloadInProgress) return;
+          if (updateDownloadInProgress || !electronNet.isOnline()) return;
           checkForUpdatesOnce().catch((err) => {
             console.error(
               "\x1b[31m updater \x1b[0m periodic check error:",
@@ -2318,7 +2347,7 @@ if (!gotTheLock) {
       // check for OTA bundles every 15 minutes silently in background
       setInterval(
         () => {
-          if (FORCE_LOCAL_RENDERER) return;
+          if (FORCE_LOCAL_RENDERER || !electronNet.isOnline()) return;
           bundleManager?.checkForUpdates().catch(() => {});
         },
         15 * 60 * 1000,

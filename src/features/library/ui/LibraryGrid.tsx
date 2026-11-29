@@ -18,8 +18,7 @@ import {
   toPinnedPlaylist,
   usePinnedPlaylistsStore,
 } from "../store/pinnedPlaylistsStore";
-import { useHiddenPlaylistsStore } from "../store/hiddenPlaylistsStore";
-import { useLocalPlaylistsStore } from "../store/localPlaylistsStore";
+import { isProtectedPlaylist } from "../lib/playlistProtection";
 import { LuTrash2, LuPin, LuPinOff } from "react-icons/lu";
 import { More2Fill, PlaylistFill, AddLine, Search3Fill } from "@mingcute/react";
 
@@ -104,8 +103,6 @@ export function LibraryGridSkeleton({
 function useItemMenuItems(item: LibraryItemViewModel): DropdownMenuItem[] {
   const { t } = useTranslation();
   const togglePin = usePinnedPlaylistsStore((state) => state.togglePin);
-  const unpin = usePinnedPlaylistsStore((state) => state.unpin);
-  const hidePlaylist = useHiddenPlaylistsStore((state) => state.hide);
   const pinned = usePinnedPlaylistsStore((state) =>
     state.items.some((pinnedItem) => pinnedItem.id === item.id),
   );
@@ -132,21 +129,38 @@ function useItemMenuItems(item: LibraryItemViewModel): DropdownMenuItem[] {
           }
         : null;
 
-    const removePlaylistItem: DropdownMenuItem = {
-      id: "remove-playlist",
-      label: t("common.remove_playlist") || "Remove playlist",
-      icon: <LuTrash2 size={15} />,
-      danger: true,
-      onClick: () => {
-        hidePlaylist(item.id);
-        unpin(item.id);
-      },
-    };
+    const removePlaylistItem: DropdownMenuItem | null = isProtectedPlaylist(
+      item.id,
+    )
+      ? null
+      : {
+          id: "remove-playlist",
+          label: t("common.remove_playlist") || "Remove playlist",
+          icon: <LuTrash2 size={15} />,
+          danger: true,
+          onClick: () => {
+            useModalStore.getState().openRemoveFromLibrary({
+              id: item.id,
+              title: item.title,
+              coverUrl: item.imageUrl,
+              type: "playlist",
+              subtitle: item.subtitle,
+              isOwned: false,
+              hideOnly: true,
+              pinned,
+              href: item.href,
+              coverUrls: item.coverUrls,
+            });
+          },
+        };
 
     // Sourced (e.g. YouTube/Spotify) playlists get a local remove action next
     // to the pin toggle.
     if (item.source)
-      return pinItem ? [pinItem, removePlaylistItem] : [removePlaylistItem];
+      return [
+        ...(pinItem ? [pinItem] : []),
+        ...(removePlaylistItem ? [removePlaylistItem] : []),
+      ];
 
     const entityType =
       item.kind === "artist"
@@ -157,31 +171,30 @@ function useItemMenuItems(item: LibraryItemViewModel): DropdownMenuItem[] {
 
     const items: DropdownMenuItem[] = pinItem ? [pinItem] : [];
 
-    items.push({
-      id: "remove-from-library",
-      label: t("common.remove_from_library"),
-      icon: <LuTrash2 size={15} />,
-      danger: true,
-      onClick: () => {
-        if (item.id.startsWith("local:")) {
-          useLocalPlaylistsStore.getState().remove(item.id);
-          unpin(item.id);
-          return;
-        }
-        useModalStore.getState().openRemoveFromLibrary({
-          id: item.id,
-          title: item.title,
-          coverUrl: item.imageUrl,
-          type: entityType,
-          subtitle: item.subtitle,
-          isOwned:
-            item.isOwned ??
-            (item.kind === "playlist"
-              ? item.href.startsWith("/library/playlist")
-              : false),
-        });
-      },
-    });
+    if (!isProtectedPlaylist(item.id)) {
+      items.push({
+        id: "remove-from-library",
+        label: t("common.remove_from_library"),
+        icon: <LuTrash2 size={15} />,
+        danger: true,
+        onClick: () => {
+          useModalStore.getState().openRemoveFromLibrary({
+            id: item.id,
+            title: item.title,
+            coverUrl: item.imageUrl,
+            type: entityType,
+            subtitle: item.subtitle,
+            isOwned:
+              item.isOwned ??
+              (item.kind === "playlist"
+                ? item.href.startsWith("/library/playlist")
+                : false),
+            href: item.href,
+            coverUrls: item.coverUrls,
+          });
+        },
+      });
+    }
 
     return items;
   }, [
@@ -197,8 +210,6 @@ function useItemMenuItems(item: LibraryItemViewModel): DropdownMenuItem[] {
     pinned,
     t,
     togglePin,
-    unpin,
-    hidePlaylist,
   ]);
 }
 

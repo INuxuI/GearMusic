@@ -5,15 +5,23 @@ import {
   useCoverCrossOrigin,
   useRenderedCoverSrc,
 } from "../lib/coverArt";
+import {
+  bucketedCoverSize,
+  parseSizesPx,
+  sizedCoverUrl,
+} from "../lib/coverSize";
 import { prepareCoverFallback } from "../lib/coverSigner";
 
 type CoverImageProps = Omit<ImageProps, "src" | "onError"> & {
   src: string;
+  /** Rendered size in CSS pixels when it cannot be derived from the props. */
+  size?: number;
 };
 
 // cover art renderer with automatic proxy fallback on direct cdn failure and self-healing retries
 export default function CoverImage({
   src,
+  size,
   onLoad,
   crossOrigin = "anonymous",
   ...rest
@@ -28,6 +36,25 @@ export default function CoverImage({
   const [corsMode, setCorsMode] =
     useState<ImageProps["crossOrigin"]>(preferredCors);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const viewportWidth =
+    typeof window !== "undefined" ? window.innerWidth : 1280;
+  const viewportHeight =
+    typeof window !== "undefined" ? window.innerHeight : 800;
+  const displaySize =
+    size ??
+    parseSizesPx(
+      typeof rest.sizes === "string" ? rest.sizes : undefined,
+      viewportWidth,
+      viewportHeight,
+    ) ??
+    (typeof rest.width === "number" ? rest.width : undefined) ??
+    (typeof rest.height === "number" ? rest.height : undefined);
+  const dpr = typeof window !== "undefined" ? window.devicePixelRatio : 1;
+  const pixelSize =
+    typeof displaySize === "number" && displaySize > 0
+      ? bucketedCoverSize(displaySize, dpr)
+      : undefined;
 
   useEffect(() => {
     setLocalFallback(undefined);
@@ -47,7 +74,11 @@ export default function CoverImage({
     };
   }, []);
 
-  const effectiveSrc = localFallback || centralSrc || src;
+  const registrySrc = localFallback || centralSrc || src;
+  const effectiveSrc =
+    typeof displaySize === "number"
+      ? sizedCoverUrl(registrySrc, displaySize, dpr)
+      : registrySrc;
 
   const handleError = () => {
     // If CORS mode failed (e.g. file:// origin in Electron or CDN lacks CORS headers),
@@ -57,7 +88,7 @@ export default function CoverImage({
       return;
     }
 
-    void prepareCoverFallback(src).then((resolved) => {
+    void prepareCoverFallback(src, pixelSize).then((resolved) => {
       if (resolved && resolved !== src) {
         setLocalFallback(resolved);
         return;
@@ -80,7 +111,10 @@ export default function CoverImage({
       src={effectiveSrc}
       crossOrigin={corsMode}
       onLoad={(event) => {
-        markCoverReady(src, effectiveSrc, corsMode !== "anonymous");
+        markCoverReady(src, registrySrc, corsMode !== "anonymous");
+        if (effectiveSrc !== registrySrc) {
+          markCoverReady(effectiveSrc, effectiveSrc, corsMode !== "anonymous");
+        }
         onLoad?.(event);
       }}
       onError={handleError}

@@ -636,12 +636,12 @@
         "description": "Pertahankan status di Discord dengan indikator jeda saat musik dijeda."
       },
       "show_button": {
-        "title": "Tombol 'Dengarkan di GearMusic'",
-        "description": "Tambahkan tombol interaktif yang menautkan ke lagu di GearMusic."
+        "title": "Tombol 'GearMusic di GitHub'",
+        "description": "Tambahkan tombol interaktif yang menautkan ke repositori GitHub GearMusic."
       },
       "show_download_button": {
         "title": "Tombol 'Unduh GearMusic'",
-        "description": "Tambahkan tombol interaktif yang menautkan ke tryliner.fun untuk mengunduh aplikasi."
+        "description": "Tambahkan tombol interaktif yang menautkan ke rilis GitHub GearMusic untuk mengunduh aplikasi."
       },
       "status": {
         "connected": "Terhubung ke Discord ({user})",

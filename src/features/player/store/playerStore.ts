@@ -190,7 +190,7 @@ export const usePlayerStore = create<PlayerStore>()(
       audioQuality: "high",
       miniPlayerStyle: "default",
       accentVariant: "default",
-      pauseOnDeviceChange: true,
+      pauseOnDeviceChange: false,
       autoplaySimilar: true,
       trackDoubleClickBehavior: "play",
       defaultPlaybackContext: "resume",
@@ -301,6 +301,18 @@ export const usePlayerStore = create<PlayerStore>()(
     {
       name: PLAYER_SESSION_STORAGE_KEY,
       storage: createIncrementalJSONStorage(debouncedStorage),
+      version: 1,
+      migrate: (persisted) => {
+        const state = (persisted ?? {}) as Partial<PlayerStore>;
+        // v0 shipped with pauseOnDeviceChange enabled. Listening for
+        // devicechange starts Chromium's video-capture service (~110 MB even
+        // without a camera), so the new default is off. Move existing profiles
+        // to the cheaper default; the setting stays available in Playback.
+        if (state.pauseOnDeviceChange === true) {
+          state.pauseOnDeviceChange = false;
+        }
+        return state as PlayerStore;
+      },
       merge: (persisted, current) => {
         const merged = {
           ...current,

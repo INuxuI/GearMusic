@@ -41,6 +41,33 @@ export interface DiscordRpcStatePayload {
 
 export const LINER_DISCORD_APPLICATION_ID = "1561339119617974362";
 
+// Public GearMusic pages. The old tryliner.fun links point at the legacy Liner
+// site, so Discord activity buttons now send listeners to the GearMusic repo.
+export const GEARMUSIC_GITHUB_URL = "https://github.com/INuxuI/GearMusic";
+export const GEARMUSIC_DOWNLOAD_URL = `${GEARMUSIC_GITHUB_URL}/releases/latest`;
+
+export function buildActivityButtons(
+  settings: Pick<DiscordRpcSettings, "showButton" | "showDownloadButton">,
+): Array<{ label: string; url: string }> {
+  const buttons: Array<{ label: string; url: string }> = [];
+
+  if (settings.showButton) {
+    buttons.push({
+      label: "GearMusic on GitHub",
+      url: GEARMUSIC_GITHUB_URL,
+    });
+  }
+
+  if (settings.showDownloadButton) {
+    buttons.push({
+      label: "Download GearMusic",
+      url: GEARMUSIC_DOWNLOAD_URL,
+    });
+  }
+
+  return buttons;
+}
+
 function builtInApplicationId(): string {
   return (
     process.env.LINER_DISCORD_CLIENT_ID?.trim() || LINER_DISCORD_APPLICATION_ID
@@ -414,22 +441,8 @@ export class DiscordRpcManager {
         activity.smallImageText = sanitizeText(track.artist) || "Artist";
       }
 
-      // Action buttons linking to song or tryliner.fun (Discord allows up to 2 buttons)
-      const buttons: Array<{ label: string; url: string }> = [];
-
-      if (this.settings.showButton && track.id) {
-        buttons.push({
-          label: "Listen on GearMusic",
-          url: `https://link.tryliner.fun/track?id=${encodeURIComponent(track.id)}`,
-        });
-      }
-
-      if (this.settings.showDownloadButton) {
-        buttons.push({
-          label: "Download GearMusic",
-          url: "https://tryliner.fun",
-        });
-      }
+      // Action buttons: GitHub repo and the latest GitHub release.
+      const buttons = buildActivityButtons(this.settings);
 
       if (buttons.length > 0) {
         activity.buttons = buttons;

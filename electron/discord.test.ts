@@ -31,10 +31,40 @@ vi.mock("@xhayper/discord-rpc", () => {
 });
 
 import {
+  buildActivityButtons,
   DiscordRpcManager,
   toDiscordImageUrl,
   type DiscordRpcStatePayload,
 } from "./discord";
+
+describe("buildActivityButtons", () => {
+  it("links to the GearMusic GitHub instead of the legacy site", () => {
+    expect(
+      buildActivityButtons({ showButton: true, showDownloadButton: true }),
+    ).toEqual([
+      {
+        label: "GearMusic on GitHub",
+        url: "https://github.com/INuxuI/GearMusic",
+      },
+      {
+        label: "Download GearMusic",
+        url: "https://github.com/INuxuI/GearMusic/releases/latest",
+      },
+    ]);
+  });
+
+  it("honours both button toggles", () => {
+    expect(
+      buildActivityButtons({ showButton: false, showDownloadButton: false }),
+    ).toEqual([]);
+    expect(
+      buildActivityButtons({ showButton: true, showDownloadButton: false }),
+    ).toHaveLength(1);
+    expect(
+      buildActivityButtons({ showButton: false, showDownloadButton: true }),
+    ).toHaveLength(1);
+  });
+});
 
 function playing(
   id: string,

@@ -106,6 +106,7 @@
     "confirm": "Confirmer",
     "are_you_sure": "Es-tu sûr ?",
     "delete_playlist_desc": "Cette playlist sera définitivement supprimée.",
+    "liked_music_protected": "Impossible de supprimer Liked Music : cette playlist est générée à partir des titres que tu aimes.",
     "remove_from_library_desc": "Cet élément sera retiré de ta bibliothèque.",
     "remove_track_from_playlist_desc": "Ce titre sera retiré de cette playlist.",
     "close": "Fermer",
@@ -1165,12 +1166,12 @@
         "description": "Garde le statut visible sur Discord avec un indicateur de pause lorsque la musique est en pause."
       },
       "show_button": {
-        "title": "Bouton « Écouter sur GearMusic »",
-        "description": "Ajoute un bouton interactif renvoyant vers le titre sur GearMusic."
+        "title": "Bouton « GearMusic sur GitHub »",
+        "description": "Ajoute un bouton interactif renvoyant vers le dépôt GitHub de GearMusic."
       },
       "show_download_button": {
         "title": "Bouton « Télécharger GearMusic »",
-        "description": "Ajoute un bouton interactif renvoyant vers tryliner.fun pour télécharger l'application."
+        "description": "Ajoute un bouton interactif renvoyant vers les releases GitHub de GearMusic pour télécharger l'application."
       },
       "status": {
         "connected": "Connecté à Discord ({user})",

@@ -67,10 +67,17 @@ export function getCoverProxyUrl(
   token: string,
   size = COVER_PROXY_SIZE,
 ): string {
-  return `${COVER_PROXY_BASE}/c/${token}?size=${size}`;
+  return `${COVER_PROXY_BASE}/c/${token}?size=${normalizeProxySize(size)}`;
 }
 
-async function computeFallback(coverUrl: string): Promise<string | undefined> {
+function normalizeProxySize(size: number): number {
+  return Math.min(COVER_PROXY_SIZE, Math.max(32, Math.round(size)));
+}
+
+async function computeFallback(
+  coverUrl: string,
+  size: number,
+): Promise<string | undefined> {
   let parsed: URL;
   try {
     parsed = new URL(coverUrl);
@@ -83,34 +90,37 @@ async function computeFallback(coverUrl: string): Promise<string | undefined> {
   const payload = base64UrlEncode(
     JSON.stringify({
       u: sizeAgnosticUrl(coverUrl, parsed.hostname),
-      s: COVER_PROXY_SIZE,
+      s: size,
     }),
   );
   const token = await signCoverUrl(payload);
-  return getCoverProxyUrl(token, COVER_PROXY_SIZE);
+  return getCoverProxyUrl(token, size);
 }
 
 /**
  * Resolve the proxy fallback URL for a raw cover URL, or `undefined` when the
  * host is not one the Worker will fetch (or there's no URL). Memoized per URL
- * and safe to call repeatedly/eagerly — the first call per URL does the mint +
- * IPC sign, later calls reuse the cached result.
+ * and size; the size lets small thumbnails avoid downloading a 1024px cover.
  */
 export function prepareCoverFallback(
   coverUrl: string | undefined,
+  size = COVER_PROXY_SIZE,
 ): Promise<string | undefined> {
   if (!coverUrl) return Promise.resolve(undefined);
 
-  if (resolved.has(coverUrl)) return Promise.resolve(resolved.get(coverUrl));
+  const requested = normalizeProxySize(size);
+  const key = `${coverUrl}|${requested}`;
 
-  const existing = inflight.get(coverUrl);
+  if (resolved.has(key)) return Promise.resolve(resolved.get(key));
+
+  const existing = inflight.get(key);
   if (existing) return existing;
 
-  const promise = computeFallback(coverUrl).then((result) => {
-    resolved.set(coverUrl, result);
-    inflight.delete(coverUrl);
+  const promise = computeFallback(coverUrl, requested).then((result) => {
+    resolved.set(key, result);
+    inflight.delete(key);
     return result;
   });
-  inflight.set(coverUrl, promise);
+  inflight.set(key, promise);
   return promise;
 }

@@ -5,7 +5,10 @@ const BOTGUARD_PAGE = "https://www.youtube.com/robots.txt";
 const START_TIMEOUT_MS = 20_000;
 const DEFAULT_REQUEST_TIMEOUT_MS = 20_000;
 const INTERPRETER_HOSTS = new Set(["www.google.com", "www.gstatic.com"]);
-const IDLE_SHUTDOWN_MS = 5 * 60_000;
+// The hidden worker window is only useful while a request is in flight or
+// playback is active. Release it quickly so it does not sit in RAM for minutes
+// after the user pauses.
+const IDLE_SHUTDOWN_MS = 30_000;
 const MINT_CACHE_LIMIT = 256;
 const N_CACHE_LIMIT = 1024;
 

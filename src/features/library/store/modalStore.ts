@@ -37,6 +37,12 @@ export interface RemoveLibraryDetail {
   type: "album" | "artist" | "playlist";
   subtitle?: string;
   isOwned?: boolean;
+  /** Account playlists are only hidden locally; they are never deleted remotely. */
+  hideOnly?: boolean;
+  /** Snapshot used to restore the sidebar shortcut if the user undoes a hide. */
+  pinned?: boolean;
+  href?: string;
+  coverUrls?: string[];
 }
 
 export interface RemovePlaylistDetail {

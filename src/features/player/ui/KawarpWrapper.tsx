@@ -9,11 +9,18 @@ export const KAWARP_RENDER_SCALE = 0.5;
 
 interface KawarpWrapperProps {
   src?: string;
+  /** False while the window is in the background: the shader loop is paused. */
+  active?: boolean;
   onLoad?: () => void;
   onError?: (err: Error) => void;
 }
 
-export function KawarpWrapper({ src, onLoad, onError }: KawarpWrapperProps) {
+export function KawarpWrapper({
+  src,
+  active = true,
+  onLoad,
+  onError,
+}: KawarpWrapperProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<KawarpEngine | null>(null);
@@ -37,8 +44,6 @@ export function KawarpWrapper({ src, onLoad, onError }: KawarpWrapperProps) {
         dithering: 0.008,
       });
       engineRef.current = engine;
-      // The 30 fps shader loop is only useful while audio is playing.
-      if (usePlayerStore.getState().status === "playing") engine.start?.();
     } catch (err) {
       onError?.(err instanceof Error ? err : new Error(String(err)));
       return;
@@ -54,7 +59,7 @@ export function KawarpWrapper({ src, onLoad, onError }: KawarpWrapperProps) {
     const sync = (status: string) => {
       const engine = engineRef.current;
       if (!engine) return;
-      if (status === "playing") {
+      if (status === "playing" && active) {
         engine.start?.();
       } else {
         engine.stop?.();
@@ -66,7 +71,7 @@ export function KawarpWrapper({ src, onLoad, onError }: KawarpWrapperProps) {
     return usePlayerStore.subscribe((state, previous) => {
       if (state.status !== previous.status) sync(state.status);
     });
-  }, []);
+  }, [active]);
 
   useEffect(() => {
     const container = containerRef.current;

@@ -61,6 +61,12 @@ export class PlayerRuntime {
   // loaded / cached track fires waiting -> playing within milliseconds, and flipping
   // the status for that re-animated the play / pause button on every seek
   private waitingTimer: ReturnType<typeof setTimeout> | null = null;
+  // Media-device monitoring is only meaningful while audio is playing. Keeping
+  // the listener attached for the whole session makes Chromium keep the
+  // VideoCaptureService process alive (~18MB private) even when idle.
+  private deviceChangeListener: (() => void) | null = null;
+  private deviceChangeInitialTimer: ReturnType<typeof setTimeout> | null =
+    null;
   public onEnded?: () => void;
   public onError?: (info: { trackId: string; message: string }) => void;
 
@@ -92,6 +98,17 @@ export class PlayerRuntime {
     usePlayerStore.subscribe((state, prevState) => {
       if (state.status !== prevState.status) {
         this.syncMediaSessionState(state.status);
+        if (state.status === "playing") this.attachDeviceChangeListener();
+        else this.detachDeviceChangeListener();
+      }
+      if (state.pauseOnDeviceChange !== prevState.pauseOnDeviceChange) {
+        // The listener itself is what starts Chromium's video-capture service,
+        // so do not keep it around when the user turned the feature off.
+        if (state.status === "playing" && state.pauseOnDeviceChange) {
+          this.attachDeviceChangeListener();
+        } else {
+          this.detachDeviceChangeListener();
+        }
       }
       if (state.volume !== prevState.volume) {
         this.cancelFade();
@@ -114,12 +131,16 @@ export class PlayerRuntime {
       }
     });
 
-    this.setupDeviceChangeListener();
     this.setupMediaSession();
+    if (usePlayerStore.getState().status === "playing") {
+      this.attachDeviceChangeListener();
+    }
     log("green", "boot", "player runtime initialized");
   }
 
-  private setupDeviceChangeListener() {
+  private attachDeviceChangeListener() {
+    if (this.deviceChangeListener) return;
+    if (!usePlayerStore.getState().pauseOnDeviceChange) return;
     if (typeof navigator === "undefined" || !navigator.mediaDevices) return;
 
     let initial = true;
@@ -139,9 +160,30 @@ export class PlayerRuntime {
 
     try {
       navigator.mediaDevices.addEventListener("devicechange", onDeviceChange);
-      void navigator.mediaDevices.enumerateDevices().then(() => {
+      this.deviceChangeListener = onDeviceChange;
+      // Ignore only the initial event Chromium emits when the listener is
+      // attached; real changes after that pause playback as before. We avoid
+      // enumerateDevices() here because it starts the video capture service.
+      this.deviceChangeInitialTimer = setTimeout(() => {
         initial = false;
-      });
+        this.deviceChangeInitialTimer = null;
+      }, 2000);
+    } catch {
+      // ignore unsupported environments
+    }
+  }
+
+  private detachDeviceChangeListener() {
+    if (this.deviceChangeInitialTimer) {
+      clearTimeout(this.deviceChangeInitialTimer);
+      this.deviceChangeInitialTimer = null;
+    }
+    const listener = this.deviceChangeListener;
+    this.deviceChangeListener = null;
+    if (!listener || typeof navigator === "undefined" || !navigator.mediaDevices)
+      return;
+    try {
+      navigator.mediaDevices.removeEventListener("devicechange", listener);
     } catch {
       // ignore unsupported environments
     }

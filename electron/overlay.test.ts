@@ -459,7 +459,7 @@ describe("OverlayManager", () => {
     expect(overlays()).toHaveLength(1);
   });
 
-  it("drops an idle hidden overlay after a few minutes unless it is kept warm", async () => {
+  it("drops an idle hidden overlay after a short delay unless it is kept warm", async () => {
     const { manager, overlays, ready } = setup();
     electron.ipcOn.get("overlay:update-settings")?.(
       {},
@@ -470,12 +470,14 @@ describe("OverlayManager", () => {
     ready(overlay);
     expect(overlay.isVisible()).toBe(true);
     manager.closeOverlay();
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(20_000);
     expect(overlay.isDestroyed()).toBe(false);
     manager.showOverlay();
     expect(overlay.isVisible()).toBe(true);
     manager.closeOverlay();
-    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(overlay.isDestroyed()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
     expect(overlay.isDestroyed()).toBe(true);
 
     manager.showOverlay();
@@ -484,55 +486,40 @@ describe("OverlayManager", () => {
     expect(fresh.isVisible()).toBe(true);
   });
 
-  it("keeps the warm overlay around while the main window is focused", async () => {
-    const { manager, main, overlays, ready } = setup();
+  it("releases the warm overlay even while the main window stays focused", async () => {
+    const { main, overlays, ready } = setup();
     main.focused = true;
     await vi.advanceTimersByTimeAsync(600);
     const [overlay] = overlays();
     ready(overlay);
-    manager.showOverlay();
-    manager.closeOverlay();
-    await vi.advanceTimersByTimeAsync(10 * 60_000);
-    expect(overlay.isDestroyed()).toBe(false);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(overlay.isDestroyed()).toBe(true);
   });
 
-  it("releases the warm overlay once the main window has been left alone", async () => {
+  it("releases the warm overlay after a short idle period", async () => {
     const { overlays, ready } = setup();
     await vi.advanceTimersByTimeAsync(600);
     const [overlay] = overlays();
     ready(overlay);
-    await vi.advanceTimersByTimeAsync(3 * 60_000);
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(overlay.isDestroyed()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
     expect(overlay.isDestroyed()).toBe(true);
   });
 
-  it("does not release the overlay while the user keeps coming back", async () => {
-    const { manager, overlays, ready } = setup();
-    await vi.advanceTimersByTimeAsync(600);
-    const [overlay] = overlays();
-    ready(overlay);
-    for (let i = 0; i < 5; i++) {
-      await vi.advanceTimersByTimeAsync(2 * 60_000);
-      manager.noteMainPresence();
-    }
-    expect(overlay.isDestroyed()).toBe(false);
-  });
-
-  it("rewarms right away when the user comes back to the main window", async () => {
-    const { manager, main, overlays, ready } = setup();
+  it("recreates the overlay on demand when the window is minimized", async () => {
+    const { main, overlays, ready } = setup();
     await vi.advanceTimersByTimeAsync(600);
     ready(overlays()[0]);
-    await vi.advanceTimersByTimeAsync(3 * 60_000);
+    await vi.advanceTimersByTimeAsync(30_000);
     expect(overlays()[0].isDestroyed()).toBe(true);
 
-    manager.noteMainPresence();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(overlays().filter((w) => !w.isDestroyed())).toHaveLength(1);
-
-    await vi.advanceTimersByTimeAsync(3 * 60_000);
-    main.focused = true;
-    main.emit("focus");
-    await vi.advanceTimersByTimeAsync(0);
-    expect(overlays().filter((w) => !w.isDestroyed())).toHaveLength(1);
+    main.emit("minimize");
+    await vi.advanceTimersByTimeAsync(50);
+    const live = overlays().filter((window) => !window.isDestroyed());
+    expect(live).toHaveLength(1);
+    ready(live[0]);
+    expect(live[0].isVisible()).toBe(true);
   });
 
   it("never releases the overlay while it is on screen", async () => {

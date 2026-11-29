@@ -8,6 +8,7 @@ import {
   useLocalPlaylistsStore,
   type LocalPlaylist,
 } from "../store/localPlaylistsStore";
+import { isProtectedPlaylist } from "../lib/playlistProtection";
 
 type Options = {
   onSuccess?: (...args: any[]) => void;
@@ -175,6 +176,7 @@ export function useCreatePlaylist() {
 
 export function useDeletePlaylist() {
   return useMutation(async ({ playlistId }: { playlistId: string }) => {
+    if (isProtectedPlaylist(playlistId)) return;
     evictPlaylistFromCache(playlistId);
     if (playlistId.startsWith("local:")) return;
     await api.deletePlaylist(playlistId).catch(() => {});
@@ -212,6 +214,7 @@ export function useRemoveExternalItem() {
       isOwned?: boolean;
     }) => {
       if (type === "playlist") {
+        if (isProtectedPlaylist(id)) return;
         evictPlaylistFromCache(id);
         if (id.startsWith("local:")) return;
         if (isOwned === false) {

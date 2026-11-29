@@ -626,12 +626,12 @@
         "description": "Mantém o status visível no Discord, com um indicador de pausa quando a música estiver pausada."
       },
       "show_button": {
-        "title": "Botão \"Ouvir na GearMusic\"",
-        "description": "Adiciona um botão interativo com link para a música na GearMusic."
+        "title": "Botão \"GearMusic no GitHub\"",
+        "description": "Adiciona um botão interativo com link para o repositório GitHub da GearMusic."
       },
       "show_download_button": {
         "title": "Botão \"Baixar a GearMusic\"",
-        "description": "Adiciona um botão interativo com link para a tryliner.fun para baixar o app."
+        "description": "Adiciona um botão interativo com link para as releases GitHub da GearMusic para baixar o app."
       },
       "status": {
         "connected": "Conectado ao Discord ({user})",

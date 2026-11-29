@@ -147,7 +147,10 @@ const CRASH_WINDOW_MS = 60_000;
 const MAX_CRASHES_PER_WINDOW = 3;
 const PRIME_PAINT_WAIT_MS = 600;
 const PRIME_SETTLE_MS = 50;
-const IDLE_DESTROY_MS = 3 * 60_000;
+// Keep the overlay warm only for a short burst. It is recreated on demand when
+// the window is minimized, so a focused main window no longer pins a second
+// renderer in memory indefinitely.
+const IDLE_DESTROY_MS = 30_000;
 
 function waitForFrame(win: BrowserWindow, timeoutMs: number): Promise<void> {
   const painted = win.webContents
@@ -210,7 +213,6 @@ export class OverlayManager {
   private readyWaiters: Array<() => void> = [];
   private warmTimer: NodeJS.Timeout | null = null;
   private idleTimer: NodeJS.Timeout | null = null;
-  private mainPresenceAt = Date.now();
   private readyFallbackTimer: NodeJS.Timeout | null = null;
   private revealFallbackTimer: NodeJS.Timeout | null = null;
   private widthSaveTimer: NodeJS.Timeout | null = null;
@@ -477,11 +479,7 @@ export class OverlayManager {
       });
 
       this.mainWindow.on("focus", () => {
-        this.noteMainPresence();
         if (this.isOnScreen()) this.applyAlwaysOnTop();
-      });
-      this.mainWindow.on("blur", () => {
-        this.mainPresenceAt = Date.now();
       });
 
       this.mainWindow.webContents.on("did-finish-load", () =>
@@ -929,10 +927,18 @@ export class OverlayManager {
       this.closeTimeout = null;
     }
     const win = this.ensureWindow();
-    if (!win) return null;
+    if (!win) {
+      // We cancelled the idle timer above; if a window already exists (for
+      // example while the crash cooldown is active) it must still be cleaned up.
+      this.scheduleIdleDestroy();
+      return null;
+    }
     beforeShow(win);
     if (!this.contentReady) await this.waitForContent(TRANSITION_READY_WAIT_MS);
-    if (win.isDestroyed() || this.overlayWindow !== win) return null;
+    if (win.isDestroyed() || this.overlayWindow !== win) {
+      this.scheduleIdleDestroy();
+      return null;
+    }
     this.pendingShow = true;
     this.reveal();
     this.wasAutoOpened = true;
@@ -949,27 +955,6 @@ export class OverlayManager {
 
   public enablePrewarm() {
     this.scheduleWarm();
-  }
-
-  public noteMainPresence() {
-    this.mainPresenceAt = Date.now();
-    if (this.overlayWindow && !this.overlayWindow.isDestroyed()) {
-      if (!this.idleTimer && !this.isOnScreen()) this.scheduleIdleDestroy();
-      return;
-    }
-    if (this.warmTimer) {
-      clearTimeout(this.warmTimer);
-      this.warmTimer = null;
-    }
-    this.scheduleWarm(0);
-  }
-
-  private isMainFocused(): boolean {
-    return Boolean(
-      this.mainWindow &&
-      !this.mainWindow.isDestroyed() &&
-      this.mainWindow.isFocused(),
-    );
   }
 
   public setIndexPathResolver(resolve: () => string) {
@@ -1022,7 +1007,12 @@ export class OverlayManager {
       } catch {}
       this.priming = false;
       if (win.isDestroyed() || this.overlayWindow !== win) return;
-      if (!this.wantVisible) win.hide();
+      if (!this.wantVisible) {
+        win.hide();
+        // Priming can finish after the warm timer was cancelled by a show that
+        // never revealed. Make sure the hidden window still has a cleanup timer.
+        if (!this.idleTimer) this.scheduleIdleDestroy();
+      }
       win.setOpacity(1);
       this.primed = true;
     })();
@@ -1078,6 +1068,7 @@ export class OverlayManager {
     this.pendingShow = true;
     if (!this.ensureWindow()) {
       this.pendingShow = false;
+      this.scheduleIdleDestroy();
       return;
     }
     if (this.contentReady) {
@@ -1173,23 +1164,16 @@ export class OverlayManager {
     this.idleTimer = setTimeout(() => {
       this.idleTimer = null;
       const win = this.overlayWindow;
-      if (!win || win.isDestroyed() || this.wantVisible || this.pendingShow)
-        return;
-      if (this.priming) {
+      if (!win || win.isDestroyed()) return;
+      // The window is on screen or about to be revealed: keep it, and check
+      // again later instead of dropping the timer forever.
+      if (this.wantVisible || this.pendingShow) {
         this.scheduleIdleDestroy();
         return;
       }
-      if (this.autoShowOnMinimize) {
-        if (this.isMainFocused()) {
-          this.scheduleIdleDestroy();
-          return;
-        }
-        const remaining = IDLE_DESTROY_MS - (Date.now() - this.mainPresenceAt);
-        if (remaining > 0) {
-          this.scheduleIdleDestroy(remaining);
-          return;
-        }
-      }
+      // Priming is a short invisible warm-up. Destroying the window while it
+      // runs is safe: the async continuation checks isDestroyed() before it
+      // touches the window. Never let priming pin a second renderer forever.
       this.overlayWindow = null;
       this.resetContentReady();
       try {

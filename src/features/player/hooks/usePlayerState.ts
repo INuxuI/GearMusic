@@ -19,7 +19,7 @@ const EMPTY_STATE: PlayerState = {
   audioQuality: "high",
   miniPlayerStyle: "default",
   accentVariant: "default",
-  pauseOnDeviceChange: true,
+  pauseOnDeviceChange: false,
   autoplaySimilar: true,
   trackDoubleClickBehavior: "play",
   defaultPlaybackContext: "resume",

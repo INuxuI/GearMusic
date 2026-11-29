@@ -219,15 +219,15 @@ export function DiscordTab({ searchQuery }: { searchQuery?: string }) {
       <SettingSection
         label={t("settings.discord.section_buttons") || "Profile buttons"}
       >
-        {/* Listen on GearMusic button */}
+        {/* GearMusic on GitHub button */}
         <SettingRow
           title={
             t("settings.discord.show_button.title") ||
-            "“Listen on GearMusic” button"
+            "“GearMusic on GitHub” button"
           }
           description={
             t("settings.discord.show_button.description") ||
-            "Add an interactive button linking to the song on GearMusic."
+            "Add an interactive button linking to the GearMusic GitHub repository."
           }
           titleKey="settings.discord.show_button.title"
           descKey="settings.discord.show_button.description"
@@ -249,7 +249,7 @@ export function DiscordTab({ searchQuery }: { searchQuery?: string }) {
           }
           description={
             t("settings.discord.show_download_button.description") ||
-            "Add an interactive button linking to tryliner.fun to download the app."
+            "Add an interactive button linking to the GearMusic GitHub releases page to download the app."
           }
           titleKey="settings.discord.show_download_button.title"
           descKey="settings.discord.show_download_button.description"

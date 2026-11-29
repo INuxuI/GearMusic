@@ -31,6 +31,7 @@ import { ListenTogetherModal, useRoomSync } from "@/features/listenTogether";
 import { useStatsSync } from "@/features/social/useStatsSync";
 import { useLiveStatusPublisher } from "@/features/social/useSocial";
 import { cn } from "@/shared/lib";
+import { useWindowFocus } from "@/shared/hooks";
 import RightDrawer from "./RightDrawer";
 import { FullscreenRouteContext } from "../fullscreenRouteContext";
 import DynamicBlurBackground from "./DynamicBlurBackground";
@@ -814,6 +815,7 @@ export default function AppFrame({ children }: AppFrameProps) {
     (state) => state.currentTrack?.coverUrl,
   );
   const isPlaying = usePlayerStore((state) => state.status === "playing");
+  const windowFocused = useWindowFocus();
 
   return (
     <div
@@ -832,7 +834,7 @@ export default function AppFrame({ children }: AppFrameProps) {
         variant={backgroundStyle}
         coverUrl={playingCoverUrl}
         opacity={isDark ? 1 : 0.7}
-        active={isPlaying}
+        active={isPlaying && windowFocused}
       />
 
       <AnimatePresence>

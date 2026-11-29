@@ -129,8 +129,24 @@ describe("player store persistence under playback ticks", () => {
     expect(state.volume).toBe(0.4);
   });
 
-  it("restores the resume position saved on pause", async () => {
-    const first = await loadStore();
+  it("defaults device-change pausing to off and migrates the old default", async () => {
+    const fresh = await loadStore();
+    expect(fresh.usePlayerStore.getState().pauseOnDeviceChange).toBe(false);
+
+    localStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({
+        state: { pauseOnDeviceChange: true, volume: 0.7 },
+        version: 0,
+      }),
+    );
+    const migrated = await loadStore();
+    const state = migrated.usePlayerStore.getState();
+    expect(state.pauseOnDeviceChange).toBe(false);
+    expect(state.volume).toBe(0.7);
+  });
+
+  it("restores the resume position saved on pause", async () => {    const first = await loadStore();
     const queue = makeQueue(5);
     first.usePlayerStore.setState({
       queue,

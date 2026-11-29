@@ -35,3 +35,5 @@ export {
 } from "./useElementSize";
 
 export { useDismissOnOutsideClick } from "./useDismissOnOutsideClick";
+
+export { useWindowFocus, default as useWindowFocusDefault } from "./useWindowFocus";

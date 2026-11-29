@@ -1,6 +1,11 @@
 const pendingWrites = new Map<string, string>();
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
 function flushPendingWrites() {
+  if (flushTimer) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
   if (typeof localStorage === "undefined" || pendingWrites.size === 0) return;
   for (const [name, value] of pendingWrites.entries()) {
     try {
@@ -10,9 +15,14 @@ function flushPendingWrites() {
   pendingWrites.clear();
 }
 
-if (typeof window !== "undefined") {
-  setInterval(flushPendingWrites, 1000);
+// Only arm the timer when there is something to flush: a permanent 1 Hz
+// interval kept every window (main, overlay, touchbar) awake for nothing.
+function scheduleFlush() {
+  if (flushTimer || typeof window === "undefined") return;
+  flushTimer = setTimeout(flushPendingWrites, 1000);
+}
 
+if (typeof window !== "undefined") {
   window.addEventListener("beforeunload", flushPendingWrites);
 }
 
@@ -28,6 +38,7 @@ export const debouncedStorage = {
   setItem: (name: string, value: string) => {
     if (typeof window === "undefined") return;
     pendingWrites.set(name, value);
+    scheduleFlush();
   },
   removeItem: (name: string) => {
     if (typeof window === "undefined") return;

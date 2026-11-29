@@ -2,12 +2,17 @@ import { useMemo } from "react";
 import { FireFill, PlaylistFill } from "@mingcute/react";
 import { useTranslation } from "@/languages";
 import { usePageBackdrop } from "@/shared/lib";
+import { useToast } from "@/shared/ui";
 import { useStableNavigate } from "@/shared/hooks/useStableNavigate";
 import { playerEngine } from "@/features/player";
 import type { Track } from "@/shared/types";
 import { useListeningStatsStore } from "@/features/stats/store/listeningStatsStore";
 import { usePinnedPlaylistsStore } from "@/features/library/store/pinnedPlaylistsStore";
 import { useHiddenPlaylistsStore } from "@/features/library/store/hiddenPlaylistsStore";
+import { useLocalPlaylistsStore } from "@/features/library/store/localPlaylistsStore";
+import { useModalStore } from "@/features/library/store/modalStore";
+import { isProtectedPlaylist } from "@/features/library/lib/playlistProtection";
+import { resolvePlaylistHref } from "@/features/library/lib/playlistLinks";
 import { getCachedYoutubePlaylists } from "@/features/library/hooks/useYoutubeLibraryItems";
 import { getCachedSpotifyPlaylists } from "@/features/library/hooks/useSpotifyLibraryItems";
 import { useListeningNow } from "../hooks/useListeningNow";
@@ -44,7 +49,7 @@ function localPlaylists(
         id,
         title: playlist.title === "__unknown__" ? "Playlist" : playlist.title,
         coverUrl: playlist.coverUrl || "",
-        href: `/library/playlist?id=${encodeURIComponent(id)}`,
+        href: resolvePlaylistHref(id),
       });
     });
 
@@ -53,7 +58,7 @@ function localPlaylists(
       id: playlist.id,
       title: playlist.title,
       coverUrl: playlist.coverUrls[0] ?? playlist.coverUrl ?? "",
-      href: playlist.href,
+      href: resolvePlaylistHref(playlist.id, playlist.href),
     }),
   );
 
@@ -88,13 +93,12 @@ function formatDuration(durationMs: number | undefined): string | undefined {
 /** Home feed for local (no Liner account) mode — two matching blocks side by side. */
 export function LocalHomePage() {
   const { t } = useTranslation();
+  const { toast } = useToast();
   const navigate = useStableNavigate();
   const trackStats = useListeningStatsStore((state) => state.tracks);
   const playlistStats = useListeningStatsStore((state) => state.playlists);
   const pinned = usePinnedPlaylistsStore((state) => state.items);
-  const unpin = usePinnedPlaylistsStore((state) => state.unpin);
   const hidden = useHiddenPlaylistsStore((state) => state.hidden);
-  const hidePlaylist = useHiddenPlaylistsStore((state) => state.hide);
   const { tracks: mostPlayed } = useListeningNow();
   const { tracks: discover } = useDiscoverTracks();
   // The account feed may have left a bright cover backdrop behind.
@@ -174,8 +178,29 @@ export function LocalHomePage() {
             items={playlistItems}
             headingMarginTop="mt-[22px]"
             onDelete={(item) => {
-              hidePlaylist(item.id);
-              unpin(item.id);
+              if (isProtectedPlaylist(item.id)) {
+                toast(t("common.liked_music_protected"), "info");
+                return;
+              }
+              const playlist = playlists.find(
+                (candidate) => candidate.id === item.id,
+              );
+              const isOwned = useLocalPlaylistsStore
+                .getState()
+                .playlists.some((local) => local.id === item.id);
+              useModalStore.getState().openRemoveFromLibrary({
+                id: item.id,
+                title: item.title,
+                coverUrl: item.coverUrl,
+                type: "playlist",
+                isOwned,
+                hideOnly: !isOwned,
+                pinned: pinned.some(
+                  (pinnedItem) => pinnedItem.id === item.id,
+                ),
+                href: playlist?.href,
+                coverUrls: item.coverUrl ? [item.coverUrl] : [],
+              });
             }}
             onItemClick={(item) => {
               const playlist = playlists.find(

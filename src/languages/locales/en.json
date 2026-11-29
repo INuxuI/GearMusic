@@ -111,6 +111,7 @@
     "confirm": "Confirm",
     "are_you_sure": "Are you sure?",
     "delete_playlist_desc": "This playlist will be permanently deleted.",
+    "liked_music_protected": "Liked Music can't be deleted — it's generated from the songs you like.",
     "add_to_library_desc": "This item will be added to your library.",
     "remove_from_library_desc": "This item will be removed from your library.",
     "remove_track_from_playlist_desc": "This track will be removed from this playlist.",
@@ -885,12 +886,12 @@
         "description": "Keep status visible on Discord with a paused indicator when music is paused."
       },
       "show_button": {
-        "title": "“Listen on GearMusic” button",
-        "description": "Add an interactive button linking to the song on GearMusic."
+        "title": "“GearMusic on GitHub” button",
+        "description": "Add an interactive button linking to the GearMusic GitHub repository."
       },
       "show_download_button": {
         "title": "“Download GearMusic” button",
-        "description": "Add an interactive button linking to tryliner.fun to download the app."
+        "description": "Add an interactive button linking to the GearMusic GitHub releases page to download the app."
       },
       "status": {
         "connected": "Connected to Discord ({user})",
