@@ -83,9 +83,9 @@ jobs:
           # Release notes since the previous tag.
           $prev = git describe --tags --abbrev=0 "$tag^" 2>$null
           if ($LASTEXITCODE -eq 0 -and $prev) {
-            $commits = git log "$prev..$tag" --pretty=format:"- %s"
+            $commits = @(git log "$prev..$tag" --pretty=format:"- %s") -join "`n"
           } else {
-            $commits = git log $tag --pretty=format:"- %s"
+            $commits = @(git log $tag --pretty=format:"- %s") -join "`n"
           }
           if (-not $commits) { $commits = "- Initial release" }
           $notes = "## Changes`n`n$commits`n"
