@@ -301,6 +301,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       window.location.hash = "#/";
     }
 
+    const currentUser = get().user;
+    if (currentUser) {
+      try {
+        await getSupabase()
+          .from("listening_status")
+          .delete()
+          .eq("user_id", currentUser.id);
+      } catch {
+        // Best effort: never block sign-out on a network failure.
+      }
+    }
+
     await getSupabase().auth.signOut();
 
     if (prefersSignOutWithLiner()) void signOutYoutube().catch(() => {});

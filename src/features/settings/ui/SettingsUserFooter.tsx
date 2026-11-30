@@ -13,8 +13,9 @@ export function SettingsUserFooter({ onClose }: SettingsUserFooterProps) {
   const nickname = useLocalProfile((state) => state.nickname);
   const { user, signOut } = useAuth();
   const setNickname = useLocalProfile((state) => state.setNickname);
-  const changeLabel =
-    t("settings.profile.change_nickname") || "Changer le pseudo";
+  const actionLabel = user
+    ? t("social.sign_out") || "Se déconnecter"
+    : t("settings.profile.change_nickname") || "Changer le pseudo";
 
   return (
     <div className="shrink-0 px-[10px] pt-[6px] pb-[10px]">
@@ -47,8 +48,8 @@ export function SettingsUserFooter({ onClose }: SettingsUserFooterProps) {
               setNickname("");
             }
           }}
-          title={changeLabel}
-          aria-label={changeLabel}
+          title={actionLabel}
+          aria-label={actionLabel}
           className="flex h-[30px] w-[30px] shrink-0 cursor-pointer items-center justify-center rounded-control border-0 bg-transparent p-0 text-text-tertiary transition-colors hover:bg-border-alpha-14 hover:text-text-primary"
         >
           <ExitLine size={16} />

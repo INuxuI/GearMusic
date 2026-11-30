@@ -23,11 +23,13 @@ export interface ListeningStatus {
   track_title: string;
   track_artist: string;
   track_cover: string;
-  context: string;
+  /** No longer published; kept optional for rows written by older builds. */
+  context?: string;
   is_playing: boolean;
   position_ms: number;
   duration_ms: number;
-  jam_code: string | null;
+  /** No longer published; kept optional for rows written by older builds. */
+  jam_code?: string | null;
   updated_at: string;
 }
 

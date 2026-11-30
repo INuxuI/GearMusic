@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 // Public publishable key: safe to embed in the desktop app. Data is protected
-// by Row Level Security (see supabase-setup.sql).
+// by Row Level Security (see supabase/migrations/0001_social_security.sql).
 const SUPABASE_URL = "https://ddbwpodxcdprhjftttkl.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_8Bk7xeBPDE_U9dac3Lhj_A_slhGymmj";
 

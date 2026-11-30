@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { getSupabase } from "./supabase";
 import { normalizePinned } from "@/features/stats/store/listeningStatsStore";
 import { useAuth } from "./useAuth";
 import type { ListeningStatus, LinerProfile, PinnedItem } from "./types";
 
 let friendsChannelId = 0;
+
+export const PROFILE_COLUMNS =
+  "id, username, display_name, bio, banner_url, avatar_url, links, top_artists, updated_at";
 
 export interface FriendProfile extends LinerProfile {
   status?: ListeningStatus;
@@ -28,68 +31,121 @@ export interface RemoteStats {
   pinned: PinnedItem[];
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function normalizeTracks(value: unknown): RemoteStats["tracks"] {
+  if (!isRecord(value)) return {};
+  const tracks: RemoteStats["tracks"] = {};
+  for (const [id, raw] of Object.entries(value)) {
+    if (!isRecord(raw)) continue;
+    if (typeof raw.title !== "string" || typeof raw.artist !== "string") {
+      continue;
+    }
+    tracks[id] = {
+      title: raw.title,
+      artist: raw.artist,
+      coverUrl: typeof raw.coverUrl === "string" ? raw.coverUrl : "",
+      plays: Number(raw.plays) || 0,
+      lastPlayedAt:
+        typeof raw.lastPlayedAt === "number" ? raw.lastPlayedAt : undefined,
+      listenedMs: Number(raw.listenedMs) || 0,
+    };
+  }
+  return tracks;
+}
+
+function normalizePlaylists(value: unknown): RemoteStats["playlists"] {
+  if (!isRecord(value)) return {};
+  const playlists: RemoteStats["playlists"] = {};
+  for (const [id, raw] of Object.entries(value)) {
+    if (!isRecord(raw) || typeof raw.title !== "string") continue;
+    playlists[id] = {
+      title: raw.title,
+      coverUrl: typeof raw.coverUrl === "string" ? raw.coverUrl : "",
+      plays: Number(raw.plays) || 0,
+    };
+  }
+  return playlists;
+}
+
 export function parseRemoteStats(raw: unknown): RemoteStats | null {
-  const stats = (raw ?? null) as {
-    tracks?: RemoteStats["tracks"];
-    playlists?: RemoteStats["playlists"];
-    totalMs?: number;
-    totalPlays?: number;
-    pinned?: PinnedItem[] | PinnedItem | null;
-  } | null;
-  if (!stats) return null;
+  if (!isRecord(raw)) return null;
   return {
-    tracks: stats.tracks ?? {},
-    playlists: stats.playlists ?? {},
-    totalMs: Number(stats.totalMs) || 0,
-    totalPlays: Number(stats.totalPlays) || 0,
-    pinned: normalizePinned(stats.pinned),
+    tracks: normalizeTracks(raw.tracks),
+    playlists: normalizePlaylists(raw.playlists),
+    totalMs: Number(raw.totalMs) || 0,
+    totalPlays: Number(raw.totalPlays) || 0,
+    pinned: normalizePinned(raw.pinned),
   };
 }
 
 export async function getRemoteStats(
   userId: string,
 ): Promise<RemoteStats | null> {
-  const { data } = await getSupabase()
+  const { data, error } = await getSupabase()
     .from("profiles")
     .select("stats")
     .eq("id", userId)
     .maybeSingle();
+  if (error) {
+    console.error("[friends] stats load failed", error);
+    return null;
+  }
   return parseRemoteStats(data?.stats);
 }
 
 export function useFriends(statuses: ListeningStatus[]) {
   const { user } = useAuth();
-  const [friends, setFriends] = useState<FriendProfile[]>([]);
+  const [friends, setFriends] = useState<LinerProfile[]>([]);
   const [loading, setLoading] = useState(false);
 
   const load = useCallback(async () => {
-    if (!user) return;
-    const supabase = getSupabase();
-    const { data: links } = await supabase
-      .from("friends")
-      .select("friend_id")
-      .eq("user_id", user.id);
-    const ids = (links ?? []).map(
-      (row: { friend_id: string }) => row.friend_id,
-    );
-    if (ids.length === 0) {
+    if (!user) {
       setFriends([]);
+      setLoading(false);
       return;
     }
-    const { data: profiles } = await supabase
-      .from("profiles")
-      .select("*")
-      .in("id", ids);
-    setFriends(
-      ((profiles ?? []) as LinerProfile[]).map((profile) => ({
-        ...profile,
-        status: statuses.find((s) => s.user_id === profile.id),
-      })),
-    );
-  }, [user, statuses]);
+    setLoading(true);
+    try {
+      const supabase = getSupabase();
+      const { data: links, error: linksError } = await supabase
+        .from("friends")
+        .select("friend_id")
+        .eq("user_id", user.id);
+      if (linksError) {
+        console.error("[friends] links load failed", linksError);
+        setFriends([]);
+        return;
+      }
+      const ids = (links ?? []).map(
+        (row: { friend_id: string }) => row.friend_id,
+      );
+      if (ids.length === 0) {
+        setFriends([]);
+        return;
+      }
+      const { data: profiles, error } = await supabase
+        .from("profiles")
+        .select(PROFILE_COLUMNS)
+        .in("id", ids);
+      if (error) {
+        console.error("[friends] profiles load failed", error);
+        setFriends([]);
+        return;
+      }
+      setFriends((profiles ?? []) as LinerProfile[]);
+    } finally {
+      setLoading(false);
+    }
+  }, [user]);
 
   useEffect(() => {
     void load();
+  }, [load]);
+
+  useEffect(() => {
     if (!user) return;
     const supabase = getSupabase();
     // Unique topic per instance, see useLiveStatus: a reused topic returns an
@@ -107,6 +163,15 @@ export function useFriends(statuses: ListeningStatus[]) {
     };
   }, [load, user]);
 
+  const mergedFriends = useMemo<FriendProfile[]>(
+    () =>
+      friends.map((profile) => ({
+        ...profile,
+        status: statuses.find((status) => status.user_id === profile.id),
+      })),
+    [friends, statuses],
+  );
+
   const addFriend = useCallback(
     async (username: string): Promise<string | null> => {
       const { data, error } = await getSupabase().rpc(
@@ -123,24 +188,57 @@ export function useFriends(statuses: ListeningStatus[]) {
 
   const searchUsers = useCallback(
     async (query: string): Promise<LinerProfile[]> => {
-      if (!user || query.trim().length < 2) return [];
-      const { data } = await getSupabase()
-        .from("profiles")
-        .select("*")
-        .ilike("username", `%${query.trim()}%`)
-        .limit(10);
-      return ((data ?? []) as LinerProfile[]).filter((p) => p.id !== user.id);
+      if (!user) return [];
+      const term = query.trim();
+      if (term.length < 2) return [];
+      const { data, error } = await getSupabase().rpc("search_profiles", {
+        p_query: term,
+      });
+      if (error) {
+        console.error("[friends] search failed", error);
+        return [];
+      }
+      return (
+        (data ?? []) as {
+          id: string;
+          username: string | null;
+          display_name: string | null;
+          avatar_url: string | null;
+        }[]
+      )
+        .filter((row) => row.id !== user.id)
+        .map((row) => ({
+          id: row.id,
+          username: row.username ?? "",
+          display_name: row.display_name ?? "",
+          bio: "",
+          banner_url: "",
+          avatar_url: row.avatar_url ?? "",
+          links: [],
+          top_artists: [],
+          updated_at: "",
+        }));
     },
     [user],
   );
 
   const removeFriend = useCallback(
     async (friendId: string) => {
-      await getSupabase().rpc("remove_friend", { p_friend_id: friendId });
+      const { error } = await getSupabase().rpc("remove_friend", {
+        p_friend_id: friendId,
+      });
+      if (error) console.error("[friends] remove failed", error);
       await load();
     },
     [load],
   );
 
-  return { friends, addFriend, removeFriend, searchUsers, loading, setLoading };
+  return {
+    friends: mergedFriends,
+    addFriend,
+    removeFriend,
+    searchUsers,
+    loading,
+    setLoading,
+  };
 }

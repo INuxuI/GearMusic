@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { getSupabase } from "./supabase";
+import { topArtists } from "./topArtists";
 import { useAuth } from "./useAuth";
 import {
   normalizePinned,
@@ -39,6 +40,7 @@ export function useStatsSync(): void {
               daily: state.daily,
               pinned: state.pinned,
             },
+            top_artists: topArtists(state.tracks),
             updated_at: new Date().toISOString(),
           })
           .eq("id", user.id)
@@ -75,6 +77,16 @@ export function useStatsSync(): void {
         });
         applying.current = false;
         loaded.current = true;
+        // Keep compatibility data fresh even for accounts that do not play
+        // anything during this session.
+        void supabase
+          .from("profiles")
+          .update({ top_artists: topArtists(remote.tracks ?? {}) })
+          .eq("id", user.id)
+          .then(({ error }) => {
+            if (error)
+              console.error("[stats] top_artists update failed", error);
+          });
       } else {
         // New account (or first run): push whatever local stats we have.
         loaded.current = true;

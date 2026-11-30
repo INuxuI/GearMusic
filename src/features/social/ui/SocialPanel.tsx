@@ -25,6 +25,7 @@ import {
   type RemoteStats,
 } from "../useFriends";
 import type { LinerProfile, PinnedItem } from "../types";
+import { isSafeHttpUrl } from "../links";
 
 interface PinTrackOption {
   id: string;
@@ -176,6 +177,7 @@ export function SocialPanel() {
   const [linkUrl, setLinkUrl] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const friendRequestRef = useRef(0);
   const [friendError, setFriendError] = useState<string | null>(null);
   const [selectedFriend, setSelectedFriend] = useState<FriendProfile | null>(
     null,
@@ -509,8 +511,13 @@ export function SocialPanel() {
   }, [searchQuery, searchUsers]);
 
   const openFriendProfile = (profile: FriendProfile) => {
+    const requestId = ++friendRequestRef.current;
     setSelectedFriend(profile);
-    void getRemoteStats(profile.id).then(setRemoteStats);
+    setRemoteStats(null);
+    void getRemoteStats(profile.id).then((stats) => {
+      // Ignore a slow response for a profile the user already left.
+      if (friendRequestRef.current === requestId) setRemoteStats(stats);
+    });
   };
 
   const pinItem = (item: PinnedItem) => {
@@ -710,63 +717,67 @@ export function SocialPanel() {
 
         {!editing && profile?.links?.length ? (
           <div className="mt-[12px] flex flex-wrap gap-[6px]">
-            {profile.links.map((link, i) => (
-              <a
-                key={i}
-                href={link.url}
-                target="_blank"
-                rel="noreferrer"
-                className="rounded-full bg-fill-hover px-[10px] py-[4px] text-[11px] text-text-secondary no-underline hover:text-text-primary"
-              >
-                {link.label}
-              </a>
-            ))}
+            {profile.links
+              .filter((link) => isSafeHttpUrl(link.url))
+              .map((link, i) => (
+                <a
+                  key={i}
+                  href={link.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-full bg-fill-hover px-[10px] py-[4px] text-[11px] text-text-secondary no-underline hover:text-text-primary"
+                >
+                  {link.label}
+                </a>
+              ))}
           </div>
         ) : null}
 
         {editing && profile?.links?.length ? (
           <div className="mt-[12px] flex flex-wrap gap-[6px]">
-            {profile.links.map((link, i) => (
-              <span
-                key={i}
-                className="flex items-center gap-[4px] rounded-full bg-fill-hover py-[3px] pl-[10px] pr-[4px]"
-              >
-                <a
-                  href={link.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-[11px] text-text-secondary no-underline hover:text-text-primary"
+            {profile.links
+              .filter((link) => isSafeHttpUrl(link.url))
+              .map((link, i) => (
+                <span
+                  key={i}
+                  className="flex items-center gap-[4px] rounded-full bg-fill-hover py-[3px] pl-[10px] pr-[4px]"
                 >
-                  {link.label}
-                </a>
-                <button
-                  type="button"
-                  aria-label="Remove link"
-                  title="Remove link"
-                  onClick={() => {
-                    void save({
-                      links: (profile?.links ?? []).filter(
-                        (_, index) => index !== i,
-                      ),
-                    });
-                  }}
-                  className="flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-text-tertiary hover:bg-white/10 hover:text-text-primary"
-                >
-                  <svg
-                    width="10"
-                    height="10"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.4"
-                    strokeLinecap="round"
-                    aria-hidden
+                  <a
+                    href={link.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[11px] text-text-secondary no-underline hover:text-text-primary"
                   >
-                    <path d="M6 6l12 12M18 6L6 18" />
-                  </svg>
-                </button>
-              </span>
-            ))}
+                    {link.label}
+                  </a>
+                  <button
+                    type="button"
+                    aria-label="Remove link"
+                    title="Remove link"
+                    onClick={() => {
+                      void save({
+                        links: (profile?.links ?? []).filter(
+                          (entry) => entry !== link,
+                        ),
+                      });
+                    }}
+                    className="flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-text-tertiary hover:bg-white/10 hover:text-text-primary"
+                  >
+                    <svg
+                      width="10"
+                      height="10"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      aria-hidden
+                    >
+                      <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                  </button>
+                </span>
+              ))}
           </div>
         ) : null}
       </section>
@@ -1287,17 +1298,19 @@ export function SocialPanel() {
 
             {selectedFriend.links?.length ? (
               <div className="flex flex-wrap gap-[6px] px-[20px] pb-[18px]">
-                {selectedFriend.links.map((link, i) => (
-                  <a
-                    key={i}
-                    href={link.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="rounded-full bg-fill-hover px-[10px] py-[4px] text-[11px] text-text-secondary no-underline"
-                  >
-                    {link.label}
-                  </a>
-                ))}
+                {selectedFriend.links
+                  .filter((link) => isSafeHttpUrl(link.url))
+                  .map((link, i) => (
+                    <a
+                      key={i}
+                      href={link.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-full bg-fill-hover px-[10px] py-[4px] text-[11px] text-text-secondary no-underline"
+                    >
+                      {link.label}
+                    </a>
+                  ))}
               </div>
             ) : null}
           </div>

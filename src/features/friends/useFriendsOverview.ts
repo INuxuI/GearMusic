@@ -3,6 +3,7 @@ import { getSupabase } from "@/features/social/supabase";
 import { useAuth } from "@/features/social/useAuth";
 import {
   parseRemoteStats,
+  PROFILE_COLUMNS,
   type RemoteStats,
 } from "@/features/social/useFriends";
 import type { LinerProfile } from "@/features/social/types";
@@ -26,31 +27,44 @@ export function useFriendsOverview() {
       setLoading(false);
       return;
     }
-    const supabase = getSupabase();
-    const { data: links } = await supabase
-      .from("friends")
-      .select("friend_id")
-      .eq("user_id", user.id);
-    const ids = (links ?? []).map(
-      (row: { friend_id: string }) => row.friend_id,
-    );
-    if (ids.length === 0) {
-      setFriends([]);
+    setLoading(true);
+    try {
+      const supabase = getSupabase();
+      const { data: links, error: linksError } = await supabase
+        .from("friends")
+        .select("friend_id")
+        .eq("user_id", user.id);
+      if (linksError) {
+        console.error("[friends] overview links failed", linksError);
+        setFriends([]);
+        return;
+      }
+      const ids = (links ?? []).map(
+        (row: { friend_id: string }) => row.friend_id,
+      );
+      if (ids.length === 0) {
+        setFriends([]);
+        return;
+      }
+      const { data: profiles, error } = await supabase
+        .from("profiles")
+        .select(`${PROFILE_COLUMNS}, stats`)
+        .in("id", ids);
+      if (error) {
+        console.error("[friends] overview profiles failed", error);
+        setFriends([]);
+        return;
+      }
+      const rows = (profiles ?? []) as ProfileRow[];
+      setFriends(
+        rows.map((row) => ({
+          profile: row,
+          stats: parseRemoteStats(row.stats),
+        })),
+      );
+    } finally {
       setLoading(false);
-      return;
     }
-    const { data: profiles } = await supabase
-      .from("profiles")
-      .select("*")
-      .in("id", ids);
-    const rows = (profiles ?? []) as ProfileRow[];
-    setFriends(
-      rows.map((row) => ({
-        profile: row,
-        stats: parseRemoteStats(row.stats),
-      })),
-    );
-    setLoading(false);
   }, [user]);
 
   useEffect(() => {
