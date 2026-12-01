@@ -75,7 +75,7 @@ export function SettingsSidebar<T extends string>({
           </p>
         ) : (
           groups.map((group) => (
-            <div key={group.labelKey} className="flex flex-col gap-[1px]">
+            <div key={group.ids.join("|")} className="flex flex-col gap-[1px]">
               <GroupLabel>{t(`settings.groups.${group.labelKey}`)}</GroupLabel>
               {group.ids.map((id) => (
                 <NavItem

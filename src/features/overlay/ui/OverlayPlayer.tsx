@@ -46,6 +46,10 @@ const OVERLAY_CARD_TRANSITION = {
   ease: [0.16, 1, 0.3, 1],
 } as const;
 
+// The overlay only shows a small progress bar. Cap its React updates at 60 Hz
+// so 144/240 Hz displays do not trigger a full overlay render every frame.
+const OVERLAY_FRAME_MS = 1000 / 60;
+
 export function OverlayPlayer() {
   useDisableButtonFocus();
 
@@ -297,15 +301,18 @@ export function OverlayPlayer() {
   useEffect(() => {
     if (!isPlaying || !isShown || !docVisible) return;
     let animId: number;
+    let lastPaintAt = 0;
 
-    const step = () => {
-      const elapsed = performance.now() - anchorTimeRef.current;
+    const step = (now: number) => {
+      animId = requestAnimationFrame(step);
+      if (now - lastPaintAt < OVERLAY_FRAME_MS - 0.5) return;
+      lastPaintAt = now;
+      const elapsed = now - anchorTimeRef.current;
       const current = Math.min(
         durationMs,
         anchorPosRef.current + elapsed * rate,
       );
       setInterpolatedPosMs(current);
-      animId = requestAnimationFrame(step);
     };
     animId = requestAnimationFrame(step);
     return () => {

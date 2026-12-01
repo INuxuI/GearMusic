@@ -16,6 +16,23 @@ Supabase Dashboard:
 The client build that uses `public.search_profiles(text)` must not be shipped before this
 migration is applied; username search will fail otherwise.
 
+## Apply the hardening migration
+
+`migrations/0002_security_hardening.sql` must be applied after `0001`:
+
+1. Open the project, then **SQL Editor**.
+2. Paste the contents of `migrations/0002_security_hardening.sql`.
+3. Run it once. The script is idempotent.
+
+It adds the rate-limited `login_email(text)` RPC (10 attempts per username and 30 per IP
+per minute, with hashed IPs kept for one hour), revokes anonymous access to
+`email_for_username`, and recreates the foreign keys with `ON DELETE CASCADE` so deleting
+an auth user also removes the profile, live status and friend rows.
+
+Ship the client build that calls `login_email(text)` together with this migration. Builds
+that still call `email_for_username` anonymously lose username login (email login keeps
+working).
+
 ## What the migration changes
 
 - Enables RLS on `profiles`, `listening_status` and `friends`.
@@ -41,8 +58,8 @@ curl -i "https://ddbwpodxcdprhjftttkl.supabase.co/rest/v1/profiles?select=id&lim
 ```
 
 Expected: `401` with `permission denied for table profiles`. Same for `listening_status`,
-`friends`, `search_profiles`, `add_friend_by_username` and `remove_friend`.
-`email_for_username` still answers because it runs before login.
+`friends`, `search_profiles`, `add_friend_by_username`, `remove_friend` and
+`email_for_username`. `login_email` still answers because it runs before login.
 
 Then sign in with two test accounts:
 
@@ -53,9 +70,12 @@ Then sign in with two test accounts:
 
 ## Known limits
 
-- `email_for_username` must stay callable before login so username login works. It returns
-  the email for an exact username; rate-limit it at the edge or replace it with a
-  server-side login flow if email enumeration becomes a concern.
+- Username login goes through `login_email(text)`, which is rate-limited (10 attempts per
+  username and 30 per IP per minute). `email_for_username` is only callable by
+  `service_role` now.
+- Deleting an auth user cascades to `profiles.auth_id`, then to `profiles`, then to
+  `listening_status` and `friends`. `profiles.id` stays text; `auth_id` is a generated
+  uuid copy used only for the foreign key.
 - Signup must create the `profiles` row through a `SECURITY DEFINER` trigger (the standard
   Supabase `handle_new_user` pattern). The client does not insert that row itself.
 - The privacy flags in the client (`is_public`, `show_activity`, `show_history`,

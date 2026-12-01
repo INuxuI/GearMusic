@@ -830,12 +830,14 @@ export default function AppFrame({ children }: AppFrameProps) {
       }}
     >
       {coverGlow ? <DynamicBlurBackground isDark={isDark} /> : null}
-      <AmbientBackground
-        variant={backgroundStyle}
-        coverUrl={playingCoverUrl}
-        opacity={isDark ? 1 : 0.7}
-        active={isPlaying && windowFocused}
-      />
+      {!isFullscreenPlayer ? (
+        <AmbientBackground
+          variant={backgroundStyle}
+          coverUrl={playingCoverUrl}
+          opacity={isDark ? 1 : 0.7}
+          active={isPlaying && windowFocused}
+        />
+      ) : null}
 
       <AnimatePresence>
         {!isFullscreenPlayer && (

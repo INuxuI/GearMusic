@@ -203,7 +203,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const supabase = getSupabase();
     let email = emailOrUsername.trim();
     if (!email.includes("@")) {
-      const { data, error } = await supabase.rpc("email_for_username", {
+      const { data, error } = await supabase.rpc("login_email", {
         p_username: email,
       });
       if (error || !data) throw new Error("Pseudo introuvable");

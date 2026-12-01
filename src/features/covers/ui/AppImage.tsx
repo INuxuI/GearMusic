@@ -38,6 +38,7 @@ export default function AppImage({
   priority = false,
   placeholder: _placeholder,
   blurDataURL: _blurDataURL,
+  unoptimized: _unoptimized,
   fallbackSrc,
   crossOrigin,
   autoCropLetterbox = true,
