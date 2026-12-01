@@ -35,7 +35,8 @@ export function collectionHrefForSources(
   sources: PlaylistHrefSources,
 ): string | null {
   if (!id || id === "likes" || sources.localIds.has(id)) return null;
-  if (id.startsWith("spotify:")) return collectionPlaylistHref(id);
+  if (id.startsWith("spotify:") || id.startsWith("apple-music:"))
+    return collectionPlaylistHref(id);
   if (sources.youtubeIds.has(id) || isAccountPlaylistId(id))
     return collectionPlaylistHref(id);
   if (sources.spotifyIds.has(id))
@@ -63,16 +64,16 @@ export function resolvePlaylistHrefFromSources(
   }
 
   return (
-    collectionHrefForSources(id, sources) ??
-    fallback ??
-    localPlaylistHref(id)
+    collectionHrefForSources(id, sources) ?? fallback ?? localPlaylistHref(id)
   );
 }
 
 function currentSources(): PlaylistHrefSources {
   return {
     localIds: new Set(
-      useLocalPlaylistsStore.getState().playlists.map((playlist) => playlist.id),
+      useLocalPlaylistsStore
+        .getState()
+        .playlists.map((playlist) => playlist.id),
     ),
     pinned: usePinnedPlaylistsStore.getState().items,
     youtubeIds: new Set(

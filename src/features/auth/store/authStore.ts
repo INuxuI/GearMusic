@@ -121,6 +121,10 @@ function dispatchAuthChanged(): void {
 async function applySession(session: Session | null): Promise<void> {
   const generation = ++accountGeneration;
 
+  // Realtime channels evaluate RLS with the JWT. Set it explicitly so a fresh
+  // signup or a restored session never subscribes with the anon role.
+  getSupabase().realtime.setAuth(session?.access_token);
+
   if (!session) {
     lastAccountId = null;
     await rehydrateAccountData();
@@ -218,17 +222,42 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   register: async (email, password, username, displayName) => {
-    const { data, error } = await getSupabase().auth.signUp({
+    const supabase = getSupabase();
+    const trimmedUsername = username.trim();
+    if (!trimmedUsername) throw new Error("INVALID_USERNAME");
+
+    // Usernames are unique in the database; check before creating the auth
+    // user so the user gets a clear message instead of a trigger failure.
+    const { data: available, error: availabilityError } = await supabase.rpc(
+      "username_available",
+      { p_username: trimmedUsername },
+    );
+    if (availabilityError) throw availabilityError;
+    if (available === false) throw new Error("USERNAME_TAKEN");
+
+    const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
       options: {
         data: {
-          username: username.trim(),
-          display_name: displayName.trim() || username.trim(),
+          username: trimmedUsername,
+          display_name: displayName.trim() || trimmedUsername,
         },
       },
     });
-    if (error) throw error;
+    if (error) {
+      // A concurrent signup may have taken the name after the check. The
+      // unique index aborts that transaction; report it as a taken username.
+      const message = error.message.toLowerCase();
+      if (message.includes("database error") || message.includes("duplicate")) {
+        const { data: stillAvailable } = await supabase.rpc(
+          "username_available",
+          { p_username: trimmedUsername },
+        );
+        if (stillAvailable === false) throw new Error("USERNAME_TAKEN");
+      }
+      throw error;
+    }
     if (data.user?.id) clearAccountData(data.user.id);
     if (data.session) {
       await applySession(data.session);
@@ -373,6 +402,8 @@ export function getAuthErrorCode(error: unknown): string {
   const text = error instanceof Error ? error.message.toLowerCase() : "";
   if (text.includes("invalid login") || text.includes("invalid credentials"))
     return "invalid_credentials";
+  if (text.includes("username_taken")) return "username_taken";
+  if (text.includes("invalid_username")) return "invalid_username";
   if (text.includes("already registered") || text.includes("already in use"))
     return "email_already_used";
   if (text.includes("email not confirmed")) return "email_not_confirmed";
@@ -388,6 +419,8 @@ export function authErrorMessage(error: unknown): string {
   if (code === "invalid_credentials")
     return "Email, pseudo ou mot de passe incorrect.";
   if (code === "email_already_used") return "Cet email est déjà utilisé.";
+  if (code === "username_taken") return "Ce pseudo est déjà pris.";
+  if (code === "invalid_username") return "Choisis un pseudo valide.";
   if (code === "email_not_confirmed")
     return "Confirme ton email avant de te connecter.";
   if (code === "rate_limit")

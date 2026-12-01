@@ -1003,10 +1003,14 @@ class PlayerEngine {
   }
 
   public setRepeat(mode: RepeatMode): void {
+    // Playback modes belong to the host; guests mirror them from room state.
+    if (getRoomState().role === "guest") return;
     usePlayerStore.getState().setRepeat(mode);
   }
 
   public setShuffle(enabled: boolean): void {
+    // A guest cannot reshuffle the host queue locally.
+    if (getRoomState().role === "guest") return;
     const store = usePlayerStore.getState();
     if (store.shuffle === enabled) return;
     store.setShuffle(enabled);
@@ -1079,6 +1083,20 @@ class PlayerEngine {
   }
 
   public addToQueue(track: Track): void {
+    // Guests never edit their own queue: ask the host instead. The queue is
+    // mirrored back on the next room state, so it stays identical everywhere.
+    const room = getRoomState();
+    if (room.role === "guest") {
+      if (!room.permissions.addToQueue) return;
+      publishToRoom(room.code, {
+        type: "action",
+        from: room.clientId,
+        name: room.name || "Invité",
+        action: "addToQueue",
+        track,
+      });
+      return;
+    }
     this.drawRestOfShuffle();
     const store = usePlayerStore.getState();
     const newQueue = [...store.queue, track];
@@ -1093,6 +1111,18 @@ class PlayerEngine {
   }
 
   public playNext(track: Track): void {
+    const room = getRoomState();
+    if (room.role === "guest") {
+      if (!room.permissions.addToQueue) return;
+      publishToRoom(room.code, {
+        type: "action",
+        from: room.clientId,
+        name: room.name || "Invité",
+        action: "playNext",
+        track,
+      });
+      return;
+    }
     const store = usePlayerStore.getState();
     const currentQueue = store.queue;
     const currentIndex = store.currentIndex;
@@ -1151,6 +1181,8 @@ class PlayerEngine {
   }
 
   public clearQueue(): void {
+    // Guests follow the host queue; clearing locally would desync it.
+    if (getRoomState().role === "guest") return;
     usePlayerStore.getState().clearQueue();
     this.masterPlaylist = [];
     this.originalUpcomingQueue = [];
@@ -1240,6 +1272,8 @@ class PlayerEngine {
   }
 
   public reorderQueue(fromIndex: number, toIndex: number): void {
+    // Only the host owns the order; guests see it mirrored back.
+    if (getRoomState().role === "guest") return;
     const store = usePlayerStore.getState();
     const queue = [...store.queue];
     if (
@@ -1280,6 +1314,8 @@ class PlayerEngine {
   // the playing track is not removable from here: skip it instead
   // returns the undo, or null when nothing was removed
   public removeFromQueue(index: number): (() => void) | null {
+    // Guests cannot remove host tracks; the mirrored queue stays authoritative.
+    if (getRoomState().role === "guest") return null;
     const store = usePlayerStore.getState();
     if (
       index < 0 ||

@@ -1,6 +1,12 @@
 import { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Music2Fill, PinFill, UserAddLine, Group2Fill } from "@mingcute/react";
+import {
+  Music2Fill,
+  PinFill,
+  UserAddLine,
+  Group2Fill,
+  Settings4Line,
+} from "@mingcute/react";
 import { useTranslation } from "@/languages";
 import { usePageBackdrop } from "@/shared/lib";
 import { useToast } from "@/shared/ui";
@@ -344,24 +350,37 @@ function FriendsRail({
   statuses,
   selectedId,
   onSelect,
+  onOpenSettings,
   t,
 }: {
   friends: FriendOverview[];
   statuses: ListeningStatus[];
   selectedId?: string;
   onSelect: (id: string) => void;
+  onOpenSettings: () => void;
   t: Translate;
 }) {
   return (
     <aside className="order-first lg:order-none lg:sticky lg:top-[10px]">
       <div className="flex flex-col gap-[4px] rounded-panel bg-fill p-[8px] backdrop-blur-md">
-        <div className="flex items-center justify-between px-[6px] py-[4px]">
-          <p className="m-0 text-[10px] font-[600] uppercase tracking-[0.08em] text-text-tertiary">
-            {t("friends.listTitle")}
-          </p>
-          <span className="rounded-full bg-fill-hover px-[7px] py-[1px] text-[9px] text-text-secondary">
-            {friends.length}
-          </span>
+        <div className="flex items-center justify-between gap-[6px] px-[6px] py-[4px]">
+          <div className="flex min-w-0 items-center gap-[6px]">
+            <p className="m-0 truncate text-[10px] font-[600] uppercase tracking-[0.08em] text-text-tertiary">
+              {t("friends.listTitle")}
+            </p>
+            <span className="shrink-0 rounded-full bg-fill-hover px-[7px] py-[1px] text-[9px] text-text-secondary">
+              {friends.length}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            aria-label={t("friends.manage")}
+            title={t("friends.manage")}
+            className="flex h-[22px] w-[22px] shrink-0 cursor-pointer items-center justify-center rounded-[7px] border-0 bg-transparent p-0 text-text-tertiary transition-colors hover:bg-fill-hover hover:text-text-primary"
+          >
+            <Settings4Line size={13} />
+          </button>
         </div>
         <div className="flex max-h-[calc(100vh-260px)] flex-col gap-[2px] overflow-y-auto">
           {friends.map((friend) => {
@@ -571,6 +590,7 @@ export default function FriendsPage() {
               statuses={statuses}
               selectedId={selected?.profile.id}
               onSelect={setSelectedId}
+              onOpenSettings={() => openSettings("Social")}
               t={t}
             />
           </div>

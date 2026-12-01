@@ -13,6 +13,41 @@ export interface FriendProfile extends LinerProfile {
   status?: ListeningStatus;
 }
 
+export interface FriendRequest {
+  id: string;
+  username: string;
+  display_name: string;
+  avatar_url: string;
+  direction: "incoming" | "outgoing";
+  created_at: string;
+}
+
+interface FriendRequestRow {
+  id: string;
+  username: string | null;
+  display_name: string | null;
+  avatar_url: string | null;
+  direction: string;
+  created_at: string;
+}
+
+function normalizeRequests(rows: unknown): FriendRequest[] {
+  if (!Array.isArray(rows)) return [];
+  return rows
+    .filter(
+      (row): row is FriendRequestRow => Boolean(row) && typeof row === "object",
+    )
+    .map((row): FriendRequest => ({
+      id: String(row.id ?? ""),
+      username: row.username ?? "",
+      display_name: row.display_name ?? "",
+      avatar_url: row.avatar_url ?? "",
+      direction: row.direction === "outgoing" ? "outgoing" : "incoming",
+      created_at: String(row.created_at ?? ""),
+    }))
+    .filter((row) => row.id);
+}
+
 export interface RemoteStats {
   tracks: Record<
     string,
@@ -99,21 +134,37 @@ export async function getRemoteStats(
 export function useFriends(statuses: ListeningStatus[]) {
   const { user } = useAuth();
   const [friends, setFriends] = useState<LinerProfile[]>([]);
+  const [requests, setRequests] = useState<FriendRequest[]>([]);
   const [loading, setLoading] = useState(false);
+
+  const loadRequests = useCallback(async () => {
+    if (!user) {
+      setRequests([]);
+      return;
+    }
+    const { data, error } = await getSupabase().rpc("friend_requests");
+    if (error) {
+      console.error("[friends] requests load failed", error);
+      return;
+    }
+    setRequests(normalizeRequests(data));
+  }, [user]);
 
   const load = useCallback(async () => {
     if (!user) {
       setFriends([]);
+      setRequests([]);
       setLoading(false);
       return;
     }
     setLoading(true);
     try {
       const supabase = getSupabase();
-      const { data: links, error: linksError } = await supabase
-        .from("friends")
-        .select("friend_id")
-        .eq("user_id", user.id);
+      const [linksResult] = await Promise.all([
+        supabase.from("friends").select("friend_id").eq("user_id", user.id),
+        loadRequests(),
+      ]);
+      const { data: links, error: linksError } = linksResult;
       if (linksError) {
         console.error("[friends] links load failed", linksError);
         setFriends([]);
@@ -139,7 +190,7 @@ export function useFriends(statuses: ListeningStatus[]) {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [loadRequests, user]);
 
   useEffect(() => {
     void load();
@@ -157,11 +208,20 @@ export function useFriends(statuses: ListeningStatus[]) {
         { event: "*", schema: "public", table: "friends" },
         () => void load(),
       )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "friend_requests" },
+        () => void loadRequests(),
+      )
       .subscribe();
+    // Refresh after a sleep or a dropped websocket.
+    const onFocus = () => void load();
+    window.addEventListener("focus", onFocus);
     return () => {
+      window.removeEventListener("focus", onFocus);
       void supabase.removeChannel(channel);
     };
-  }, [load, user]);
+  }, [load, loadRequests, user]);
 
   const mergedFriends = useMemo<FriendProfile[]>(
     () =>
@@ -233,10 +293,49 @@ export function useFriends(statuses: ListeningStatus[]) {
     [load],
   );
 
+  const acceptRequest = useCallback(
+    async (requesterId: string) => {
+      const { data, error } = await getSupabase().rpc("accept_friend_request", {
+        p_requester_id: requesterId,
+      });
+      if (error) console.error("[friends] accept failed", error);
+      else if (data && data !== "ok")
+        console.error("[friends] accept failed:", data);
+      await load();
+    },
+    [load],
+  );
+
+  const declineRequest = useCallback(
+    async (requesterId: string) => {
+      const { error } = await getSupabase().rpc("decline_friend_request", {
+        p_requester_id: requesterId,
+      });
+      if (error) console.error("[friends] decline failed", error);
+      await load();
+    },
+    [load],
+  );
+
+  const cancelRequest = useCallback(
+    async (targetId: string) => {
+      const { error } = await getSupabase().rpc("cancel_friend_request", {
+        p_target_id: targetId,
+      });
+      if (error) console.error("[friends] cancel failed", error);
+      await load();
+    },
+    [load],
+  );
+
   return {
     friends: mergedFriends,
+    requests,
     addFriend,
     removeFriend,
+    acceptRequest,
+    declineRequest,
+    cancelRequest,
     searchUsers,
     loading,
     setLoading,

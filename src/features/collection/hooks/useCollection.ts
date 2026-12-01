@@ -126,8 +126,8 @@ async function loadCollection(
 }
 
 export function prefetchCollection(type: string, id: string): void {
-  // Spotify playlists live in the Spotify API, not in the Liner catalog.
-  if (id.startsWith("spotify:")) return;
+  // Spotify and Apple Music account playlists live outside the Liner catalog.
+  if (id.startsWith("spotify:") || id.startsWith("apple-music:")) return;
   const cacheKey = `collection:${type}:${id}`;
   if (queryCache.get(cacheKey)) return;
   void queryCache

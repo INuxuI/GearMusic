@@ -18,7 +18,6 @@ export function useRoomSync(): void {
   const permissions = useListenTogetherStore((state) => state.permissions);
   const applying = useRef(false);
   const lastHostTrackId = useRef<string | null>(null);
-  const lastHostQueue = useRef("");
 
   // Windows taskbar thumbnail controls must reflect guest permissions.
   useEffect(() => {
@@ -40,7 +39,6 @@ export function useRoomSync(): void {
   useEffect(() => {
     if (role === "off" || !code) {
       lastHostTrackId.current = null;
-      lastHostQueue.current = "";
       disconnectFromRoom();
       return;
     }
@@ -73,7 +71,15 @@ export function useRoomSync(): void {
           const hostTrackId = message.track?.id ?? null;
           // Only load when the HOST changes track. Comparing with the local
           // track caused a reload every 2 s on canonicalised / versioned IDs.
-          if (message.track && hostTrackId !== lastHostTrackId.current) {
+          if (hostTrackId === null) {
+            // An idle host means an idle room: never keep playing a local
+            // track that is no longer part of the host queue.
+            lastHostTrackId.current = null;
+            const local = usePlayerStore.getState();
+            if (local.currentTrack || local.queue.length > 0) {
+              await playerEngine.stopAndClear();
+            }
+          } else if (message.track && hostTrackId !== lastHostTrackId.current) {
             lastHostTrackId.current = hostTrackId;
             setRoomSyncPlayback(true);
             try {
@@ -88,22 +94,45 @@ export function useRoomSync(): void {
             }
           }
 
-          const now = usePlayerStore.getState();
-
           // Mirror the host's queue exactly (including a cleared queue).
+          // Compare with the guest's CURRENT queue, not with the last host
+          // snapshot: a local edit, an auto-added radio track or a dropped
+          // message then heals on the very next state tick.
           if (Array.isArray(message.queue)) {
-            const queueIds = message.queue.map((t) => t.id).join("|");
-            if (queueIds !== lastHostQueue.current) {
-              lastHostQueue.current = queueIds;
-              now.setQueue(message.queue);
-              const currentId = usePlayerStore.getState().currentTrack?.id;
-              const index = message.queue.findIndex((t) => t.id === currentId);
-              usePlayerStore
-                .getState()
-                .setCurrentTrack(
-                  usePlayerStore.getState().currentTrack,
-                  index >= 0 ? index : 0,
-                );
+            const localQueue = usePlayerStore.getState().queue;
+            const inSync =
+              localQueue.length === message.queue.length &&
+              localQueue.every(
+                (track, index) => track.id === message.queue[index].id,
+              );
+            if (!inSync) usePlayerStore.getState().setQueue(message.queue);
+          }
+
+          const now = usePlayerStore.getState();
+          // Older hosts do not send the playback modes: only follow them
+          // when present so mixed app versions still work.
+          if (
+            typeof message.shuffle === "boolean" &&
+            now.shuffle !== message.shuffle
+          ) {
+            now.setShuffle(message.shuffle);
+          }
+          if (
+            (message.repeat === "off" ||
+              message.repeat === "all" ||
+              message.repeat === "one") &&
+            now.repeat !== message.repeat
+          ) {
+            now.setRepeat(message.repeat);
+          }
+
+          // Keep the highlighted row aligned with the host's queue without
+          // forcing a reload when the guest already has the right track.
+          if (message.track) {
+            const anchorId = now.currentTrack?.id ?? message.track.id;
+            const index = now.queue.findIndex((track) => track.id === anchorId);
+            if (index >= 0 && index !== now.currentIndex) {
+              now.setCurrentTrack(now.currentTrack, index);
             }
           }
 
@@ -146,7 +175,11 @@ export function useRoomSync(): void {
       if (message.type === "action") {
         if (current.role !== "host" || message.from === clientId) return;
         const permissionKey =
-          message.action === "togglePlay" ? "playPause" : message.action;
+          message.action === "togglePlay"
+            ? "playPause"
+            : message.action === "playNext"
+              ? "addToQueue"
+              : message.action;
         const allowed = current.permissions[permissionKey];
         if (!allowed) {
           current.setActivity(`${message.name} n'a pas la permission`);
@@ -161,12 +194,25 @@ export function useRoomSync(): void {
         else if (message.action === "addToQueue" && message.track) {
           const state = usePlayerStore.getState();
           state.setQueue([...state.queue, message.track]);
+        } else if (message.action === "playNext" && message.track) {
+          playerEngine.playNext(message.track);
         } else if (message.action === "playTrack" && message.track) {
+          // Play inside the host queue instead of replacing it: a guest
+          // request must never wipe the queue everyone is listening to.
+          const state = usePlayerStore.getState();
+          const index = state.queue.findIndex(
+            (track) => track.id === message.track?.id,
+          );
+          const queue =
+            index >= 0 ? state.queue : [...state.queue, message.track];
+          const queueIndex = index >= 0 ? index : queue.length - 1;
           await playerEngine.playTrack(
-            message.track,
-            [message.track],
+            queue[queueIndex],
+            queue,
             "Listen together",
-            message.track.coverUrl,
+            queue[queueIndex].coverUrl,
+            queueIndex,
+            true,
           );
         }
       }
@@ -189,6 +235,8 @@ export function useRoomSync(): void {
         track: player.currentTrack,
         queue: player.queue,
         status: player.status,
+        shuffle: player.shuffle,
+        repeat: player.repeat,
         positionMs: player.positionMs,
         positionAt: Date.now(),
         permissions: current.permissions,
@@ -199,10 +247,21 @@ export function useRoomSync(): void {
 
     let unsubscribe: (() => void) | undefined;
     if (role === "host") {
-      unsubscribe = usePlayerStore.subscribe(() => {
+      unsubscribe = usePlayerStore.subscribe((state, previous) => {
         if (applying.current) return;
+        // Position-only ticks are covered by the 2 s heartbeat. Publishing
+        // the whole queue four times a second floods the broker, so only
+        // queue/track/mode changes and real seeks are sent immediately.
+        const changed =
+          state.queue !== previous.queue ||
+          state.currentTrack !== previous.currentTrack ||
+          state.status !== previous.status ||
+          state.shuffle !== previous.shuffle ||
+          state.repeat !== previous.repeat ||
+          Math.abs(state.positionMs - previous.positionMs) > 5_000;
+        if (!changed) return;
         if (publishTimer) window.clearTimeout(publishTimer);
-        publishTimer = window.setTimeout(publishState, 200);
+        publishTimer = window.setTimeout(publishState, 150);
       });
       publishState();
     }

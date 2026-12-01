@@ -8,6 +8,7 @@ import { sanitizeLinks } from "./links";
 import { topArtists } from "./topArtists";
 
 let liveStatusChannelId = 0;
+let compatibilityChannelId = 0;
 
 /** Publish what the signed-in user listens to so friends can see it live. */
 export function useLiveStatusPublisher(): void {
@@ -130,6 +131,11 @@ export function useLiveStatus() {
         { event: "*", schema: "public", table: "listening_status" },
         () => void load(),
       )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "friends" },
+        () => void load(),
+      )
       .subscribe();
     const timer = window.setInterval(() => void load(), 15_000);
     return () => {
@@ -144,6 +150,7 @@ export function useLiveStatus() {
 /** Compatibility with friends based on shared artists from listening stats. */
 export function useCompatibility(): Compatibility[] {
   const [results, setResults] = useState<Compatibility[]>([]);
+  const [friendsVersion, setFriendsVersion] = useState(0);
   const stats = useListeningStatsStore((state) => state.tracks);
   const { user } = useAuth();
 
@@ -205,7 +212,25 @@ export function useCompatibility(): Compatibility[] {
     return () => {
       cancelled = true;
     };
-  }, [stats, user]);
+  }, [stats, user, friendsVersion]);
+
+  // Adding or removing a friend changes the compatibility list even when the
+  // local listening stats did not move.
+  useEffect(() => {
+    if (!user) return;
+    const supabase = getSupabase();
+    const channel = supabase
+      .channel(`compatibility-${++compatibilityChannelId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "friends" },
+        () => setFriendsVersion((value) => value + 1),
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [user]);
 
   return results;
 }
@@ -217,7 +242,7 @@ export function useProfile() {
 
   const save = useCallback(
     async (patch: Partial<LinerProfile>) => {
-      if (!user) return;
+      if (!user) return false;
       const base: LinerProfile = profile ?? {
         id: user.id,
         username: user.email?.split("@")[0] ?? user.id,
@@ -245,9 +270,10 @@ export function useProfile() {
         .upsert(next, { onConflict: "id" });
       if (error) {
         console.error("[profile] save failed", error);
-        return;
+        return false;
       }
       setProfile(next);
+      return true;
     },
     [user, profile, stats],
   );

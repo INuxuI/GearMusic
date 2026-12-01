@@ -14,7 +14,7 @@ import {
   Database,
   Widget5,
 } from "@solar-icons/react";
-import { SiSpotify } from "react-icons/si";
+import { SiApplemusic, SiSpotify } from "react-icons/si";
 import Dialog from "@/shared/ui/Dialog";
 import { DialogHeader } from "@/shared/ui";
 import { useScrollFade } from "@/shared/hooks";
@@ -31,6 +31,7 @@ import {
   YoutubeTab,
   ListeningTab,
   SpotifyTab,
+  AppleMusicTab,
 } from "./tabs";
 import { SettingsSidebar, type SettingsNavIconProps } from "./SettingsSidebar";
 import { SocialPanel } from "@/features/social";
@@ -44,6 +45,7 @@ type TabId =
   | "Discord"
   | "Youtube"
   | "Spotify"
+  | "AppleMusic"
   | "Appearance"
   | "Storage"
   | "Listening"
@@ -57,6 +59,7 @@ const TAB_ICONS: Record<TabId, React.ComponentType<SettingsNavIconProps>> = {
   Discord: DiscordFill,
   Youtube: YoutubeFill,
   Spotify: SiSpotify,
+  AppleMusic: SiApplemusic,
   Appearance: Palette,
   Storage: Database,
   Listening: ChartBarLine,
@@ -69,7 +72,10 @@ const TAB_GROUPS: { labelKey: TabGroupKey; ids: TabId[] }[] = [
   { labelKey: "interface", ids: ["Social"] },
   { labelKey: "player", ids: ["Playback", "Shortcuts"] },
   { labelKey: "interface", ids: ["Appearance", "Overlay"] },
-  { labelKey: "integrations", ids: ["Youtube", "Spotify", "Discord"] },
+  {
+    labelKey: "integrations",
+    ids: ["Youtube", "Spotify", "AppleMusic", "Discord"],
+  },
   { labelKey: "application", ids: ["Storage", "Listening", "About"] },
 ];
 
@@ -239,6 +245,18 @@ const SETTING_ITEMS: { tabId: TabId; titleKey: string; descKey?: string }[] = [
     descKey: "settings.spotify.redirect_desc",
   },
 
+  // Apple Music
+  {
+    tabId: "AppleMusic",
+    titleKey: "settings.apple_music.account_title",
+    descKey: "settings.apple_music.status_disconnected",
+  },
+  {
+    tabId: "AppleMusic",
+    titleKey: "settings.apple_music.import_title",
+    descKey: "settings.apple_music.import_desc",
+  },
+
   // Appearance
   {
     tabId: "Appearance",
@@ -343,6 +361,7 @@ export default function SettingsModal() {
     Discord: t("settings.tabs.discord") || "Discord RPC",
     Youtube: t("settings.tabs.youtube") || "YouTube",
     Spotify: t("settings.tabs.spotify") || "Spotify",
+    AppleMusic: t("settings.tabs.apple_music") || "Apple Music",
     Appearance: t("settings.tabs.appearance"),
     Storage: t("settings.tabs.storage"),
     Listening: t("settings.tabs.listening"),
@@ -367,6 +386,9 @@ export default function SettingsModal() {
     Spotify:
       t("settings.spotify.description") ||
       "Connect your Spotify account to see your playlists in the library.",
+    AppleMusic:
+      t("settings.apple_music.description") ||
+      "Connect your Apple Music account to see your playlists in the library.",
     Appearance: t("settings.theme.description"),
     Storage: t("settings.storage.description"),
     Listening: t("settings.listening.description"),
@@ -386,6 +408,7 @@ export default function SettingsModal() {
       Discord: "settings.tabs.discord",
       Youtube: "settings.tabs.youtube",
       Spotify: "settings.tabs.spotify",
+      AppleMusic: "settings.tabs.apple_music",
       Appearance: "settings.theme.title",
       Storage: "settings.tabs.storage",
       Listening: "settings.tabs.listening",
@@ -400,6 +423,7 @@ export default function SettingsModal() {
       Discord: "settings.discord.description",
       Youtube: "settings.youtube.description",
       Spotify: "settings.spotify.description",
+      AppleMusic: "settings.apple_music.description",
       Appearance: "settings.theme.description",
       Storage: "settings.storage.description",
       Listening: "settings.listening.description",
@@ -553,6 +577,9 @@ export default function SettingsModal() {
               )}
               {activeTab === "Spotify" && (
                 <SpotifyTab searchQuery={searchQuery} />
+              )}
+              {activeTab === "AppleMusic" && (
+                <AppleMusicTab searchQuery={searchQuery} />
               )}
               {activeTab === "Appearance" && (
                 <AppearanceTab searchQuery={searchQuery} />

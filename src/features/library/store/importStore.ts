@@ -9,6 +9,7 @@ import {
   type ImportProgress,
 } from "../services/import/manager/clientImportManager";
 import { fetchSpotifyAccountPlaylist } from "../services/spotify/spotifyApi";
+import { fetchAppleMusicAccountPlaylist } from "../services/appleMusic/appleMusicApi";
 import {
   createLocalImportJob,
   finalizeLocalImport,
@@ -34,6 +35,7 @@ export interface ActiveImportState {
 }
 
 const SPOTIFY_ACCOUNT_PREFIX = "spotify-account:";
+const APPLE_MUSIC_ACCOUNT_PREFIX = "apple-music-account:";
 
 let activeAbortController: AbortController | null = null;
 
@@ -87,16 +89,25 @@ export const useImportStore = create<ActiveImportState>((set, get) => ({
     const spotifyAccountId = url.startsWith(SPOTIFY_ACCOUNT_PREFIX)
       ? url.slice(SPOTIFY_ACCOUNT_PREFIX.length).trim()
       : "";
+    const appleMusicAccountId = url.startsWith(APPLE_MUSIC_ACCOUNT_PREFIX)
+      ? url.slice(APPLE_MUSIC_ACCOUNT_PREFIX.length).trim()
+      : "";
     let source: ImportSource;
     try {
-      source = spotifyAccountId ? "spotify" : detectImportSource(url);
+      source = spotifyAccountId
+        ? "spotify"
+        : appleMusicAccountId
+          ? "apple_music"
+          : detectImportSource(url);
     } catch (error) {
       set({ error: errorMessage(error), isPolling: false, pendingTrack: null });
       throw error;
     }
     const sourceUrl = spotifyAccountId
       ? `https://open.spotify.com/playlist/${encodeURIComponent(spotifyAccountId)}`
-      : url.trim();
+      : appleMusicAccountId
+        ? `https://music.apple.com/library/playlist/${encodeURIComponent(appleMusicAccountId)}`
+        : url.trim();
 
     const job = createLocalImportJob(source, sourceUrl);
     const controller = new AbortController();
@@ -136,7 +147,26 @@ export const useImportStore = create<ActiveImportState>((set, get) => ({
                 options,
               );
             })()
-          : await runClientImport(url, options);
+          : appleMusicAccountId
+            ? await (async () => {
+                const playlist = await fetchAppleMusicAccountPlaylist(
+                  appleMusicAccountId,
+                  controller.signal,
+                );
+                return runClientImportFromPlaylist(
+                  {
+                    source: "apple_music",
+                    sourceUrl,
+                    title: playlist.title,
+                    ...(playlist.description
+                      ? { description: playlist.description }
+                      : {}),
+                    tracks: playlist.tracks,
+                  },
+                  options,
+                );
+              })()
+            : await runClientImport(url, options);
         if (controller.signal.aborted) return;
         const meta = {
           title: outcome.title,

@@ -36,6 +36,8 @@
     "saved_only": "Seules les informations enregistrées sont disponibles pour cette playlist. La liste complète des titres n'a pas pu être chargée.",
     "import_and_play": "Importer depuis Spotify et écouter",
     "spotify_import_hint": "Cette playlist vient de Spotify. Importe-la pour charger ses titres et les écouter dans GearMusic.",
+    "import_apple_music_and_play": "Importer depuis Apple Music et écouter",
+    "apple_music_import_hint": "Cette playlist vient d'Apple Music. Importe-la pour charger ses titres et les écouter dans GearMusic.",
     "sync_playlist": "Synchroniser la playlist",
     "syncing": "Synchronisation de la playlist…",
     "duplicates_found": "{count} copie(s) en double masquée(s) — le titre est déjà dans cette playlist.",
@@ -673,6 +675,7 @@
       "discord": "Discord RPC",
       "youtube": "YouTube",
       "spotify": "Spotify",
+      "apple_music": "Apple Music",
       "listening": "Statistiques d'?coute"
     },
     "playback": {
@@ -1111,6 +1114,23 @@
       "import": "Importer mes playlists",
       "imported": "{count} playlist(s) importée(s)."
     },
+    "apple_music": {
+      "description": "Connecte ton compte Apple Music pour afficher tes playlists dans la bibliothèque.",
+      "section_account": "Compte Apple Music",
+      "account_title": "Compte",
+      "status_connected": "Connecté — tes playlists apparaissent dans la bibliothèque.",
+      "status_disconnected": "Non connecté.",
+      "connect": "Connecter Apple Music",
+      "connecting": "Connexion…",
+      "sign_out": "Déconnecter",
+      "connected": "Apple Music connecté.",
+      "import_title": "Importer les playlists",
+      "import_desc": "Ajoute tes playlists Apple Music dans GearMusic sous forme de playlists lisibles.",
+      "import": "Importer mes playlists",
+      "imported": "{count} playlist(s) importée(s).",
+      "connection_note": "Une fenêtre s'ouvre sur music.apple.com pour te connecter. GearMusic ne voit ni ne stocke jamais ton mot de passe Apple.",
+      "desktop_only": "La connexion Apple Music n'est pas disponible dans cette version de GearMusic."
+    },
     "youtube": {
       "description": "Connecte-toi à ton compte YouTube pour éviter les erreurs de lecture.",
       "section_playback": "Lecture",
@@ -1490,6 +1510,12 @@
     "cannotAddSelf": "Tu ne peux pas t ajouter toi-même",
     "notSignedIn": "Non connecté",
     "searchUsers": "Rechercher un pseudo",
+    "friendRequests": "Demandes d'amis",
+    "wantsToAddYou": "Souhaite t'ajouter",
+    "requestSent": "Demande envoyée",
+    "acceptRequest": "Accepter",
+    "declineRequest": "Refuser",
+    "cancelRequest": "Annuler",
     "pinned": "Épinglé",
     "pinPrompt": "Épingler un son ou un album",
     "pinAdd": "Ajouter un 2e",

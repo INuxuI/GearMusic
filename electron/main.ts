@@ -53,6 +53,7 @@ import {
 import { TouchBarManager } from "./touchbar.js";
 import { registerAuthSessionIpc } from "./auth-session-ipc.js";
 import { registerSpotifyAuthIpc } from "./spotifyAuthIpc.js";
+import { registerAppleMusicAuthIpc } from "./appleMusicAuthIpc.js";
 import { OverlayManager } from "./overlay.js";
 import { detectCompositor } from "./compositor/index.js";
 import { BundleManager } from "./bundle-manager.js";
@@ -387,10 +388,11 @@ function createWindow() {
     ...(process.platform === "darwin"
       ? { titleBarStyle: "hidden" as const }
       : { frame: false }),
-    // Opaque window: the renderer fills the whole surface, so the Windows
-    // taskbar thumbnail shows the app edge to edge (like Discord).
-    transparent: process.platform === "darwin",
-    backgroundColor: "#0b0b0f",
+    // The renderer already clips the shell to a 12px radius, so the window
+    // surface must be transparent for those corners to show. Linux keeps an
+    // opaque window because transparency depends on the compositor.
+    transparent: process.platform !== "linux",
+    backgroundColor: process.platform === "linux" ? "#0b0b0f" : "#00000000",
     hasShadow: false,
     fullscreenable: true,
     webPreferences: {
@@ -1851,6 +1853,7 @@ if (!gotTheLock) {
 
     const authSessions = registerAuthSessionIpc();
     registerSpotifyAuthIpc();
+    registerAppleMusicAuthIpc();
     overlayManager?.bindAuthSource(
       () => Boolean(authSessions.get()),
       (listener) => authSessions.onChange(() => listener()),

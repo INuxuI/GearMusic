@@ -5,7 +5,9 @@ import { useListenTogetherStore } from "./store";
 import type { RoomActionKind, RoomPermissions } from "./types";
 
 function permissionFor(action: RoomActionKind): keyof RoomPermissions {
-  return action === "togglePlay" ? "playPause" : action;
+  if (action === "togglePlay") return "playPause";
+  if (action === "playNext") return "addToQueue";
+  return action;
 }
 
 /** Which transport actions a guest is currently allowed to use. */

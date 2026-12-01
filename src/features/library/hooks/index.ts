@@ -25,6 +25,11 @@ export {
   getCachedSpotifyPlaylists,
   invalidateSpotifyPlaylists,
 } from "./useSpotifyLibraryItems";
+export {
+  useAppleMusicLibraryItems,
+  getCachedAppleMusicPlaylists,
+  invalidateAppleMusicPlaylists,
+} from "./useAppleMusicLibraryItems";
 export { useIsTrackLiked } from "./useIsTrackLiked";
 export {
   useAddPlaylistTracks,

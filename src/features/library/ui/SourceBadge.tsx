@@ -1,5 +1,5 @@
 import { YoutubeFill } from "@mingcute/react";
-import { SiSpotify } from "react-icons/si";
+import { SiApplemusic, SiSpotify } from "react-icons/si";
 import { IconBadge } from "@/shared/ui";
 import type { LibraryItemSource } from "../types";
 
@@ -9,6 +9,15 @@ export interface SourceBadgeProps {
 }
 
 export default function SourceBadge({ source, size = "sm" }: SourceBadgeProps) {
+  if (source === "apple_music") {
+    return (
+      <IconBadge
+        icon={<SiApplemusic size={size === "md" ? 11 : 9} />}
+        label="Apple Music"
+        size={size}
+      />
+    );
+  }
   if (source === "spotify") {
     return (
       <IconBadge

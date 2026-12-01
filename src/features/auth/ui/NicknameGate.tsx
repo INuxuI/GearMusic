@@ -34,6 +34,10 @@ export function NicknameGate() {
 
   const localizeError = (message: string): string => {
     const text = message.toLowerCase();
+    if (text.includes("username_taken"))
+      return t("login.errors.username_taken") || message;
+    if (text.includes("invalid_username"))
+      return t("login.errors.username_invalid") || message;
     if (
       text.includes("invalid login credentials") ||
       text.includes("invalid credentials") ||
@@ -247,7 +251,6 @@ export function NicknameGate() {
                   password.length < 6 ||
                   (mode === "register" && !pseudo.trim())
                 }
-                onClick={() => void submitAccount()}
                 className="h-[40px] w-full cursor-pointer rounded-[10px] border-0 bg-btn-primary-bg text-[13.5px] font-[500] text-btn-primary-text disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {busy

@@ -2,7 +2,7 @@ export type LibraryTab = "all" | "playlists" | "albums" | "artists";
 
 export type LibraryItemKind = "playlist" | "album" | "artist";
 
-export type LibraryItemSource = "youtube" | "spotify";
+export type LibraryItemSource = "youtube" | "spotify" | "apple_music";
 
 export interface LibraryItemViewModel {
   id: string;

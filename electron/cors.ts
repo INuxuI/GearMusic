@@ -98,7 +98,9 @@ export function withOpenCors(
     if (!CORS_HEADERS.has(name.toLowerCase())) responseHeaders[name] = value;
   }
   responseHeaders["access-control-allow-origin"] = ["*"];
-  responseHeaders["access-control-allow-headers"] = ["*, authorization"];
+  responseHeaders["access-control-allow-headers"] = [
+    "*, authorization, music-user-token",
+  ];
   responseHeaders["access-control-allow-methods"] = [
     "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS",
   ];

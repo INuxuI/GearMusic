@@ -13,9 +13,11 @@ import {
   refreshPlaylists,
   invalidateYoutubePlaylists,
   invalidateSpotifyPlaylists,
+  invalidateAppleMusicPlaylists,
   useExternalItems,
   useYoutubeLibraryItems,
   useSpotifyLibraryItems,
+  useAppleMusicLibraryItems,
 } from "../hooks";
 import { useLikesCover } from "../hooks/useLikesCover";
 import { useTranslation } from "@/languages";
@@ -107,9 +109,14 @@ function OnlineLibraryPage() {
   } = useExternalItems("playlist");
   const youtubeItems = useYoutubeLibraryItems();
   const spotifyItems = useSpotifyLibraryItems();
+  const appleMusicItems = useAppleMusicLibraryItems();
   const spotifyPlaylistItems = useMemo(
     () => spotifyItems.filter((item) => item.kind === "playlist"),
     [spotifyItems],
+  );
+  const appleMusicPlaylistItems = useMemo(
+    () => appleMusicItems.filter((item) => item.kind === "playlist"),
+    [appleMusicItems],
   );
   const youtubePlaylistItems = useMemo(
     () => youtubeItems.filter((item) => item.kind === "playlist"),
@@ -138,6 +145,7 @@ function OnlineLibraryPage() {
       // The YouTube / Spotify hooks retry when their caches are invalidated.
       invalidateYoutubePlaylists();
       invalidateSpotifyPlaylists();
+      invalidateAppleMusicPlaylists();
     } finally {
       setRefreshing(false);
     }
@@ -188,6 +196,7 @@ function OnlineLibraryPage() {
         ...externalPlaylistItems,
         ...youtubePlaylistItems,
         ...spotifyPlaylistItems,
+        ...appleMusicPlaylistItems,
         ...albumItems,
         ...youtubeAlbumItems,
         ...artistItems,
@@ -198,6 +207,7 @@ function OnlineLibraryPage() {
         ...externalPlaylistItems,
         ...youtubePlaylistItems,
         ...spotifyPlaylistItems,
+        ...appleMusicPlaylistItems,
       ];
     } else if (activeTab === "albums") {
       source = [...albumItems, ...youtubeAlbumItems];
@@ -227,6 +237,7 @@ function OnlineLibraryPage() {
     externalPlaylistItems,
     youtubePlaylistItems,
     spotifyPlaylistItems,
+    appleMusicPlaylistItems,
     albumItems,
     youtubeAlbumItems,
     artistItems,

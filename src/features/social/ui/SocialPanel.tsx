@@ -179,11 +179,20 @@ export function SocialPanel() {
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const friendRequestRef = useRef(0);
   const [friendError, setFriendError] = useState<string | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [selectedFriend, setSelectedFriend] = useState<FriendProfile | null>(
     null,
   );
-  const { friends, addFriend, removeFriend, searchUsers } =
-    useFriends(statuses);
+  const {
+    friends,
+    requests,
+    addFriend,
+    removeFriend,
+    acceptRequest,
+    declineRequest,
+    cancelRequest,
+    searchUsers,
+  } = useFriends(statuses);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<LinerProfile[]>([]);
   const [pinPickerOpen, setPinPickerOpen] = useState(false);
@@ -622,7 +631,10 @@ export function SocialPanel() {
             </button>
             <button
               type="button"
-              onClick={() => setEditing((v) => !v)}
+              onClick={() => {
+                setEditing((v) => !v);
+                setProfileError(null);
+              }}
               className="h-[26px] cursor-pointer rounded-[8px] border-0 bg-fill-hover px-[10px] text-[11px] text-text-secondary"
             >
               {t("social.editProfile")}
@@ -684,6 +696,9 @@ export function SocialPanel() {
                 className="h-[32px] min-w-0 flex-1 rounded-[9px] border border-border-primary bg-fill px-[10px] text-[12px] text-text-primary outline-none"
               />
             </div>
+            {profileError ? (
+              <p className="m-0 text-[11px] text-red-400">{profileError}</p>
+            ) : null}
             <button
               type="button"
               onClick={() => {
@@ -704,9 +719,15 @@ export function SocialPanel() {
                   links,
                   banner_url: profile?.banner_url ?? "",
                   avatar_url: avatarUrl,
+                }).then((ok) => {
+                  if (!ok) {
+                    setProfileError(t("settings.profile.save_failed"));
+                    return;
+                  }
+                  setProfileError(null);
+                  setEditing(false);
+                  setLinkUrl("");
                 });
-                setEditing(false);
-                setLinkUrl("");
               }}
               className="h-[32px] w-fit cursor-pointer rounded-[9px] border-0 bg-btn-primary-bg px-[14px] text-[12px] font-[600] text-btn-primary-text"
             >
@@ -759,6 +780,10 @@ export function SocialPanel() {
                         links: (profile?.links ?? []).filter(
                           (entry) => entry !== link,
                         ),
+                      }).then((ok) => {
+                        setProfileError(
+                          ok ? null : t("settings.profile.save_failed"),
+                        );
                       });
                     }}
                     className="flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-text-tertiary hover:bg-white/10 hover:text-text-primary"
@@ -977,6 +1002,71 @@ export function SocialPanel() {
         ) : null}
         {friendError ? (
           <p className="m-0 mb-[8px] text-[11px] text-red-400">{friendError}</p>
+        ) : null}
+        {requests.length > 0 ? (
+          <div className="mb-[10px] rounded-[10px] bg-fill p-[8px]">
+            <p className="m-0 mb-[6px] text-[9px] font-[600] uppercase tracking-[0.08em] text-text-tertiary">
+              {t("social.friendRequests")} · {requests.length}
+            </p>
+            {requests.map((request) => (
+              <div
+                key={`${request.direction}-${request.id}`}
+                className="mb-[6px] flex items-center gap-[8px] last:mb-0"
+              >
+                <div className="flex h-[28px] w-[28px] shrink-0 items-center justify-center overflow-hidden rounded-[7px] bg-fill-hover text-[11px] font-[700] text-text-secondary">
+                  {request.avatar_url ? (
+                    <img
+                      src={request.avatar_url}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    (request.display_name || request.username || "?")
+                      .slice(0, 1)
+                      .toUpperCase()
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="m-0 truncate text-[11px] font-[600] text-text-primary">
+                    {request.display_name || request.username}
+                  </p>
+                  <p className="m-0 truncate text-[9px] text-text-tertiary">
+                    {request.direction === "incoming"
+                      ? t("social.wantsToAddYou")
+                      : t("social.requestSent")}
+                  </p>
+                </div>
+                {request.direction === "incoming" ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void acceptRequest(request.id)}
+                      className="h-[24px] shrink-0 cursor-pointer rounded-[7px] border-0 bg-btn-primary-bg px-[8px] text-[10px] font-[600] text-btn-primary-text"
+                    >
+                      {t("social.acceptRequest")}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={t("social.declineRequest")}
+                      title={t("social.declineRequest")}
+                      onClick={() => void declineRequest(request.id)}
+                      className="flex h-[24px] w-[24px] shrink-0 cursor-pointer items-center justify-center rounded-[7px] border-0 bg-transparent text-text-tertiary hover:bg-white/10 hover:text-text-primary"
+                    >
+                      ✕
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void cancelRequest(request.id)}
+                    className="h-[24px] shrink-0 cursor-pointer rounded-[7px] border-0 bg-fill-hover px-[8px] text-[10px] text-text-secondary"
+                  >
+                    {t("social.cancelRequest")}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
         ) : null}
         {friends.length === 0 ? (
           <p className="m-0 text-[12px] text-text-tertiary">

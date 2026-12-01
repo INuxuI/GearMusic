@@ -11,6 +11,8 @@ export interface RightDrawerHeaderProps {
   shuffle: boolean;
   repeat: RepeatMode;
   canClear: boolean;
+  /** Guests cannot change playback modes: the host owns them. */
+  canControlModes?: boolean;
   onShuffleToggle: () => void;
   onRepeatCycle: () => void;
   onClear: () => void;
@@ -58,6 +60,7 @@ export function RightDrawerHeader({
   shuffle,
   repeat,
   canClear,
+  canControlModes = true,
   onShuffleToggle,
   onRepeatCycle,
   onClear,
@@ -96,6 +99,7 @@ export function RightDrawerHeader({
         <QueueAction
           label={shuffle ? t("player.shuffle_on") : t("player.shuffle_off")}
           active={shuffle}
+          disabled={!canControlModes}
           onClick={onShuffleToggle}
         >
           <Shuffle size={18} weight="Outline" />
@@ -103,6 +107,7 @@ export function RightDrawerHeader({
         <QueueAction
           label={t(`player.repeat_${repeat}`)}
           active={repeat !== "off"}
+          disabled={!canControlModes}
           onClick={onRepeatCycle}
         >
           <RepeatIcon size={18} weight="Outline" />

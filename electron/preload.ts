@@ -4,6 +4,7 @@ import type {
   StoredAuthSession,
 } from "./auth-session-store";
 import type { SpotifySession } from "./spotifySessionStore";
+import type { AppleMusicSession } from "./appleMusicSessionStore";
 import { startPoTokenWorker } from "./youtube/potoken-preload";
 import type { TvSession as YoutubeTvSession } from "./youtube/tv-session";
 import type { SolveResult as YoutubeSolveResult } from "./youtube/n-solver";
@@ -149,6 +150,12 @@ export interface LinerElectronApi {
     get: () => SpotifySession | null;
     set: (next: SpotifySession | null) => Promise<SpotifySession | null>;
     signIn: (clientId: string) => Promise<SpotifySession | null>;
+    signOut: () => Promise<boolean>;
+  };
+  appleMusicAuth?: {
+    get: () => AppleMusicSession | null;
+    set: (next: AppleMusicSession | null) => Promise<AppleMusicSession | null>;
+    signIn: () => Promise<AppleMusicSession | null>;
     signOut: () => Promise<boolean>;
   };
   onDeeplink: (cb: (target: DeeplinkTarget) => void) => () => void;
@@ -371,6 +378,12 @@ const api: LinerElectronApi = {
     set: (next) => ipcRenderer.invoke("spotify-auth:set-session", next),
     signIn: (clientId) => ipcRenderer.invoke("spotify-auth:sign-in", clientId),
     signOut: () => ipcRenderer.invoke("spotify-auth:sign-out"),
+  },
+  appleMusicAuth: {
+    get: () => ipcRenderer.sendSync("apple-music-auth:get-session") ?? null,
+    set: (next) => ipcRenderer.invoke("apple-music-auth:set-session", next),
+    signIn: () => ipcRenderer.invoke("apple-music-auth:sign-in"),
+    signOut: () => ipcRenderer.invoke("apple-music-auth:sign-out"),
   },
   diagnoseNetwork: (hosts) => ipcRenderer.invoke("net:diagnose", hosts),
   probeNetwork: () => ipcRenderer.invoke("net:probe"),

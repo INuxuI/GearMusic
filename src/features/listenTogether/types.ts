@@ -1,4 +1,5 @@
 import type { Track } from "@/shared/types";
+import type { RepeatMode } from "@/features/player/store/playerStore";
 
 export type RoomRole = "off" | "host" | "guest";
 
@@ -30,6 +31,8 @@ export interface RoomStateMessage {
   track: Track | null;
   queue: Track[];
   status: string;
+  shuffle: boolean;
+  repeat: RepeatMode;
   positionMs: number;
   positionAt: number;
   permissions: RoomPermissions;
@@ -43,7 +46,12 @@ export interface RoomHelloMessage {
 }
 
 export type RoomActionKind =
-  "skipNext" | "skipPrevious" | "togglePlay" | "addToQueue" | "playTrack";
+  | "skipNext"
+  | "skipPrevious"
+  | "togglePlay"
+  | "addToQueue"
+  | "playNext"
+  | "playTrack";
 
 export interface RoomActionMessage {
   type: "action";

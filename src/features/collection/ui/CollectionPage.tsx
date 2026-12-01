@@ -58,6 +58,7 @@ import { buildShareUrl } from "@/shared/utils/share";
 import { useExternalItems } from "@/features/library/hooks";
 import { getCachedYoutubePlaylists } from "@/features/library/hooks/useYoutubeLibraryItems";
 import { getCachedSpotifyPlaylists } from "@/features/library/hooks/useSpotifyLibraryItems";
+import { getCachedAppleMusicPlaylists } from "@/features/library/hooks/useAppleMusicLibraryItems";
 import { usePinnedPlaylistsStore } from "@/features/library/store/pinnedPlaylistsStore";
 import { useImportStore } from "@/features/library/store/importStore";
 import { useCollection } from "../hooks/useCollection";
@@ -98,11 +99,16 @@ function CollectionContent() {
     type === "playlist" && decodedId.startsWith("spotify:")
       ? decodedId.slice("spotify:".length)
       : null;
-  // Spotify playlists are not in the Liner catalog — don't ask the server for
-  // them (it returns a 500 and shows a misleading "Server error" toast).
+  const appleMusicPlaylistId =
+    type === "playlist" && decodedId.startsWith("apple-music:")
+      ? decodedId.slice("apple-music:".length)
+      : null;
+  // Spotify and Apple Music playlists are not in the Liner catalog — don't ask
+  // the server for them (it returns a 500 and shows a misleading "Server error"
+  // toast).
   const { data, loading, sync, reload } = useCollection(
     type,
-    spotifyPlaylistId ? null : id,
+    spotifyPlaylistId || appleMusicPlaylistId ? null : id,
   );
   usePageBackdrop(preview?.coverUrl || data?.coverUrl);
   const isSingleArtistAlbum = useMemo(() => {
@@ -351,6 +357,11 @@ function CollectionContent() {
     const spotifyCached = spotifyAccountId
       ? getCachedSpotifyPlaylists().find((item) => item.id === spotifyAccountId)
       : undefined;
+    const appleMusicCached = appleMusicPlaylistId
+      ? getCachedAppleMusicPlaylists().find(
+          (item) => item.id === appleMusicPlaylistId,
+        )
+      : undefined;
     const youtube = getCachedYoutubePlaylists().find(
       (item) => item.id === decodedId,
     );
@@ -367,20 +378,26 @@ function CollectionContent() {
             subtitle: spotifyCached.subtitle ?? "Spotify",
             coverUrl: spotifyCached.imageUrl ?? "",
           }
-        : youtube
+        : appleMusicCached
           ? {
-              title: youtube.title,
-              subtitle:
-                youtube.subtitle || t("settings.tabs.youtube") || "YouTube",
-              coverUrl: youtube.thumbnailUrl ?? "",
+              title: appleMusicCached.title,
+              subtitle: appleMusicCached.subtitle ?? "Apple Music",
+              coverUrl: appleMusicCached.imageUrl ?? "",
             }
-          : pinned
+          : youtube
             ? {
-                title: pinned.title,
-                subtitle: "",
-                coverUrl: pinned.coverUrls[0] ?? pinned.coverUrl ?? "",
+                title: youtube.title,
+                subtitle:
+                  youtube.subtitle || t("settings.tabs.youtube") || "YouTube",
+                coverUrl: youtube.thumbnailUrl ?? "",
               }
-            : null;
+            : pinned
+              ? {
+                  title: pinned.title,
+                  subtitle: "",
+                  coverUrl: pinned.coverUrls[0] ?? pinned.coverUrl ?? "",
+                }
+              : null;
     const display = fallback ?? preview;
     const savedSpotifyUrl =
       type === "playlist" && saved
@@ -390,9 +407,19 @@ function CollectionContent() {
             ? spotifyPlaylistUrl(decodedId)
             : null
         : null;
-    const spotifyImportTarget = spotifyAccountId
+    const accountImportTarget = spotifyAccountId
       ? `spotify-account:${spotifyAccountId}`
-      : savedSpotifyUrl;
+      : appleMusicPlaylistId
+        ? `apple-music-account:${appleMusicPlaylistId}`
+        : savedSpotifyUrl;
+    const importHint = appleMusicPlaylistId
+      ? t("collection.apple_music_import_hint")
+      : spotifyAccountId || savedSpotifyUrl
+        ? t("collection.spotify_import_hint")
+        : null;
+    const importLabel = appleMusicPlaylistId
+      ? t("collection.import_apple_music_and_play")
+      : t("collection.import_and_play");
 
     return (
       <div className="h-full w-full bg-transparent flex items-center justify-center p-[20px]">
@@ -421,26 +448,24 @@ function CollectionContent() {
             ) : null}
           </div>
           <p className="m-0 text-body leading-[1.5] text-text-secondary">
-            {spotifyImportTarget
-              ? t("collection.spotify_import_hint")
-              : t("collection.saved_only")}
+            {importHint ?? t("collection.saved_only")}
           </p>
-          {spotifyImportTarget ? (
+          {accountImportTarget ? (
             <button
               type="button"
               onClick={() => {
                 void useImportStore
                   .getState()
-                  .startImport(spotifyImportTarget)
+                  .startImport(accountImportTarget)
                   .catch(() => undefined);
                 navigate("/");
               }}
               className={HERO_BUTTON_CLASS}
             >
-              {t("collection.import_and_play")}
+              {importLabel}
             </button>
           ) : null}
-          {!spotifyImportTarget && localEntries.length === 0 ? (
+          {!accountImportTarget && localEntries.length === 0 ? (
             <button
               type="button"
               onClick={reload}

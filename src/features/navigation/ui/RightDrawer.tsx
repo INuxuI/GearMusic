@@ -9,6 +9,7 @@ import {
   nextRepeatMode,
 } from "@/features/player";
 import SongCardWithMenu from "@/features/player/ui/SongCardWithMenu";
+import { useListenTogetherStore } from "@/features/listenTogether";
 import { useTranslation } from "@/languages";
 import {
   ReorderDropPlaceholder,
@@ -50,6 +51,7 @@ const QueueList = memo(function QueueList({
   playbackContext,
   playbackContextCover,
   scrollContainerRef,
+  canEdit,
 }: {
   queue: any[];
   queueLimit: number;
@@ -57,6 +59,7 @@ const QueueList = memo(function QueueList({
   playbackContext: any;
   playbackContextCover: any;
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
+  canEdit: boolean;
 }) {
   const effectiveLimit = Math.max(
     queueLimit,
@@ -77,9 +80,13 @@ const QueueList = memo(function QueueList({
 
   const queueContainerRef = useRef<HTMLDivElement>(null);
 
-  const handleReorder = useCallback((fromIndex: number, toIndex: number) => {
-    playerEngine.reorderQueue(fromIndex, toIndex);
-  }, []);
+  const handleReorder = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      if (!canEdit) return;
+      playerEngine.reorderQueue(fromIndex, toIndex);
+    },
+    [canEdit],
+  );
 
   const { t } = useTranslation();
   const reduceMotion = useReducedMotion();
@@ -251,14 +258,14 @@ const QueueList = memo(function QueueList({
                 (item as { cover_url?: string }).cover_url ??
                 ""
               }
-              showReorderHandle
+              showReorderHandle={canEdit}
               onRemoveFromQueue={
-                index <= currentIndex || removingIndex !== null
+                !canEdit || index <= currentIndex || removingIndex !== null
                   ? undefined
                   : () => handleRemove(index, item.id)
               }
               onGrabStart={
-                !isDragging && removingIndex === null
+                canEdit && !isDragging && removingIndex === null
                   ? (e) => handleCardGrab(index, item, e)
                   : undefined
               }
@@ -319,6 +326,9 @@ export interface RightDrawerProps {
 
 function RightDrawer({ onClose }: RightDrawerProps) {
   const player = usePlayerState();
+  const roomRole = useListenTogetherStore((state) => state.role);
+  // The host owns the queue; guests get a read-only mirror of it.
+  const canEditQueue = roomRole !== "guest";
   const { t } = useTranslation();
   const queueScrollRef = useRef<HTMLDivElement>(null);
   const [queueLimit, setQueueLimit] = useState(() =>
@@ -382,7 +392,8 @@ function RightDrawer({ onClose }: RightDrawerProps) {
         trackCount={player.queue.length}
         shuffle={player.shuffle}
         repeat={player.repeat}
-        canClear={player.queue.length > 1}
+        canClear={canEditQueue && player.queue.length > 1}
+        canControlModes={canEditQueue}
         onShuffleToggle={() => playerEngine.setShuffle(!player.shuffle)}
         onRepeatCycle={() =>
           playerEngine.setRepeat(
@@ -432,6 +443,7 @@ function RightDrawer({ onClose }: RightDrawerProps) {
               playbackContext={player.playbackContext}
               playbackContextCover={player.playbackContextCover}
               scrollContainerRef={queueScrollRef}
+              canEdit={canEditQueue}
             />
           ) : (
             <div className="h-full flex items-center justify-center text-text-tertiary text-label">

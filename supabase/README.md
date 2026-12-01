@@ -33,6 +33,50 @@ Ship the client build that calls `login_email(text)` together with this migratio
 that still call `email_for_username` anonymously lose username login (email login keeps
 working).
 
+## Apply the friend requests migration
+
+`migrations/0003_friend_requests.sql` must be applied after `0002`:
+
+1. Open the project, then **SQL Editor**.
+2. Paste the contents of `migrations/0003_friend_requests.sql`.
+3. Run it once. The script is idempotent.
+
+It adds `public.friend_requests`, visible in the Table Editor (`sender_id`, `receiver_id`,
+`created_at`). `add_friend_by_username(text)` now creates a pending request instead of an
+immediate friendship. The recipient accepts or declines with `accept_friend_request(text)`
+and `decline_friend_request(text)`; the sender can cancel with `cancel_friend_request(text)`.
+`friend_requests()` returns the minimal profile fields for the UI, and the table is added to
+the realtime publication.
+
+## Apply the realtime sync migration
+
+`migrations/0004_realtime_sync.sql` must be applied after `0003`:
+
+1. Open the project, then **SQL Editor**.
+2. Paste the contents of `migrations/0004_realtime_sync.sql`.
+3. Run it once. The script is idempotent.
+
+It adds `public.friends` to the realtime publication so the Friends page and the Social
+panel update together when a friendship is accepted or removed. It also closes the legacy
+`public.user_stats` table, which the current client no longer reads or writes: anonymous
+and signed-in grants and its permissive policies are removed.
+
+## Apply the unique usernames migration
+
+`migrations/0005_unique_usernames.sql` must be applied after `0004`:
+
+1. Open the project, then **SQL Editor**.
+2. Paste the contents of `migrations/0005_unique_usernames.sql`.
+3. Run it once. The script is idempotent and stops if existing profiles have missing or
+   duplicate usernames.
+
+It makes `lower(username)` unique, requires a username on every profile, adds
+`username_available(text)` for the signup form, and fixes `handle_new_user()` so the
+`display_name` sent at signup is kept. The unique index is the final guard: if two people
+submit the same name at the same time, one signup fails and the client reports that the
+name is taken. Apply this migration before shipping a client that calls
+`username_available`.
+
 ## What the migration changes
 
 - Enables RLS on `profiles`, `listening_status` and `friends`.
@@ -43,6 +87,9 @@ working).
 - Clears `jam_code` and `context`, then strips them and forces `updated_at = now()` on every
   new `listening_status` write.
 - Adds a unique index on `friends(user_id, friend_id)` after removing exact duplicates.
+- Makes `lower(username)` unique, requires a trimmed non-blank username, and adds
+  `username_available(text)` for the signup form. `handle_new_user()` now keeps the
+  `display_name` sent at signup instead of copying the username.
 - Keeps the existing `add_friend_by_username`, `remove_friend` and `email_for_username`
   RPCs executable as `SECURITY DEFINER` owned by `postgres`. Only `email_for_username` is
   callable by `anon` (needed for username login); the friend RPCs are signed-in only.
@@ -58,15 +105,22 @@ curl -i "https://ddbwpodxcdprhjftttkl.supabase.co/rest/v1/profiles?select=id&lim
 ```
 
 Expected: `401` with `permission denied for table profiles`. Same for `listening_status`,
-`friends`, `search_profiles`, `add_friend_by_username`, `remove_friend` and
-`email_for_username`. `login_email` still answers because it runs before login.
+`friends`, `friend_requests`, `search_profiles`, `add_friend_by_username`, `remove_friend`,
+`accept_friend_request`, `decline_friend_request`, `cancel_friend_request` and
+`friend_requests()`. `login_email` and `username_available` still answer because they run
+before login.
 
 Then sign in with two test accounts:
 
-1. Account A adds account B as a friend.
-2. B can read A's profile, stats and live status.
-3. A third account C cannot read A's stats or live status.
-4. Username search still finds A from C, but only returns the four search fields.
+1. Account A adds account B by username: B sees a pending request in `friend_requests` and,
+   with the app open, in the Social panel without reloading.
+2. B accepts: both accounts see each other as friends and can read profiles, stats and live
+   status. A's Friends page and Social panel both show the new friend immediately.
+3. B declines another request: no friendship row is created, and the sender's pending request
+   disappears.
+4. A removes B: the friendship disappears from both views without a restart.
+5. A third account C cannot read A's stats or live status.
+6. Username search still finds A from C, but only returns the four search fields.
 
 ## Known limits
 

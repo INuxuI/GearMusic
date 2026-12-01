@@ -65,8 +65,7 @@ export class PlayerRuntime {
   // the listener attached for the whole session makes Chromium keep the
   // VideoCaptureService process alive (~18MB private) even when idle.
   private deviceChangeListener: (() => void) | null = null;
-  private deviceChangeInitialTimer: ReturnType<typeof setTimeout> | null =
-    null;
+  private deviceChangeInitialTimer: ReturnType<typeof setTimeout> | null = null;
   public onEnded?: () => void;
   public onError?: (info: { trackId: string; message: string }) => void;
 
@@ -180,7 +179,11 @@ export class PlayerRuntime {
     }
     const listener = this.deviceChangeListener;
     this.deviceChangeListener = null;
-    if (!listener || typeof navigator === "undefined" || !navigator.mediaDevices)
+    if (
+      !listener ||
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices
+    )
       return;
     try {
       navigator.mediaDevices.removeEventListener("devicechange", listener);
@@ -192,7 +195,12 @@ export class PlayerRuntime {
   private mediaAction(action: RoomActionKind, local: () => void): void {
     const room = getRoomState();
     if (room.role === "guest") {
-      const key = action === "togglePlay" ? "playPause" : action;
+      const key =
+        action === "togglePlay"
+          ? "playPause"
+          : action === "playNext"
+            ? "addToQueue"
+            : action;
       if (!room.permissions[key]) return;
       publishToRoom(room.code, {
         type: "action",

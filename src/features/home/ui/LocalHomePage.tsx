@@ -15,6 +15,7 @@ import { isProtectedPlaylist } from "@/features/library/lib/playlistProtection";
 import { resolvePlaylistHref } from "@/features/library/lib/playlistLinks";
 import { getCachedYoutubePlaylists } from "@/features/library/hooks/useYoutubeLibraryItems";
 import { getCachedSpotifyPlaylists } from "@/features/library/hooks/useSpotifyLibraryItems";
+import { getCachedAppleMusicPlaylists } from "@/features/library/hooks/useAppleMusicLibraryItems";
 import { useListeningNow } from "../hooks/useListeningNow";
 import { useDiscoverTracks } from "../hooks/useDiscoverTracks";
 import CompactGridSection, { type CompactGridItem } from "./CompactGridSection";
@@ -77,6 +78,15 @@ function localPlaylists(
       title: playlist.title,
       coverUrl: playlist.imageUrl ?? "",
       href: `/collection?type=playlist&id=${encodeURIComponent(`spotify:${playlist.id}`)}`,
+    }),
+  );
+
+  getCachedAppleMusicPlaylists().forEach((playlist) =>
+    add({
+      id: `apple-music:${playlist.id}`,
+      title: playlist.title,
+      coverUrl: playlist.imageUrl ?? "",
+      href: `/collection?type=playlist&id=${encodeURIComponent(`apple-music:${playlist.id}`)}`,
     }),
   );
 
@@ -195,9 +205,7 @@ export function LocalHomePage() {
                 type: "playlist",
                 isOwned,
                 hideOnly: !isOwned,
-                pinned: pinned.some(
-                  (pinnedItem) => pinnedItem.id === item.id,
-                ),
+                pinned: pinned.some((pinnedItem) => pinnedItem.id === item.id),
                 href: playlist?.href,
                 coverUrls: item.coverUrl ? [item.coverUrl] : [],
               });
