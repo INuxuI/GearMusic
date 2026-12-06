@@ -774,6 +774,29 @@ async fn saved_tracks_lyrics_set(
     blocking(move || saved.set_lyrics(&track_id, &state_name, lyrics)).await
 }
 
+/// Chromium's own right-click menu (Back, Reload, Save as, Print…) has no place
+/// in the app: every menu GearMusic shows is drawn in React. Cancelling the DOM
+/// event only reaches content the app itself renders, so also turn the menu off
+/// at the controller level; it still covers cross-origin iframes such as the
+/// sign-in check, and page `contextmenu` handlers keep firing.
+#[cfg(target_os = "windows")]
+fn disable_native_context_menu(window: &WebviewWindow) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings;
+
+    let _ = window.with_webview(|webview| {
+        let result = (|| -> windows::core::Result<()> {
+            let core = unsafe { webview.controller().CoreWebView2()? };
+            let settings: ICoreWebView2Settings = unsafe { core.Settings()? };
+            unsafe { settings.SetAreDefaultContextMenusEnabled(false)? };
+            Ok(())
+        })();
+
+        if let Err(error) = result {
+            eprintln!("[webview] could not disable the native context menu: {error}");
+        }
+    });
+}
+
 pub fn run() {
     let startup_deeplink = deeplink::startup_target();
     let mut context = tauri::generate_context!();
@@ -1005,6 +1028,8 @@ pub fn run() {
                 });
                 emit_state(&window);
                 youtube::install_request_overrides(&window);
+                #[cfg(target_os = "windows")]
+                disable_native_context_menu(&window);
 
                 // WebView2 suspends the webview while the window is minimized
                 // and does not resume the host IPC bridge on restore. Tauri

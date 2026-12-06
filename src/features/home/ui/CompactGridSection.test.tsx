@@ -132,6 +132,13 @@ describe("CompactGridSection playlist context menu", () => {
     expect(menu!.textContent).toContain("Pin playlist");
     expect(menu!.textContent).toContain("Remove from library");
 
+    const removeButton = [...menu!.querySelectorAll("button")].find((button) =>
+      button.textContent?.includes("Remove from library"),
+    );
+    const dividers = menu!.querySelectorAll("[data-menu-divider]");
+    expect(dividers).toHaveLength(1);
+    expect(removeButton!.previousElementSibling).toBe(dividers[0]);
+
     const pinButton = [...menu!.querySelectorAll("button")].find((button) =>
       button.textContent?.includes("Pin playlist"),
     );

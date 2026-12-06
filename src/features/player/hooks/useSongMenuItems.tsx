@@ -228,6 +228,7 @@ export function useSongMenuItems(ctx: SongMenuContext): DropdownMenuItem[] {
           {
             id: liked ? "unlike-track" : "like-track",
             label: liked ? t("common.unlike") : t("common.like"),
+            dividerBefore: true,
             icon: (
               <LuHeart
                 size={15}
@@ -322,6 +323,7 @@ export function useSongMenuItems(ctx: SongMenuContext): DropdownMenuItem[] {
         {
           id: liked ? "unlike-track" : "like-track",
           label: liked ? t("common.unlike") : t("common.like"),
+          dividerBefore: true,
           icon: (
             <LuHeart
               size={15}

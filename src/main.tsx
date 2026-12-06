@@ -10,8 +10,10 @@ import { migrateIndexedDb } from "./desktop/migrateIndexedDb";
 import { primeTauriBridge } from "./desktop/tauriBridge";
 import { getStoredLocale } from "@/languages/locale";
 import { loadAllLocales, loadLocale } from "@/languages/data";
+import { suppressNativeContextMenu } from "@/shared/utils/nativeContextMenu";
 
 initGlobalErrorHandlers();
+suppressNativeContextMenu();
 
 async function loadRoot(): Promise<React.ReactElement> {
   const [

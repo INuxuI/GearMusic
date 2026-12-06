@@ -94,6 +94,9 @@ describe("useSongMenuItems", () => {
     const shareItem = items.find((item) => item.id === "share");
     expect(shareItem).toBeDefined();
     expect(shareItem?.label).toBe("Share");
+    expect(items.find((item) => item.id === "like-track")?.dividerBefore).toBe(
+      true,
+    );
 
     act(() => {
       shareItem?.onClick?.();

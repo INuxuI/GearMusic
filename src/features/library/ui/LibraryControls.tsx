@@ -122,10 +122,10 @@ export default function LibraryControls({
           variant="secondary"
           onClick={onImportSpotify}
           className={`${HERO_BUTTON_CLASS} px-[16px]`}
-          title={t("library.import_spotify")}
+          title={t("library.import_playlist")}
         >
           <LinkLine size={16} />
-          <span>{t("library.import_spotify")}</span>
+          <span>{t("library.import_playlist")}</span>
         </Button>
       )}
       {onCreatePlaylist && (

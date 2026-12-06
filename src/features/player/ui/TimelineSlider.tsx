@@ -48,11 +48,11 @@ export const TimelineSlider = memo(function TimelineSlider({
     isDragging && scrubPosition !== null
       ? scrubPosition
       : Math.min(Math.max(0, positionMs), duration || Infinity);
-  // while playing the fill follows whole seconds, each step eased in, instead
-  // of twitching on every position update
-  const shownPosition = isDragging
-    ? currentPosition
-    : Math.floor(currentPosition / 1000) * 1000;
+  // Follow the real position: `timeupdate` steps arrive every ~250ms and the
+  // short linear transition below spreads each one into continuous motion.
+  // Quantizing to whole seconds made the fill move for 600ms and then stand
+  // still for the remaining 400ms of every second.
+  const shownPosition = currentPosition;
 
   const progress =
     duration > 0 ? Math.min(1, Math.max(0, shownPosition / duration)) : 0;
@@ -194,8 +194,8 @@ export const TimelineSlider = memo(function TimelineSlider({
           className={`relative w-full rounded-full overflow-hidden origin-center ${baseTrackHeights} ${trackClassName}`}
         >
           <div
-            className={`absolute inset-0 rounded-full transition-transform ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              isDragging ? "duration-0" : "duration-[600ms]"
+            className={`absolute inset-0 rounded-full transition-transform ease-linear ${
+              isDragging ? "duration-0" : "duration-[300ms]"
             } ${fillClassName || "bg-text-primary"}`}
             style={{
               transform: `translateX(${percentage - 100}%)`,

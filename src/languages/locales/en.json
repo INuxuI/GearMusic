@@ -268,7 +268,7 @@
     "view_list": "List",
     "find_music": "Search",
     "create_playlist": "Create playlist",
-    "import_spotify": "Import Spotify",
+    "import_playlist": "Import playlist",
     "no_playlists_title": "No playlists yet",
     "no_playlists_desc": "Create your first playlist or import tracks from external services",
     "no_albums_title": "No saved albums",

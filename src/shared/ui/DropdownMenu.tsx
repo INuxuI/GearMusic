@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useLayoutEffect,
   useEffect,
   useRef,
@@ -7,6 +8,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
+import { cn } from "@/shared/lib";
 
 export interface DropdownMenuItem {
   id: string;
@@ -17,6 +19,8 @@ export interface DropdownMenuItem {
   disabled?: boolean;
   /** persistent highlight for the currently selected option */
   active?: boolean;
+  /** hairline above this item, to start a new group of actions */
+  dividerBefore?: boolean;
 }
 
 export interface DropdownMenuProps {
@@ -151,51 +155,84 @@ export default function DropdownMenu({
           initial={{ opacity: 0, scale: 0.96, y: side === "top" ? 2 : -2 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: side === "top" ? 2 : -2 }}
-          transition={{ duration: 0.1, ease: "easeOut" }}
-          className={`overflow-y-auto overscroll-contain rounded-[11px] p-[4px] min-w-[160px] border-0 bg-fill backdrop-blur-2xl backdrop-saturate-150 ${
+          transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+          className={cn(
+            "min-w-[180px] max-w-[min(320px,calc(100vw_-_16px))] overflow-y-auto overscroll-contain rounded-[11px] p-[5px]",
+            "border border-border-alpha-14 bg-surface-glass shadow-[0_16px_40px_-12px_rgba(0,0,0,0.5)] backdrop-blur-2xl backdrop-saturate-150",
             isFixed
               ? "fixed z-[99999]"
               : side === "top"
                 ? "absolute right-0 bottom-full mb-1 z-50"
-                : "absolute right-0 top-full mt-1 z-50"
-          }`}
-          style={isFixed ? fixedStyle : {}}
+                : "absolute right-0 top-full mt-1 z-50",
+          )}
+          style={{
+            ...(isFixed ? fixedStyle : {}),
+            transformOrigin:
+              side === "top"
+                ? align === "end"
+                  ? "bottom right"
+                  : "bottom left"
+                : align === "end"
+                  ? "top right"
+                  : "top left",
+          }}
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex flex-col gap-[1px]">
-            {items.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                disabled={item.disabled}
-                onClick={async (e) => {
-                  e.stopPropagation();
-                  setOpen(false);
-                  await item.onClick();
-                }}
-                className={`group flex w-full h-[30px] items-center gap-[8px] rounded-control px-[9px] text-body font-normal transition-colors border-none bg-transparent text-left cursor-pointer select-none outline-none ${
-                  item.danger
-                    ? "text-red-400 hover:bg-red-500/10 hover:text-red-400"
-                    : "text-text-primary hover:bg-fill"
-                } ${
-                  item.active ? "bg-fill" : ""
-                } disabled:pointer-events-none disabled:opacity-40`}
-                aria-current={item.active ? "true" : undefined}
-              >
-                {item.icon && (
-                  <span
-                    className={`shrink-0 flex items-center justify-center text-title ${
+            {items.map((item, index) => {
+              const startsDangerGroup =
+                item.danger && index > 0 && !items[index - 1]?.danger;
+              const showDivider =
+                index > 0 && (item.dividerBefore || startsDangerGroup);
+
+              return (
+                <Fragment key={item.id}>
+                  {showDivider && (
+                    <div
+                      aria-hidden="true"
+                      data-menu-divider="true"
+                      className="mx-[3px] my-[3px] h-px shrink-0 bg-border-alpha-14"
+                    />
+                  )}
+                  <button
+                    type="button"
+                    disabled={item.disabled}
+                    onClick={async (e) => {
+                      e.stopPropagation();
+                      setOpen(false);
+                      await item.onClick();
+                    }}
+                    className={cn(
+                      "group flex h-[30px] w-full cursor-pointer select-none items-center gap-[9px] rounded-control border-none bg-transparent px-[9px] text-left text-body font-medium leading-none outline-none transition-colors duration-100",
+                      "focus-visible:bg-fill-hover",
                       item.danger
-                        ? "text-red-400"
-                        : "text-text-secondary group-hover:text-text-primary"
-                    } transition-colors`}
+                        ? "text-red-600 hover:bg-red-500/10 dark:text-red-400"
+                        : "text-text-primary hover:bg-fill-hover active:bg-fill-strong",
+                      item.active && "bg-fill",
+                      "disabled:pointer-events-none disabled:opacity-40",
+                    )}
+                    aria-current={item.active ? "true" : undefined}
                   >
-                    {item.icon}
-                  </span>
-                )}
-                <span className="truncate flex-1">{item.label}</span>
-              </button>
-            ))}
+                    {item.icon && (
+                      <span
+                        className={cn(
+                          "flex h-[16px] w-[16px] shrink-0 items-center justify-center transition-colors",
+                          item.danger
+                            ? "text-red-600 dark:text-red-400"
+                            : "text-text-tertiary group-hover:text-text-secondary",
+                          item.active && "text-text-secondary",
+                        )}
+                      >
+                        {item.icon}
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1 truncate">
+                      {item.label}
+                    </span>
+                  </button>
+                </Fragment>
+              );
+            })}
           </div>
         </motion.div>
       )}

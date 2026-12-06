@@ -273,7 +273,7 @@
     "view_list": "Liste",
     "find_music": "Rechercher",
     "create_playlist": "Créer une playlist",
-    "import_spotify": "Importer Spotify",
+    "import_playlist": "Importer une playlist",
     "no_playlists_title": "Aucune playlist pour l'instant",
     "no_playlists_desc": "Crée ta première playlist ou importe des titres depuis d'autres services",
     "no_albums_title": "Aucun album enregistré",
