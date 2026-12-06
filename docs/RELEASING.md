@@ -56,8 +56,8 @@ l'archive contient bien `name = "gearmusic-signer"` avant de compiler.
 
 ## Règles de version
 
-- Le tag doit correspondre exactement à la version : version `0.1.7` → tag
-  `v0.1.7`.
+- Le tag doit correspondre exactement à la version : version `0.1.6` → tag
+  `v0.1.6`.
 - Le workflow échoue si `package.json`, `tauri.conf.json` et `Cargo.toml`
   divergent du tag.
 - L'app refuse les downgrades : une version plus ancienne n'est jamais
@@ -74,10 +74,10 @@ pnpm build
 
 # 2. Commit de release
 git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock
-git commit -m "chore: release 0.1.7"
+git commit -m "chore: release 0.1.6"
 
 # 3. Tag annoté et push
-git tag -a v0.1.7 -m "GearMusic 0.1.7"
+git tag -a v0.1.6 -m "GearMusic 0.1.6"
 git push origin main --follow-tags
 ```
 
