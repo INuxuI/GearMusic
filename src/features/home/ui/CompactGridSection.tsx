@@ -1,8 +1,9 @@
-import { memo, type ReactNode } from "react";
+import { memo, useCallback, useState, type ReactNode } from "react";
 import { More1Fill } from "@mingcute/react";
 import { LuTrash2 } from "react-icons/lu";
 import CoverImage from "@/features/covers/ui/CoverImage";
 import SongCardWithMenu from "@/features/player/ui/SongCardWithMenu";
+import DropdownMenu, { type DropdownMenuItem } from "@/shared/ui/DropdownMenu";
 import type { Track } from "@/shared/types";
 import SectionHeading from "./SectionHeading";
 
@@ -22,6 +23,111 @@ interface CompactGridSectionProps {
   headingMarginTop?: string;
   onItemClick: (item: CompactGridItem) => void;
   onDelete?: (item: CompactGridItem) => void;
+  /** Playlist rows get a right-click menu, matching the Library cards. */
+  getMenuItems?: (item: CompactGridItem) => DropdownMenuItem[];
+}
+
+interface CompactPlaylistRowProps {
+  item: CompactGridItem;
+  onItemClick: (item: CompactGridItem) => void;
+  onDelete?: (item: CompactGridItem) => void;
+  menuItems?: DropdownMenuItem[];
+}
+
+function CompactPlaylistRow({
+  item,
+  onItemClick,
+  onDelete,
+  menuItems,
+}: CompactPlaylistRowProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState<{
+    x: number;
+    y: number;
+  } | null>(null);
+
+  const handleContextMenu = useCallback(
+    (event: React.MouseEvent) => {
+      if (!menuItems || menuItems.length === 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setMenuPosition({ x: event.clientX, y: event.clientY });
+      setMenuOpen(true);
+    },
+    [menuItems],
+  );
+
+  const handleMenuOpenChange = useCallback((isOpen: boolean) => {
+    setMenuOpen(isOpen);
+    if (!isOpen) setMenuPosition(null);
+  }, []);
+
+  return (
+    <div className="min-w-0" onContextMenu={handleContextMenu}>
+      <button
+        type="button"
+        onClick={() => onItemClick(item)}
+        className="group flex w-full min-w-0 cursor-pointer items-center gap-[10px] rounded-control border-0 bg-transparent p-[8px] text-left outline-none transition-colors hover:bg-border-alpha-14"
+      >
+        <span className="relative h-[48px] w-[48px] shrink-0 overflow-hidden rounded-item bg-[#16161a]">
+          {item.coverUrl ? (
+            <CoverImage
+              src={item.coverUrl}
+              alt={item.title}
+              fill
+              sizes="48px"
+              className="rounded-item object-cover"
+              draggable={false}
+              unoptimized
+            />
+          ) : null}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col justify-center overflow-hidden">
+          <span className="truncate text-[15px] font-[500] leading-[20px] text-text-primary">
+            {item.title}
+          </span>
+          {item.subtitle ? (
+            <span className="mt-[2px] truncate text-[12px] leading-[16px] text-text-tertiary">
+              {item.subtitle}
+            </span>
+          ) : null}
+        </span>
+        {item.duration ? (
+          <span className="shrink-0 text-[12px] leading-[16px] text-text-tertiary">
+            {item.duration}
+          </span>
+        ) : null}
+        {onDelete ? (
+          <span
+            role="button"
+            tabIndex={-1}
+            aria-label="Supprimer"
+            onClick={(event) => {
+              event.stopPropagation();
+              onDelete(item);
+            }}
+            className="flex h-[24px] w-[24px] shrink-0 cursor-pointer items-center justify-center rounded-control text-text-tertiary opacity-0 transition-opacity hover:bg-red-500/10 hover:text-red-400 group-hover:opacity-100"
+          >
+            <LuTrash2 size={15} />
+          </span>
+        ) : (
+          <More1Fill
+            size={18}
+            className="shrink-0 text-text-tertiary opacity-0 transition-opacity group-hover:opacity-100"
+          />
+        )}
+      </button>
+      {menuItems && menuItems.length > 0 ? (
+        <DropdownMenu
+          trigger={<span />}
+          items={menuItems}
+          open={menuOpen}
+          onOpenChange={handleMenuOpenChange}
+          position={menuPosition}
+        />
+      ) : null}
+    </div>
+  );
 }
 
 function CompactGridSection({
@@ -31,6 +137,7 @@ function CompactGridSection({
   headingMarginTop,
   onItemClick,
   onDelete,
+  getMenuItems,
 }: CompactGridSectionProps) {
   const isMobile =
     typeof document !== "undefined" &&
@@ -126,60 +233,13 @@ function CompactGridSection({
               onPlay={() => onItemClick(item)}
             />
           ) : (
-            <button
+            <CompactPlaylistRow
               key={item.id}
-              type="button"
-              onClick={() => onItemClick(item)}
-              className="group flex min-w-0 cursor-pointer items-center gap-[10px] rounded-control border-0 bg-transparent p-[8px] text-left outline-none transition-colors hover:bg-border-alpha-14"
-            >
-              <span className="relative h-[48px] w-[48px] shrink-0 overflow-hidden rounded-item bg-[#16161a]">
-                {item.coverUrl ? (
-                  <CoverImage
-                    src={item.coverUrl}
-                    alt={item.title}
-                    fill
-                    sizes="48px"
-                    className="rounded-item object-cover"
-                    draggable={false}
-                    unoptimized
-                  />
-                ) : null}
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col justify-center overflow-hidden">
-                <span className="truncate text-[15px] font-[500] leading-[20px] text-text-primary">
-                  {item.title}
-                </span>
-                {item.subtitle ? (
-                  <span className="mt-[2px] truncate text-[12px] leading-[16px] text-text-tertiary">
-                    {item.subtitle}
-                  </span>
-                ) : null}
-              </span>
-              {item.duration ? (
-                <span className="shrink-0 text-[12px] leading-[16px] text-text-tertiary">
-                  {item.duration}
-                </span>
-              ) : null}
-              {onDelete ? (
-                <span
-                  role="button"
-                  tabIndex={-1}
-                  aria-label="Supprimer"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onDelete(item);
-                  }}
-                  className="flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-control text-text-tertiary opacity-0 transition-opacity hover:bg-red-500/10 hover:text-red-400 group-hover:opacity-100 cursor-pointer"
-                >
-                  <LuTrash2 size={15} />
-                </span>
-              ) : (
-                <More1Fill
-                  size={18}
-                  className="shrink-0 text-text-tertiary opacity-0 transition-opacity group-hover:opacity-100"
-                />
-              )}
-            </button>
+              item={item}
+              onItemClick={onItemClick}
+              onDelete={onDelete}
+              menuItems={getMenuItems?.(item)}
+            />
           ),
         )}
       </div>

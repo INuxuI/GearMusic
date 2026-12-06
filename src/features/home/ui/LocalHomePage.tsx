@@ -1,13 +1,18 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { FireFill, PlaylistFill } from "@mingcute/react";
+import { LuPin, LuPinOff, LuTrash2 } from "react-icons/lu";
 import { useTranslation } from "@/languages";
 import { usePageBackdrop } from "@/shared/lib";
 import { useToast } from "@/shared/ui";
+import type { DropdownMenuItem } from "@/shared/ui/DropdownMenu";
 import { useStableNavigate } from "@/shared/hooks/useStableNavigate";
 import { playerEngine } from "@/features/player";
 import type { Track } from "@/shared/types";
 import { useListeningStatsStore } from "@/features/stats/store/listeningStatsStore";
-import { usePinnedPlaylistsStore } from "@/features/library/store/pinnedPlaylistsStore";
+import {
+  toPinnedPlaylist,
+  usePinnedPlaylistsStore,
+} from "@/features/library/store/pinnedPlaylistsStore";
 import { useHiddenPlaylistsStore } from "@/features/library/store/hiddenPlaylistsStore";
 import { useLocalPlaylistsStore } from "@/features/library/store/localPlaylistsStore";
 import { useModalStore } from "@/features/library/store/modalStore";
@@ -164,6 +169,70 @@ export function LocalHomePage() {
     [playlists],
   );
 
+  const removePlaylist = useCallback(
+    (item: CompactGridItem) => {
+      if (isProtectedPlaylist(item.id)) {
+        toast(t("common.liked_music_protected"), "info");
+        return;
+      }
+      const playlist = playlists.find((candidate) => candidate.id === item.id);
+      const isOwned = useLocalPlaylistsStore
+        .getState()
+        .playlists.some((local) => local.id === item.id);
+      useModalStore.getState().openRemoveFromLibrary({
+        id: item.id,
+        title: item.title,
+        coverUrl: item.coverUrl,
+        type: "playlist",
+        isOwned,
+        hideOnly: !isOwned,
+        pinned: pinned.some((pinnedItem) => pinnedItem.id === item.id),
+        href: playlist?.href,
+        coverUrls: item.coverUrl ? [item.coverUrl] : [],
+      });
+    },
+    [pinned, playlists, t, toast],
+  );
+
+  const playlistMenuItems = useCallback(
+    (item: CompactGridItem): DropdownMenuItem[] => {
+      const playlist = playlists.find((candidate) => candidate.id === item.id);
+      const isPinned = pinned.some((pinnedItem) => pinnedItem.id === item.id);
+      const items: DropdownMenuItem[] = [
+        {
+          id: "toggle-pin-sidebar",
+          label: isPinned
+            ? t("common.unpin_from_sidebar")
+            : t("common.pin_to_sidebar"),
+          icon: isPinned ? <LuPinOff size={15} /> : <LuPin size={15} />,
+          onClick: () =>
+            usePinnedPlaylistsStore.getState().togglePin(
+              toPinnedPlaylist({
+                id: item.id,
+                title: item.title,
+                coverUrl: item.coverUrl,
+                coverUrls: item.coverUrl ? [item.coverUrl] : [],
+                href: playlist?.href ?? resolvePlaylistHref(item.id),
+              }),
+            ),
+        },
+      ];
+
+      if (!isProtectedPlaylist(item.id)) {
+        items.push({
+          id: "remove-from-library",
+          label: t("common.remove_from_library"),
+          icon: <LuTrash2 size={15} />,
+          danger: true,
+          onClick: () => removePlaylist(item),
+        });
+      }
+
+      return items;
+    },
+    [pinned, playlists, removePlaylist, t],
+  );
+
   return (
     <div className="relative h-full w-full overflow-y-auto overflow-x-hidden bg-transparent pt-[10px] pb-(--page-inset-bottom)">
       <div className="relative z-1 flex w-full flex-col items-start">
@@ -187,29 +256,8 @@ export function LocalHomePage() {
             icon={<PlaylistFill />}
             items={playlistItems}
             headingMarginTop="mt-[22px]"
-            onDelete={(item) => {
-              if (isProtectedPlaylist(item.id)) {
-                toast(t("common.liked_music_protected"), "info");
-                return;
-              }
-              const playlist = playlists.find(
-                (candidate) => candidate.id === item.id,
-              );
-              const isOwned = useLocalPlaylistsStore
-                .getState()
-                .playlists.some((local) => local.id === item.id);
-              useModalStore.getState().openRemoveFromLibrary({
-                id: item.id,
-                title: item.title,
-                coverUrl: item.coverUrl,
-                type: "playlist",
-                isOwned,
-                hideOnly: !isOwned,
-                pinned: pinned.some((pinnedItem) => pinnedItem.id === item.id),
-                href: playlist?.href,
-                coverUrls: item.coverUrl ? [item.coverUrl] : [],
-              });
-            }}
+            onDelete={removePlaylist}
+            getMenuItems={playlistMenuItems}
             onItemClick={(item) => {
               const playlist = playlists.find(
                 (candidate) => candidate.id === item.id,
