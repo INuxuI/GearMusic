@@ -773,10 +773,13 @@ function MiniPlayer({
         }}
       >
         {/* Kept separate from the progress fill: an animated transform inside
-            a backdrop-filter element makes the whole bar re-blur every frame. */}
+            a backdrop-filter element makes the whole bar re-blur every frame.
+            `rounded-[inherit]` is required: Chromium paints a backdrop-filter
+            layer as a square that ignores the parent's rounded clip, which
+            filled the bar's corners and made them look square. */}
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 ${
+          className={`pointer-events-none absolute inset-0 rounded-[inherit] ${
             usesRoundedStyle || !embedded || hasPageBackdrop
               ? "bg-bg-glass backdrop-blur-[48px] backdrop-saturate-150"
               : "bg-bg-glass/80 backdrop-blur-[40px] backdrop-saturate-150"
