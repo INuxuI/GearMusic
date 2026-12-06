@@ -162,14 +162,15 @@ l'upload, puis vérifier la signature dans les propriétés du fichier.
 
 ## Dépannage
 
-| Symptôme                             | Cause probable                                               | Action                                                        |
-| ------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------- |
-| « No published versions on GitHub »  | Aucune release stable, ou uniquement brouillon/prerelease    | Publier une release stable                                    |
-| La mise à jour n'est pas proposée    | Version installée plus récente, ou release sans installateur | Vérifier le tag et la présence de `GearMusic_*_x64-setup.exe` |
-| « Tag does not match … »             | Tag et versions divergents                                   | Aligner les trois fichiers puis recréer le tag                |
-| Le build CI échoue sur Rust          | Toolchain ou cache corrompu                                  | Relancer le job ; `Swatinem/rust-cache` se reconstruit        |
-| Erreur réseau au démarrage           | Hors ligne ou proxy                                          | L'app log l'erreur sans crash ; réessayer plus tard           |
-| L'installateur ne remplace pas l'app | Installation per-machine ou dossier verrouillé               | Fermer l'app, vérifier `%LOCALAPPDATA%\GearMusic`             |
+| Symptôme                             | Cause probable                                                   | Action                                                        |
+| ------------------------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------- |
+| « No published versions on GitHub »  | Aucune release stable, ou uniquement brouillon/prerelease        | Publier une release stable                                    |
+| « Cannot find latest.yml »           | Client Electron 0.1.4 : la release Tauri n'a pas de `latest.yml` | Installer `GearMusic_*_x64-setup.exe` une fois à la main      |
+| La mise à jour n'est pas proposée    | Version installée plus récente, ou release sans installateur     | Vérifier le tag et la présence de `GearMusic_*_x64-setup.exe` |
+| « Tag does not match … »             | Tag et versions divergents                                       | Aligner les trois fichiers puis recréer le tag                |
+| Le build CI échoue sur Rust          | Toolchain ou cache corrompu                                      | Relancer le job ; `Swatinem/rust-cache` se reconstruit        |
+| Erreur réseau au démarrage           | Hors ligne ou proxy                                              | L'app log l'erreur sans crash ; réessayer plus tard           |
+| L'installateur ne remplace pas l'app | Installation per-machine ou dossier verrouillé                   | Fermer l'app, vérifier `%LOCALAPPDATA%\GearMusic`             |
 
 ## Sécurité
 
