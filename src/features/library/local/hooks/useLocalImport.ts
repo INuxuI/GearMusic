@@ -43,13 +43,16 @@ export function useLocalImport() {
   const importing = useLocalLibraryStore((state) => state.importing);
 
   const importFiles = useCallback(
-    async (files: File[]) => {
-      const bridge = window.linerElectron;
+    async (files: File[], paths?: string[]) => {
+      const bridge = window.gearmusicElectron;
       if (!bridge) return;
-      const paths = files
-        .map((file) => bridge.pathForFile(file))
-        .filter(Boolean);
-      announce(await importPaths(paths), t);
+      const resolved = (
+        paths && paths.length > 0
+          ? paths
+          : files.map((file) => bridge.pathForFile(file))
+      ).filter((path): path is string => Boolean(path));
+      if (resolved.length === 0) return;
+      announce(await importPaths(resolved), t);
     },
     [importPaths, t],
   );

@@ -19,7 +19,7 @@ describe("withOpenCors", () => {
     expect(statusLine).toBeUndefined();
   });
 
-  it("keeps a liner host's own cors headers when it allows credentials", () => {
+  it("keeps a gearmusic host's own cors headers when it allows credentials", () => {
     const headers = {
       "access-control-allow-origin": ["http://localhost:5173"],
       "access-control-allow-credentials": ["true"],
@@ -52,7 +52,7 @@ describe("withOpenCors", () => {
 });
 
 describe("keepsOwnCors", () => {
-  it("keeps cors only for liner hosts and the dev loopback", () => {
+  it("keeps cors only for gearmusic hosts and the dev loopback", () => {
     expect(keepsOwnCors("https://api.tryliner.fun/v1/auth/login")).toBe(true);
     expect(
       keepsOwnCors("https://rr4---sn-x.googlevideo.com/videoplayback"),

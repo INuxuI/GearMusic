@@ -24,7 +24,7 @@ export function getCachedAppleMusicPlaylists(): AppleMusicPlaylistInfo[] {
 export function invalidateAppleMusicPlaylists(): void {
   cached = null;
   if (typeof window !== "undefined")
-    window.dispatchEvent(new Event("liner:refresh-playlists"));
+    window.dispatchEvent(new Event("gearmusic:refresh-playlists"));
 }
 
 function appleMusicHref(id: string): string {
@@ -44,10 +44,10 @@ export function useAppleMusicLibraryItems(): LibraryItemViewModel[] {
   useEffect(() => {
     const retry = () => setRetryKey((value) => value + 1);
     window.addEventListener("focus", retry);
-    window.addEventListener("liner:refresh-playlists", retry);
+    window.addEventListener("gearmusic:refresh-playlists", retry);
     return () => {
       window.removeEventListener("focus", retry);
-      window.removeEventListener("liner:refresh-playlists", retry);
+      window.removeEventListener("gearmusic:refresh-playlists", retry);
     };
   }, []);
 

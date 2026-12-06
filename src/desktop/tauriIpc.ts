@@ -2,7 +2,7 @@
  * Tauri IPC helper shared by the renderer bridge and the desktop workers.
  *
  * The webview runs with web security disabled so the renderer can talk to the
- * Liner API and the media hosts exactly like the Electron build does (Electron
+ * GearMusic API and the media hosts exactly like the Electron build does (Electron
  * rewrites CORS headers in the main process). Chromium then stops sending the
  * `Origin` header on the custom-protocol IPC request, which Tauri rejects.
  *
@@ -13,6 +13,10 @@
  */
 interface TauriInternals {
   invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
+  metadata?: {
+    currentWebview?: { label?: string };
+    currentWindow?: { label?: string };
+  };
   transformCallback?: (
     callback: (payload: unknown) => void,
     once?: boolean,
@@ -108,6 +112,26 @@ export function prepareTauriIpc(): void {
   captureInvokeKey();
 }
 
+/**
+ * Tauri wraps replies that go through its Channel optimisation (arrays, objects
+ * and raw byte payloads on Windows) as `{ message, index }`. The official
+ * `invoke` helper unwraps this inside `Channel`; our direct callback has to do
+ * it here.
+ */
+function unwrapChannelValue(value: unknown): unknown {
+  if (
+    value !== null &&
+    typeof value === "object" &&
+    "message" in value &&
+    "index" in value &&
+    typeof (value as { index?: unknown }).index === "number" &&
+    !("end" in value)
+  ) {
+    return (value as { message: unknown }).message;
+  }
+  return value;
+}
+
 export async function tauriCall<T>(
   command: string,
   args?: Record<string, unknown>,
@@ -123,7 +147,7 @@ export async function tauriCall<T>(
       return new Promise<T>((resolve, reject) => {
         let errorId: number | undefined;
         const callbackId = api.transformCallback!((value) => {
-          resolve(value as T);
+          resolve(unwrapChannelValue(value) as T);
           if (errorId !== undefined) api.unregisterCallback?.(errorId);
         }, true);
         errorId = api.transformCallback!((value) => {

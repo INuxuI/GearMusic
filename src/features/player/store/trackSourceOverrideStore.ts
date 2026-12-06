@@ -36,7 +36,7 @@ export const useTrackSourceOverrideStore = create<TrackSourceOverrideState>()(
         }),
     }),
     {
-      name: "liner_track_source_overrides_v1",
+      name: "gearmusic_track_source_overrides_v1",
       storage: createJSONStorage(() => debouncedStorage),
       partialize: (state) => ({ overrides: state.overrides }),
     },

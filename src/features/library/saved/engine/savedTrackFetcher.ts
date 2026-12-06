@@ -1,6 +1,6 @@
 import { ApiError } from "@/shared/api";
 import type { LyricsCandidate } from "@/shared/contracts/lyrics";
-import { audioCache, linerDb } from "@/shared/storage";
+import { audioCache, gearmusicDb } from "@/shared/storage";
 import { isStandaloneAudioFile } from "@/shared/storage/audioFormat";
 import type {
   SavedLyricsState,
@@ -8,7 +8,8 @@ import type {
   SavedTrackRecord,
 } from "@/shared/media/saved";
 import { trackToSavedMeta } from "@/shared/media/saved";
-import { downloadAudioBytes, STREAMS_REFUSED_MESSAGE } from "@/shared/youtube";
+import { downloadAudioBytes } from "@/shared/youtube/innertube/chunkedAudioDownload";
+import { STREAMS_REFUSED_MESSAGE } from "@/shared/youtube/innertube/innertubeAudio";
 import type { Track } from "@/shared/types";
 import { fetchLrclibLyrics, lyricsCache } from "@/features/lyrics";
 import { resolvePlaybackStream } from "@/features/player/engine/streamResolver";
@@ -29,7 +30,7 @@ function assertAudio(bytes: Uint8Array) {
 }
 
 async function fromAudioCache(trackId: string): Promise<FetchedAudio | null> {
-  const cached = await linerDb.getAudio(trackId).catch(() => null);
+  const cached = await gearmusicDb.getAudio(trackId).catch(() => null);
   if (!cached?.blob || cached.blob.size === 0) return null;
   const audio = new Uint8Array(await cached.blob.arrayBuffer());
   if (!isStandaloneAudioFile(audio.subarray(0, 16))) return null;
@@ -60,7 +61,7 @@ async function fromNetwork(
     return {
       audio,
       mimeType: stream.mimeType || stream.blob?.type || "audio/webm",
-      source: stream.fromLiner ? "liner" : "network",
+      source: stream.fromGearMusic ? "gearmusic" : "network",
     };
   } finally {
     stream.release?.();
@@ -96,7 +97,7 @@ async function knownLyrics(trackId: string): Promise<LyricsCandidate | null> {
   const memory = lyricsCache.get(trackId)?.candidate;
   if (memory) return memory;
   return (
-    (await linerDb.getLyrics(trackId).catch(() => null))?.candidate ?? null
+    (await gearmusicDb.getLyrics(trackId).catch(() => null))?.candidate ?? null
   );
 }
 
@@ -122,7 +123,7 @@ export async function saveTrackToDevice(
   track: Track,
   signal: AbortSignal,
 ): Promise<{ record: SavedTrackRecord; source: SavedAudioSource } | null> {
-  const bridge = window.linerElectron;
+  const bridge = window.gearmusicElectron;
   if (!bridge) return null;
   const fetched =
     (await fromAudioCache(track.id)) ?? (await fromNetwork(track, signal));
@@ -149,7 +150,7 @@ export async function saveTrackToDevice(
 export async function saveLyricsToDevice(
   record: SavedTrackRecord,
 ): Promise<SavedLyricsState | "later"> {
-  const bridge = window.linerElectron;
+  const bridge = window.gearmusicElectron;
   if (!bridge) return "later";
   const found = await findLyrics({
     id: record.trackId,

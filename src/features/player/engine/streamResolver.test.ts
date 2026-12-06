@@ -17,6 +17,20 @@ vi.mock("@/shared/youtube", async (importOriginal) => {
   };
 });
 
+vi.mock(
+  "@/shared/youtube/innertube/innertubeAudio",
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import("@/shared/youtube/innertube/innertubeAudio")
+      >();
+    return {
+      ...actual,
+      resolveDirectAudioStream: mocks.resolveDirectAudioStream,
+    };
+  },
+);
+
 vi.mock("@/shared/media/soundcloud", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("@/shared/media/soundcloud")>();

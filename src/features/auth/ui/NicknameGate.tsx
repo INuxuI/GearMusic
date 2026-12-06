@@ -28,8 +28,8 @@ export function NicknameGate() {
 
   useEffect(() => {
     const showAccount = () => setTab("account");
-    window.addEventListener("liner:show-account", showAccount);
-    return () => window.removeEventListener("liner:show-account", showAccount);
+    window.addEventListener("gearmusic:show-account", showAccount);
+    return () => window.removeEventListener("gearmusic:show-account", showAccount);
   }, []);
 
   const localizeError = (message: string): string => {

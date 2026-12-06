@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
 import {
-  usePlayerStore,
   playerEngine,
-  playerRuntime,
   setRoomSyncPlayback,
-} from "@/features/player";
+} from "@/features/player/engine/playerEngine";
+import { playerRuntime } from "@/features/player/engine/playerRuntime";
+import { usePlayerStore } from "@/features/player/store/playerStore";
 import { useLocalProfile } from "@/features/profile/store/localProfileStore";
 import { connectToRoom, disconnectFromRoom, publishToRoom } from "./roomClient";
 import { getRoomState, useListenTogetherStore } from "./store";
@@ -21,7 +21,7 @@ export function useRoomSync(): void {
 
   // Windows taskbar thumbnail controls must reflect guest permissions.
   useEffect(() => {
-    const bridge = window.linerElectron;
+    const bridge = window.gearmusicElectron;
     if (!bridge?.setRoomControls) return;
     // null = host/normal; any object tells the main process to hide them.
     bridge.setRoomControls(
@@ -45,6 +45,9 @@ export function useRoomSync(): void {
 
     const room = getRoomState();
     const clientId = room.clientId;
+
+    const hello = () =>
+      publishToRoom(code, { type: "hello", from: clientId, name });
 
     connectToRoom(code, clientId, async (message) => {
       const current = getRoomState();
@@ -216,10 +219,8 @@ export function useRoomSync(): void {
           );
         }
       }
-    });
+    }, hello);
 
-    const hello = () =>
-      publishToRoom(code, { type: "hello", from: clientId, name });
     hello();
     const helloTimer = window.setTimeout(hello, 800);
 

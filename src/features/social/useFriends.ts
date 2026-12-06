@@ -2,14 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { getSupabase } from "./supabase";
 import { normalizePinned } from "@/features/stats/store/listeningStatsStore";
 import { useAuth } from "./useAuth";
-import type { ListeningStatus, LinerProfile, PinnedItem } from "./types";
+import type { ListeningStatus, GearMusicProfile, PinnedItem } from "./types";
 
 let friendsChannelId = 0;
 
 export const PROFILE_COLUMNS =
   "id, username, display_name, bio, banner_url, avatar_url, links, top_artists, updated_at";
 
-export interface FriendProfile extends LinerProfile {
+export interface FriendProfile extends GearMusicProfile {
   status?: ListeningStatus;
 }
 
@@ -133,7 +133,7 @@ export async function getRemoteStats(
 
 export function useFriends(statuses: ListeningStatus[]) {
   const { user } = useAuth();
-  const [friends, setFriends] = useState<LinerProfile[]>([]);
+  const [friends, setFriends] = useState<GearMusicProfile[]>([]);
   const [requests, setRequests] = useState<FriendRequest[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -186,7 +186,7 @@ export function useFriends(statuses: ListeningStatus[]) {
         setFriends([]);
         return;
       }
-      setFriends((profiles ?? []) as LinerProfile[]);
+      setFriends((profiles ?? []) as GearMusicProfile[]);
     } finally {
       setLoading(false);
     }
@@ -247,7 +247,7 @@ export function useFriends(statuses: ListeningStatus[]) {
   );
 
   const searchUsers = useCallback(
-    async (query: string): Promise<LinerProfile[]> => {
+    async (query: string): Promise<GearMusicProfile[]> => {
       if (!user) return [];
       const term = query.trim();
       if (term.length < 2) return [];

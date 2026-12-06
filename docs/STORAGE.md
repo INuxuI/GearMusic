@@ -11,13 +11,13 @@ All paths below are under Electron's `userData` folder:
 | Windows | `%APPDATA%\GearMusic`                     |
 | macOS   | `~/Library/Application Support/GearMusic` |
 
-On first launch, GearMusic moves the old profile from `%APPDATA%\@liner\client`
-(0.1.x), `%APPDATA%\Liner` or the equivalent folder on the other platforms.
-Close the old app before launching the new one so the files are not locked.
+On first launch, GearMusic reuses the existing `%APPDATA%\GearMusic` profile
+(the Electron `userData` folder). Close the old app before launching the new one
+so the files are not locked.
 
-## IndexedDB: `liner_db_v1`
+## IndexedDB: `gearmusic_db_v1`
 
-`src/shared/storage/linerDb.ts`, schema version 4. Each store has a small in-memory map
+`src/shared/storage/gearmusicDb.ts`, schema version 4. Each store has a small in-memory map
 in front of it.
 
 | Store     | Key       | Holds                                                 | Memory cap |
@@ -27,7 +27,7 @@ in front of it.
 | `lyrics`  | `trackId` | Lyrics and the providers that had them                | 100        |
 | `artists` | `id`      | Cached artist pages                                   | 100        |
 
-The audio cache is limited to 3 GB by default (`liner_audio_cache_limit_bytes`, minimum
+The audio cache is limited to 3 GB by default (`gearmusic_audio_cache_limit_bytes`, minimum
 250 MB, changed in Settings → Cache & Storage). Over the limit, the least recently
 played tracks are evicted (`src/shared/storage/audioCache.ts`).
 
@@ -42,7 +42,7 @@ played tracks are evicted (`src/shared/storage/audioCache.ts`).
 | `local-tracks/covers/<hash>.<ext>` | Artwork taken from their tags                   | same                               |
 
 Imported files are copies, so the originals can be moved or deleted. They are served to
-the renderer through the `liner-local://audio/<hash>` and `liner-local://cover/<hash>`
+the renderer through the `gearmusic-local://audio/<hash>` and `gearmusic-local://cover/<hash>`
 protocol (`electron/local-tracks/protocol.ts`), never through IndexedDB.
 
 ## localStorage
@@ -51,20 +51,20 @@ Settings and small state, as zustand `persist` stores or plain keys.
 
 | Key                                                                   | Holds                                                                                                    |
 | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `liner_player_session_v2`                                             | Repeat, shuffle, volume and player settings; the queue and position only when "resume" is the start mode |
-| `liner_lyrics_session_v1`                                             | Lyrics view settings                                                                                     |
-| `liner_customization_v1`                                              | Appearance settings                                                                                      |
-| `liner_shortcuts_settings_v1`                                         | Keyboard shortcuts                                                                                       |
-| `liner_overlay_settings_v1`                                           | Overlay settings                                                                                         |
-| `liner_discord_settings_v1`                                           | Discord Rich Presence settings                                                                           |
-| `liner_youtube_preferences`                                           | YouTube playback and sync settings                                                                       |
-| `liner_youtube_page_id`                                               | The brand channel picked for the YouTube account                                                         |
-| `liner_search_history`                                                | Recent searches                                                                                          |
-| `liner_library_view_mode`                                             | Grid or list in the library                                                                              |
-| `liner_locale`, `theme`                                               | Language and theme                                                                                       |
-| `liner_lyrics_*`, `liner:artist:*`, `liner:search:*`, `liner:query:*` | Small caches                                                                                             |
+| `gearmusic_player_session_v2`                                             | Repeat, shuffle, volume and player settings; the queue and position only when "resume" is the start mode |
+| `gearmusic_lyrics_session_v1`                                             | Lyrics view settings                                                                                     |
+| `gearmusic_customization_v1`                                              | Appearance settings                                                                                      |
+| `gearmusic_shortcuts_settings_v1`                                         | Keyboard shortcuts                                                                                       |
+| `gearmusic_overlay_settings_v1`                                           | Overlay settings                                                                                         |
+| `gearmusic_discord_settings_v1`                                           | Discord Rich Presence settings                                                                           |
+| `gearmusic_youtube_preferences`                                           | YouTube playback and sync settings                                                                       |
+| `gearmusic_youtube_page_id`                                               | The brand channel picked for the YouTube account                                                         |
+| `gearmusic_search_history`                                                | Recent searches                                                                                          |
+| `gearmusic_library_view_mode`                                             | Grid or list in the library                                                                              |
+| `gearmusic_locale`, `theme`                                               | Language and theme                                                                                       |
+| `gearmusic_lyrics_*`, `gearmusic:artist:*`, `gearmusic:search:*`, `gearmusic:query:*` | Small caches                                                                                             |
 
-`liner_auth_session` and `liner_youtube_tv_session` are legacy keys. They are moved
+`gearmusic_auth_session` and `gearmusic_youtube_tv_session` are legacy keys. They are moved
 into the encrypted files above on first launch and then removed.
 
 ## Other Chromium storage
@@ -83,18 +83,18 @@ into the encrypted files above on first launch and then removed.
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | Audio    | `audio` and `tracks` stores, then **every** `*.indexeddb.blob` folder and `blob_storage`; with all categories selected, the whole IndexedDB |
 | Covers   | CacheStorage and the service worker folder                                                                                                  |
-| Lyrics   | `lyrics` store, `liner_lyrics_*` keys and the lyrics session                                                                                |
+| Lyrics   | `lyrics` store, `gearmusic_lyrics_*` keys and the lyrics session                                                                                |
 | Metadata | `artists` store, `queryCache`, search caches and search history                                                                             |
 | Any      | Chromium's HTTP cache                                                                                                                       |
 
-Never removed: the sign-in sessions, `liner_locale`, `theme`, settings stores and
+Never removed: the sign-in sessions, `gearmusic_locale`, `theme`, settings stores and
 `local-tracks/`.
 
 ## Where to put new data
 
 - **Can be downloaded again** (audio, covers, lyrics, catalog pages): IndexedDB or
   CacheStorage, inside a "Clear cache" category, with a size limit.
-- **Settings**: a zustand `persist` store with a versioned key (`liner_<name>_v1`).
+- **Settings**: a zustand `persist` store with a versioned key (`gearmusic_<name>_v1`).
   Bump the version or add a `migrate` when the shape changes.
 - **Secrets** (tokens, sessions): the main process, encrypted with `safeStorage`. Never
   in localStorage.

@@ -3,27 +3,27 @@ import { findDeeplinkArg, parseDeeplink } from "./deeplink";
 
 describe("parseDeeplink", () => {
   it("accepts real share targets", () => {
-    expect(parseDeeplink("liner://artist?id=UCGtGpOIGHfRu1KYL9pi-mNQ")).toEqual(
+    expect(parseDeeplink("gearmusic://artist?id=UCGtGpOIGHfRu1KYL9pi-mNQ")).toEqual(
       {
         type: "artist",
         id: "UCGtGpOIGHfRu1KYL9pi-mNQ",
       },
     );
-    expect(parseDeeplink("liner://album?id=MPREb_xCxkOKReFZv")).toEqual({
+    expect(parseDeeplink("gearmusic://album?id=MPREb_xCxkOKReFZv")).toEqual({
       type: "album",
       id: "MPREb_xCxkOKReFZv",
     });
     expect(
-      parseDeeplink("liner://playlist?id=VLPLD8jNKEyHYB2DHh5vXSI4USLFo29vzUYl"),
+      parseDeeplink("gearmusic://playlist?id=VLPLD8jNKEyHYB2DHh5vXSI4USLFo29vzUYl"),
     ).toEqual({ type: "playlist", id: "VLPLD8jNKEyHYB2DHh5vXSI4USLFo29vzUYl" });
-    expect(parseDeeplink("liner://track?id=RGdkabupfPI")).toEqual({
+    expect(parseDeeplink("gearmusic://track?id=RGdkabupfPI")).toEqual({
       type: "track",
       id: "RGdkabupfPI",
     });
   });
 
   it("accepts artist names used when a track has no channel id", () => {
-    expect(parseDeeplink("liner://artist?id=LATIN%20MAFIA")).toEqual({
+    expect(parseDeeplink("gearmusic://artist?id=LATIN%20MAFIA")).toEqual({
       type: "artist",
       id: "LATIN MAFIA",
     });
@@ -32,32 +32,32 @@ describe("parseDeeplink", () => {
   it("rejects smuggled urls", () => {
     expect(parseDeeplink("https://evil.com")).toBeNull();
     expect(parseDeeplink("javascript:alert(1)")).toBeNull();
-    expect(parseDeeplink("liner://artist?id=LATIN%20MAFIA%0A")).toBeNull();
+    expect(parseDeeplink("gearmusic://artist?id=LATIN%20MAFIA%0A")).toBeNull();
     expect(
-      parseDeeplink("liner://artist?id=UCaaaaaaaaaaaaaaaaaaaaaa&x=1&y=2"),
+      parseDeeplink("gearmusic://artist?id=UCaaaaaaaaaaaaaaaaaaaaaa&x=1&y=2"),
     ).toEqual({
       type: "artist",
       id: "UCaaaaaaaaaaaaaaaaaaaaaa",
     });
     expect(
       parseDeeplink(
-        "liner://artist?id=UCaaaaaaaaaaaaaaaaaaaaaa&id=UCbbbbbbbbbbbbbbbbbbbbbb",
+        "gearmusic://artist?id=UCaaaaaaaaaaaaaaaaaaaaaa&id=UCbbbbbbbbbbbbbbbbbbbbbb",
       ),
     ).toBeNull();
-    expect(parseDeeplink("liner://artist")).toBeNull();
-    expect(parseDeeplink("liner://evil?id=RGdkabupfPI")).toBeNull();
-    expect(parseDeeplink("liner://track?id=RGdkabupfPIextra")).toBeNull();
+    expect(parseDeeplink("gearmusic://artist")).toBeNull();
+    expect(parseDeeplink("gearmusic://evil?id=RGdkabupfPI")).toBeNull();
+    expect(parseDeeplink("gearmusic://track?id=RGdkabupfPIextra")).toBeNull();
     expect(
-      parseDeeplink("liner://artist?id=ABaaaaaaaaaaaaaaaaaaaaaa"),
+      parseDeeplink("gearmusic://artist?id=ABaaaaaaaaaaaaaaaaaaaaaa"),
     ).toBeNull();
-    expect(parseDeeplink("liner://artist?id=UCaaa/../../../../etc")).toBeNull();
+    expect(parseDeeplink("gearmusic://artist?id=UCaaa/../../../../etc")).toBeNull();
     expect(parseDeeplink("not a url")).toBeNull();
   });
 
   it("finds the deeplink arg anywhere in argv", () => {
     expect(
-      findDeeplinkArg(["/usr/bin/liner", "liner://track?id=RGdkabupfPI"]),
-    ).toBe("liner://track?id=RGdkabupfPI");
-    expect(findDeeplinkArg(["/usr/bin/liner", "--no-sandbox"])).toBeUndefined();
+      findDeeplinkArg(["/usr/bin/gearmusic", "gearmusic://track?id=RGdkabupfPI"]),
+    ).toBe("gearmusic://track?id=RGdkabupfPI");
+    expect(findDeeplinkArg(["/usr/bin/gearmusic", "--no-sandbox"])).toBeUndefined();
   });
 });

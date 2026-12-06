@@ -1,6 +1,6 @@
 {
   "name": "@gearmusic/client",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "type": "module",
   "private": true,
   "packageManager": "pnpm@12.18.0",
@@ -14,7 +14,7 @@
   "main": "dist-electron/main.js",
   "scripts": {
     "dev": "vite",
-    "dev:mobile": "set LINER_WEB_ONLY=1&& vite --host 0.0.0.0",
+    "dev:mobile": "set GEARMUSIC_WEB_ONLY=1&& vite --host 0.0.0.0",
     "build": "tsc -b && vite build && pnpm build:worker",
     "build:worker": "vite build --config vite.youtube-worker.config.ts",
     "lint": "oxlint",
@@ -25,7 +25,7 @@
     "bundle:publish": "pnpm --dir ../updater bundle:publish",
     "signer:build": "node ../signer/scripts/build-wasm.mjs",
     "preview": "vite preview",
-    "preview:mobile": "set LINER_WEB_ONLY=1&& vite preview --host 0.0.0.0",
+    "preview:mobile": "set GEARMUSIC_WEB_ONLY=1&& vite preview --host 0.0.0.0",
     "test": "vitest run",
     "test:watch": "vitest",
     "electron:build": "tsc -b && vite build && electron-builder",
@@ -38,7 +38,7 @@
     "tauri:build": "tauri build"
   },
   "build": {
-    "appId": "com.hkamori.liner",
+    "appId": "com.hkamori.gearmusic",
     "productName": "GearMusic",
     "executableName": "GearMusic",
     "artifactName": "${productName}-${version}-${arch}.${ext}",
@@ -55,8 +55,7 @@
       {
         "name": "GearMusic",
         "schemes": [
-          "gearmusic",
-          "liner"
+          "gearmusic"
         ]
       }
     ],

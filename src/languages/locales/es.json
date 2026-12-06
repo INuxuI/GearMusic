@@ -1,4 +1,10 @@
 {
+  "tray": {
+    "show": "Abrir GearMusic",
+    "hide": "Minimizar al área de notificación",
+    "overlay": "Mostrar u ocultar el overlay",
+    "quit": "Salir de GearMusic"
+  },
   "artist": {
     "no_biography": "Sin biografía",
     "followers": "seguidores",
@@ -799,6 +805,10 @@
       "title": "Recordar tamaño y posición de la ventana",
       "description": "Abrir la ventana con el mismo tamaño y en el mismo lugar donde la dejaste."
     },
+    "close_to_tray": {
+      "title": "Cerrar en el área de notificación",
+      "description": "Cuando cierras GearMusic, la app sigue en el área de notificación para que la música, el overlay y los atajos sigan activos. Usa «Salir» en el menú del icono para cerrarla por completo."
+    },
     "autoplay_similar": {
       "title": "Reproducir canciones similares automáticamente",
       "description": "Añade canciones similares de forma automática cuando finalice la cola."
@@ -1022,7 +1032,7 @@
       "badge_private": "Privado"
     },
     "about": {
-      "liner": "GearMusic",
+      "gearmusic": "GearMusic",
       "telegram": "Canal",
       "discord": "Discord",
       "github": "GitHub",

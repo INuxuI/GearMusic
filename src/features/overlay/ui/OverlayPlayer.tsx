@@ -1,5 +1,4 @@
 import { useEffect, useState, useRef, useCallback } from "react";
-import { motion } from "framer-motion";
 import { SkipNext, SkipPrevious } from "@solar-icons/react";
 import {
   PlayerMorphIcon,
@@ -17,12 +16,24 @@ import type {
   OverlayStatePayload,
   OverlayTheme,
 } from "../contracts";
-import { useShortcutsStore, matchesShortcut } from "@/features/shortcuts";
+import { useShortcutsStore } from "@/features/shortcuts/store/shortcutsStore";
+import { matchesShortcut } from "@/features/shortcuts/utils/shortcutMatching";
 import { isLocalTrackId } from "@/shared/media/local/localTrackIds";
 import { useCoverFluidColors } from "@/features/home/hooks/useCoverFluidColors";
 
 function withAlpha(rgb: string, alpha: number): string {
   return rgb.replace("rgb(", "rgba(").replace(")", `, ${alpha})`);
+}
+
+function clamp(min: number, value: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+function formatOverlayTime(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
 
 function sampledPositionMs({
@@ -41,10 +52,8 @@ function sampledPositionMs({
   return positionMs + Math.max(0, Date.now() - positionAt) * rate;
 }
 
-const OVERLAY_CARD_TRANSITION = {
-  duration: 0.08,
-  ease: [0.16, 1, 0.3, 1],
-} as const;
+const OVERLAY_CARD_TRANSITION =
+  "opacity 80ms cubic-bezier(0.16, 1, 0.3, 1), transform 80ms cubic-bezier(0.16, 1, 0.3, 1)";
 
 // The overlay only shows a small progress bar. Cap its React updates at 60 Hz
 // so 144/240 Hz displays do not trigger a full overlay render every frame.
@@ -62,10 +71,9 @@ export function OverlayPlayer() {
     isLiked: false,
   });
 
-  const [isInfoHovered, setIsInfoHovered] = useState(false);
   const [isVisible, setIsVisible] = useState(true);
   const [isShown, setIsShown] = useState(
-    () => !window.linerElectron?.onOverlayVisibility,
+    () => !window.gearmusicElectron?.onOverlayVisibility,
   );
   const [isLocked, setIsLocked] = useState(false);
   const [isCardHovered, setIsCardHovered] = useState(false);
@@ -77,7 +85,7 @@ export function OverlayPlayer() {
   );
 
   useEffect(() => {
-    window.linerElectron?.getOverlayTheme?.().then((value) => {
+    window.gearmusicElectron?.getOverlayTheme?.().then((value) => {
       if (
         value === "classic" ||
         value === "cover" ||
@@ -88,8 +96,8 @@ export function OverlayPlayer() {
         setTheme(value);
       }
     });
-    if (!window.linerElectron?.onOverlayThemeChanged) return;
-    return window.linerElectron.onOverlayThemeChanged((value) => {
+    if (!window.gearmusicElectron?.onOverlayThemeChanged) return;
+    return window.gearmusicElectron.onOverlayThemeChanged((value) => {
       if (
         value === "classic" ||
         value === "cover" ||
@@ -101,6 +109,7 @@ export function OverlayPlayer() {
       }
     });
   }, []);
+
   const [viewport, setViewport] = useState(() => ({
     w: window.innerWidth,
     h: window.innerHeight,
@@ -113,17 +122,13 @@ export function OverlayPlayer() {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  const overlayScale = Math.max(1, viewport.h / 56);
-  const logicalWidth = Math.max(160, (viewport.w - 8) / overlayScale);
-  const logicalHeight = Math.max(44, (viewport.h - 8) / overlayScale);
-
   const anchorPosRef = useRef(state.positionMs);
   const anchorTimeRef = useRef(performance.now());
   const [interpolatedPosMs, setInterpolatedPosMs] = useState(state.positionMs);
   const lastTrackIdRef = useRef<string | null>(null);
 
   const pullLatestState = useCallback(() => {
-    window.linerElectron?.getOverlayInitialState?.().then((initial) => {
+    window.gearmusicElectron?.getOverlayInitialState?.().then((initial) => {
       if (initial) {
         const pos = sampledPositionMs(initial);
         anchorPosRef.current = pos;
@@ -137,22 +142,37 @@ export function OverlayPlayer() {
   useEffect(() => {
     pullLatestState();
 
-    if (window.linerElectron?.onOverlayState) {
-      const cleanupState = window.linerElectron.onOverlayState((newState) => {
-        setState(newState);
-      });
+    if (window.gearmusicElectron?.onOverlayState) {
+      const cleanupState = window.gearmusicElectron.onOverlayState(
+        (newState) => {
+          setState(newState);
+        },
+      );
       return cleanupState;
     }
   }, [pullLatestState]);
 
   useEffect(() => {
-    const signal = setTimeout(() => window.linerElectron?.overlayReady?.(), 0);
-    return () => clearTimeout(signal);
+    // Report readiness only after the browser has painted two frames.
+    // `setTimeout(0)` can fire before WebView2 has a transparent frame to
+    // present, which lets the native reveal race the first paint and flash
+    // the window's startup surface. Two animation frames guarantee the card
+    // is composed before the window becomes visible.
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        window.gearmusicElectron?.overlayReady?.();
+      });
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      if (second) cancelAnimationFrame(second);
+    };
   }, []);
 
   useEffect(() => {
-    if (!window.linerElectron?.onOverlayVisibility) return;
-    const cleanupVisibility = window.linerElectron.onOverlayVisibility(
+    if (!window.gearmusicElectron?.onOverlayVisibility) return;
+    const cleanupVisibility = window.gearmusicElectron.onOverlayVisibility(
       (visible) => {
         setIsVisible(visible);
         setIsShown(visible);
@@ -163,56 +183,35 @@ export function OverlayPlayer() {
   }, [pullLatestState]);
 
   useEffect(() => {
-    if (!window.linerElectron?.onOverlayLockState) return;
-    window.linerElectron.getOverlayLocked?.().then(setIsLocked);
-    return window.linerElectron.onOverlayLockState(setIsLocked);
+    if (!window.gearmusicElectron?.onOverlayLockState) return;
+    window.gearmusicElectron.getOverlayLocked?.().then(setIsLocked);
+    return window.gearmusicElectron.onOverlayLockState(setIsLocked);
   }, []);
-
-  const startCornerResize = useCallback(
-    (event: React.PointerEvent<HTMLDivElement>) => {
-      event.preventDefault();
-      event.stopPropagation();
-      const startX = event.clientX;
-      const startY = event.clientY;
-      const startWidth = window.innerWidth;
-      const startHeight = window.innerHeight;
-      const onMove = (moveEvent: PointerEvent) => {
-        window.linerElectron?.resizeOverlay?.(
-          startWidth + moveEvent.clientX - startX,
-          startHeight + moveEvent.clientY - startY,
-        );
-      };
-      const onUp = () => {
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
-      };
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-    },
-    [],
-  );
 
   const sendAction = useCallback((action: OverlayAction) => {
-    window.linerElectron?.sendOverlayAction?.(action);
+    window.gearmusicElectron?.sendOverlayAction?.(action);
   }, []);
-
-  const coverColors = useCoverFluidColors(
-    state.track?.coverUrl || state.track?.cover || undefined,
-  );
 
   const isCoverTheme = theme === "cover";
   const isNeonTheme = theme === "neon";
   const isGlassTheme = theme === "glass";
   const isMinimalTheme = theme === "minimal";
+  // Only the cover and neon themes consume artwork colours; skip the canvas
+  // extraction entirely for the three flat themes.
+  const coverColors = useCoverFluidColors(
+    isCoverTheme || isNeonTheme
+      ? state.track?.coverUrl || state.track?.cover || undefined
+      : undefined,
+  );
   const cardBackground = isCoverTheme
-    ? `linear-gradient(100deg, ${coverColors.color1} 0%, rgba(13, 13, 16, 0.93) 62%, rgba(13, 13, 16, 0.97) 100%)`
+    ? `linear-gradient(112deg, ${coverColors.color1} 0%, rgba(20, 20, 23, 0.9) 56%, rgba(13, 13, 16, 0.96) 100%)`
     : isNeonTheme
       ? `linear-gradient(100deg, ${withAlpha(coverColors.color2, 0.2)} 0%, rgba(10, 10, 14, 0.96) 70%)`
       : isGlassTheme
-        ? "linear-gradient(135deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.07) 45%, rgba(45, 50, 66, 0.32) 100%)"
+        ? "linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, rgba(28, 30, 38, 0.58) 42%, rgba(14, 15, 20, 0.76) 100%)"
         : isMinimalTheme
-          ? "rgba(13, 13, 16, 0.86)"
-          : "rgb(13, 13, 16)";
+          ? "rgba(20, 20, 22, 0.9)"
+          : "rgba(18, 18, 20, 0.96)";
   const cardBorder = isNeonTheme
     ? coverColors.color2
     : isGlassTheme
@@ -221,17 +220,19 @@ export function OverlayPlayer() {
         ? withAlpha(coverColors.color2, 0.18)
         : "rgba(255, 255, 255, 0.08)";
   const cardGlow = isNeonTheme
-    ? `, 0 0 18px ${withAlpha(coverColors.color2, 0.35)}`
+    ? `, inset 0 0 18px ${withAlpha(coverColors.color2, 0.32)}`
     : isGlassTheme
-      ? ", inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 30px rgba(0, 0, 0, 0.35)"
+      ? ", inset 0 0 24px rgba(255, 255, 255, 0.12)"
       : "";
-  const cardRadius = isGlassTheme ? "16px" : "10px";
   const progressColor =
     isCoverTheme || isNeonTheme
-      ? withAlpha(coverColors.color2, isNeonTheme ? 0.5 : 0.3)
+      ? withAlpha(coverColors.color2, isNeonTheme ? 0.7 : 0.85)
       : isGlassTheme
-        ? "rgba(255, 255, 255, 0.35)"
-        : "rgba(255, 255, 255, 0.14)";
+        ? "rgba(255, 255, 255, 0.62)"
+        : "rgba(255, 255, 255, 0.55)";
+  const progressTrack = isGlassTheme
+    ? "rgba(255, 255, 255, 0.16)"
+    : "rgba(255, 255, 255, 0.1)";
   const titleColor =
     isCoverTheme || isNeonTheme ? coverColors.logoColor : "white";
 
@@ -410,14 +411,284 @@ export function OverlayPlayer() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [currentPosMs, durationMs, sendAction, state.volume, stateTrackId]);
 
+  // ── Responsive geometry ──────────────────────────────────────────────
+  // The overlay reflows instead of scaling its compact bar: the artwork grows
+  // with the window, and tall/narrow sizes switch to a stacked Apple-style
+  // card while wide sizes keep the artwork on the left of the text.
+  const frameW = Math.max(0, viewport.w);
+  const frameH = Math.max(0, viewport.h);
+  const isBar = frameH < 96;
+  const aspectRatio = frameH > 0 ? frameW / frameH : 1;
+  const isStacked = !isBar && aspectRatio < 1.25;
+  const cardPadding = isBar
+    ? clamp(5, frameH * 0.14, 10)
+    : clamp(8, frameH * 0.055, 20);
+  const contentGap = isBar
+    ? clamp(4, frameH * 0.12, 8)
+    : clamp(8, frameH * 0.06, 16);
+  const contentW = Math.max(1, frameW - cardPadding * 2);
+  const contentH = Math.max(1, frameH - cardPadding * 2);
+  // Keep the corners soft but close to the compact player bar from the
+  // reference: a large 22px+ radius makes the overlay look pill-shaped.
+  const cardRadius = isBar ? 12 : Math.round(clamp(14, contentH * 0.06, 20));
+
+  const coverSize = isStacked
+    ? clamp(42, Math.min(contentW * 0.82, contentH - 116), 300)
+    : isBar
+      ? clamp(24, contentH, 96)
+      : clamp(40, Math.min(contentH, contentW * 0.45), 300);
+  const coverRadius = Math.round(clamp(7, coverSize * 0.16, 20));
+  const rightColumnW = Math.max(0, contentW - coverSize - contentGap);
+  // The compact bar has two gaps: cover→info and info→controls. Reserve both,
+  // plus a minimum readable info width, so the next button never spills past
+  // the card on narrow windows.
+  const controlsAvail = isBar
+    ? Math.max(
+        0,
+        contentW - coverSize - contentGap * 2 - clamp(56, contentW * 0.3, 160),
+      )
+    : isStacked
+      ? contentW
+      : rightColumnW;
+  const showTimes =
+    !isBar && !isStacked && rightColumnW >= 250 && contentH >= 96;
+  const controlSize = Math.round(
+    clamp(
+      18,
+      Math.min(
+        contentH * 0.75,
+        (controlsAvail - (showTimes ? 68 : 0)) / 4.6,
+      ),
+      38,
+    ),
+  );
+  const playSize = controlSize + 2;
+  const controlGap = Math.round(clamp(1, controlSize * 0.08, 4));
+  const iconSize = Math.round(clamp(12, controlSize * 0.56, 19));
+  const titleSize = isBar
+    ? Math.round(clamp(11, contentH * 0.4, 15))
+    : Math.round(clamp(15, contentH * 0.12, isStacked ? 24 : 22));
+  const artistSize = Math.round(clamp(9, titleSize * 0.72, 15));
+  const albumSize = Math.round(clamp(9, titleSize * 0.62, 13));
+  const timeSize = Math.round(clamp(9, titleSize * 0.52, 11));
+  const showAlbum =
+    Boolean(state.track?.album) && contentH >= (isBar ? 66 : 108);
+  const progressHeight = isBar ? 2 : 3;
+  const stackGap = clamp(6, contentH * 0.045, 14);
+  const infoGap = isBar ? 1 : clamp(2, contentH * 0.015, 5);
+
+  const title = state.track?.title || "No track playing";
+  const artist = state.track?.artist || "";
+  const album = state.track?.album || "";
+
+  const cover = (
+    <div
+      className="relative z-[2] shrink-0 overflow-hidden"
+      data-overlay-cover="true"
+      style={{
+        width: coverSize,
+        height: coverSize,
+        borderRadius: coverRadius,
+        backgroundColor: "rgba(255, 255, 255, 0.06)",
+        boxShadow:
+          "inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 4px 14px rgba(0, 0, 0, 0.28)",
+      }}
+    >
+      {state.track?.coverUrl || state.track?.cover ? (
+        <CoverImage
+          key={state.track.coverUrl || state.track.cover}
+          src={state.track.coverUrl || state.track.cover || ""}
+          alt={state.track?.title || "Artwork"}
+          fill
+          sizes={`${Math.ceil(coverSize)}px`}
+          priority
+          unoptimized
+          draggable={false}
+          className="object-cover pointer-events-none select-none"
+        />
+      ) : (
+        <div
+          className="flex h-full w-full items-center justify-center text-white/30 select-none"
+          style={{ fontSize: Math.round(coverSize * 0.32) }}
+        >
+          ♪
+        </div>
+      )}
+    </div>
+  );
+
+  const info = (
+    <div
+      className={`flex min-w-0 flex-col justify-center ${
+        isBar ? "flex-1" : "w-full"
+      } ${isStacked ? "items-center" : ""}`}
+    >
+      <ScrollableText
+        text={title}
+        isParentHovered={isCardHovered}
+        className="w-full font-medium tracking-tight"
+        style={{
+          color: titleColor,
+          fontSize: `${titleSize}px`,
+          lineHeight: `${Math.round(titleSize * 1.24)}px`,
+          textAlign: isStacked ? "center" : "left",
+          textShadow: "0 1px 3px rgba(0, 0, 0, 0.5)",
+        }}
+      />
+      <ScrollableText
+        text={artist}
+        isParentHovered={isCardHovered}
+        className="w-full font-light"
+        style={{
+          color: "rgba(255, 255, 255, 0.55)",
+          fontSize: `${artistSize}px`,
+          lineHeight: `${Math.round(artistSize * 1.3)}px`,
+          marginTop: `${infoGap}px`,
+          textAlign: isStacked ? "center" : "left",
+          textShadow: "0 1px 2px rgba(0, 0, 0, 0.45)",
+        }}
+      />
+      {showAlbum && album ? (
+        <ScrollableText
+          text={album}
+          isParentHovered={isCardHovered}
+          className="w-full font-light"
+          style={{
+            color: "rgba(255, 255, 255, 0.38)",
+            fontSize: `${albumSize}px`,
+            lineHeight: `${Math.round(albumSize * 1.3)}px`,
+            marginTop: "1px",
+            textAlign: isStacked ? "center" : "left",
+          }}
+        />
+      ) : null}
+    </div>
+  );
+
+  const controls = (
+    <div
+      className="flex shrink-0 items-center justify-center"
+      style={
+        {
+          gap: controlGap,
+          WebkitAppRegion: "no-drag",
+          opacity: isMinimalTheme && !isCardHovered ? 0 : 1,
+          transition: "opacity 160ms ease-out",
+        } as React.CSSProperties
+      }
+      onMouseDown={(e) => e.stopPropagation()}
+    >
+      {!isLocalTrackId(state.track?.id) && (
+        <button
+          type="button"
+          tabIndex={-1}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            sendAction({ type: "like" });
+          }}
+          className={`flex shrink-0 items-center justify-center border-0 bg-transparent transition-[background-color,color,transform] duration-200 ease-out outline-none cursor-pointer active:scale-[0.95] hover:bg-white/10 ${
+            state.isLiked ? "text-[#ff3b5c]" : "text-white/40 hover:text-white"
+          }`}
+          style={{
+            width: controlSize,
+            height: controlSize,
+            borderRadius: Math.round(controlSize * 0.34),
+          }}
+          aria-label={state.isLiked ? "Unlike" : "Like"}
+        >
+          {state.isLiked ? (
+            <HeartFill size={iconSize} />
+          ) : (
+            <HeartLine size={iconSize} />
+          )}
+        </button>
+      )}
+
+      <button
+        type="button"
+        tabIndex={-1}
+        onMouseDown={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+        onClick={(e) => {
+          e.stopPropagation();
+          sendAction({ type: "prev" });
+        }}
+        className="flex items-center justify-center border-0 bg-transparent text-white/60 hover:text-white hover:bg-white/10 active:scale-[0.95] transition-[background-color,color,transform] duration-200 ease-out outline-none cursor-pointer"
+        style={{
+          width: controlSize,
+          height: controlSize,
+          borderRadius: Math.round(controlSize * 0.34),
+        }}
+        aria-label="Previous"
+      >
+        <SkipPrevious size={iconSize} weight="Bold" />
+      </button>
+
+      <button
+        type="button"
+        tabIndex={-1}
+        onMouseDown={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+        onClick={(e) => {
+          e.stopPropagation();
+          sendAction({ type: "togglePlay" });
+        }}
+        className="inline-flex items-center justify-center rounded-full bg-white text-black shadow-[0_2px_8px_rgba(0,0,0,0.28)] transition-[transform,box-shadow] duration-200 ease-out hover:scale-[1.04] active:scale-[0.97] border-none cursor-pointer"
+        style={{ width: playSize, height: playSize }}
+        aria-label={isPlaying ? "Pause" : "Play"}
+      >
+        <span
+          className={`flex items-center justify-center transition-transform ${
+            isPlaying ? "" : "translate-x-[0.5px]"
+          }`}
+        >
+          <PlayerMorphIcon
+            icon={isPlaying ? ICON_PAUSE : ICON_PLAY}
+            size={Math.round(iconSize * 0.95)}
+          />
+        </span>
+      </button>
+
+      <button
+        type="button"
+        tabIndex={-1}
+        onMouseDown={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+        onClick={(e) => {
+          e.stopPropagation();
+          sendAction({ type: "next" });
+        }}
+        className="flex items-center justify-center border-0 bg-transparent text-white/60 hover:text-white hover:bg-white/10 active:scale-[0.95] transition-[background-color,color,transform] duration-200 ease-out outline-none cursor-pointer"
+        style={{
+          width: controlSize,
+          height: controlSize,
+          borderRadius: Math.round(controlSize * 0.34),
+        }}
+        aria-label="Next"
+      >
+        <SkipNext size={iconSize} weight="Bold" />
+      </button>
+    </div>
+  );
+
   return (
     <div
-      className="flex h-screen w-screen select-none flex-col justify-start bg-transparent antialiased overflow-hidden font-sans p-1 m-0 border-0"
+      className="relative flex h-screen w-screen select-none flex-col justify-start overflow-hidden bg-transparent m-0 border-0 font-sans antialiased"
       style={{ WebkitAppRegion: "drag" } as React.CSSProperties}
     >
       {isLocked ? (
         <div
-          className="pointer-events-none absolute left-[3px] top-[3px] z-20 flex h-[14px] w-[14px] items-center justify-center rounded-full bg-black/45 text-white/60"
+          className="pointer-events-none absolute left-[7px] top-[7px] z-20 flex h-[16px] w-[16px] items-center justify-center rounded-full bg-black/45 text-white/60"
           title="Overlay verrouillé — appuie sur ta touche de verrouillage pour déverrouiller"
         >
           <LuLock size={10} />
@@ -425,209 +696,123 @@ export function OverlayPlayer() {
       ) : null}
 
       {/* ── Main Overlay Card ── */}
-      <motion.div
-        initial={false}
-        animate={{
-          opacity: isVisible ? 1 : 0,
-          scale: isVisible ? 1 : 0.92,
-        }}
-        transition={OVERLAY_CARD_TRANSITION}
-        className="h-full w-full shrink-0"
+      <div
+        className="relative h-full w-full shrink-0"
         style={{
           willChange: "transform, opacity",
           transformOrigin: "center center",
+          opacity: isVisible ? 1 : 0,
+          transform: isVisible ? "scale(1)" : "scale(0.92)",
+          transition: OVERLAY_CARD_TRANSITION,
         }}
       >
         <div
-          className="relative flex flex-col overflow-hidden"
+          className={`group relative flex h-full w-full overflow-hidden ${
+            isStacked
+              ? "flex-col items-center justify-center"
+              : "flex-row items-center"
+          }`}
           style={{
-            width: `${logicalWidth}px`,
-            height: `${logicalHeight}px`,
+            padding: `${cardPadding}px`,
+            gap: isStacked ? `${stackGap}px` : `${contentGap}px`,
             borderRadius: cardRadius,
-            transform: `scale(${overlayScale})`,
-            transformOrigin: "top left",
             background: cardBackground,
             backdropFilter: isGlassTheme
-              ? "blur(28px) saturate(180%) brightness(1.08)"
+              ? "blur(26px) saturate(165%) brightness(0.9)"
               : undefined,
-            boxShadow: `inset 0 0 0 1px ${cardBorder}${cardGlow}`,
+            boxShadow: `inset 0 0 0 1px ${cardBorder}, inset 0 1px 0 rgba(255, 255, 255, 0.07)${cardGlow}`,
           }}
           onMouseEnter={() => setIsCardHovered(true)}
           onMouseLeave={() => setIsCardHovered(false)}
         >
-          {/* Background Progress Fill - Straight rectangular without rounding */}
+          {/* Bottom progress line, clipped by the card radius */}
           <div
-            className="pointer-events-none absolute inset-y-0 left-0 z-[1] rounded-none"
-            style={{
-              backgroundColor: progressColor,
-              width: `${progressRatio * 100}%`,
-              transition: "width 200ms cubic-bezier(0.22, 1, 0.36, 1)",
-            }}
-          />
-
-          {/* Content Row */}
-          <div className="relative z-[2] flex h-full w-full items-center justify-between px-2.5">
-            {/* Left: Artwork + Track Info (Fully draggable to drag window) */}
-            <div
-              className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden cursor-default pr-2"
-              onMouseEnter={() => setIsInfoHovered(true)}
-              onMouseLeave={() => setIsInfoHovered(false)}
-            >
-              <div className="relative h-[32px] w-[32px] shrink-0 overflow-hidden rounded-item bg-[#16161a]">
-                {state.track?.coverUrl || state.track?.cover ? (
-                  <CoverImage
-                    key={state.track.coverUrl || state.track.cover}
-                    src={state.track.coverUrl || state.track.cover || ""}
-                    alt={state.track?.title || "Artwork"}
-                    fill
-                    sizes="32px"
-                    priority
-                    unoptimized
-                    draggable={false}
-                    className="rounded-item object-cover pointer-events-none select-none"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-[11px] text-white/30 select-none">
-                    ♪
-                  </div>
-                )}
-              </div>
-
-              <div className="flex min-w-0 flex-1 flex-col justify-center overflow-hidden">
-                <ScrollableText
-                  text={state.track?.title || "No track playing"}
-                  isParentHovered={isInfoHovered}
-                  className="text-body font-normal leading-[16px] tracking-tight"
-                  style={{ color: titleColor }}
-                />
-                <ScrollableText
-                  text={state.track?.artist || ""}
-                  isParentHovered={isInfoHovered}
-                  className="mt-[1px] text-[11px] font-light leading-[14px] text-white/50"
-                />
-              </div>
-            </div>
-
-            {/* Right: Like Button + Playback Controls (Previous, Play/Pause, Next) */}
-            <div
-              className="flex items-center gap-0.5 shrink-0 pl-1"
-              style={
-                {
-                  WebkitAppRegion: "no-drag",
-                  opacity: isMinimalTheme && !isCardHovered ? 0 : 1,
-                  transition: "opacity 140ms ease-out",
-                } as React.CSSProperties
-              }
-              onMouseDown={(e) => e.stopPropagation()}
-            >
-              {!isLocalTrackId(state.track?.id) && (
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                  }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    sendAction({ type: "like" });
-                  }}
-                  className={`flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-lg border-0 bg-transparent transition-colors outline-none cursor-pointer active:scale-90 ${
-                    state.isLiked
-                      ? "text-[#ff3b5c]"
-                      : "text-white/40 hover:text-white"
-                  }`}
-                  aria-label={state.isLiked ? "Unlike" : "Like"}
-                >
-                  {state.isLiked ? (
-                    <HeartFill size={16} />
-                  ) : (
-                    <HeartLine size={16} />
-                  )}
-                </button>
-              )}
-
-              <button
-                type="button"
-                tabIndex={-1}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  sendAction({ type: "prev" });
-                }}
-                className="flex h-[26px] w-[26px] items-center justify-center rounded-lg border-0 bg-transparent text-white/60 hover:text-white active:scale-90 transition-all outline-none cursor-pointer"
-                aria-label="Previous"
-              >
-                <SkipPrevious size={16} weight="Bold" />
-              </button>
-
-              <button
-                type="button"
-                tabIndex={-1}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  sendAction({ type: "togglePlay" });
-                }}
-                className="inline-flex h-[28px] w-[28px] items-center justify-center rounded-full bg-white text-black shadow transition-all duration-150 ease-out hover:scale-105 active:scale-95 border-none cursor-pointer"
-                aria-label={isPlaying ? "Pause" : "Play"}
-              >
-                <span
-                  className={`flex items-center justify-center transition-transform ${
-                    isPlaying ? "" : "translate-x-[0.5px]"
-                  }`}
-                >
-                  <PlayerMorphIcon
-                    icon={isPlaying ? ICON_PAUSE : ICON_PLAY}
-                    size={14}
-                  />
-                </span>
-              </button>
-
-              <button
-                type="button"
-                tabIndex={-1}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  sendAction({ type: "next" });
-                }}
-                className="flex h-[26px] w-[26px] items-center justify-center rounded-lg border-0 bg-transparent text-white/60 hover:text-white active:scale-90 transition-all outline-none cursor-pointer"
-                aria-label="Next"
-              >
-                <SkipNext size={16} weight="Bold" />
-              </button>
-            </div>
-          </div>
-
-          {/* Corner grip: drag to resize like a normal window */}
-          <div
-            className="absolute bottom-0 right-0 z-30 flex h-[16px] w-[16px] cursor-nwse-resize touch-none items-end justify-end"
-            style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
-            onPointerDown={startCornerResize}
-            title="Glisse le coin pour redimensionner"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-[1]"
+            style={{ height: progressHeight, backgroundColor: progressTrack }}
           >
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 12 12"
-              className="mb-[2px] mr-[2px] opacity-50"
-              aria-hidden="true"
-            >
-              <path d="M11 3L3 11M11 7L7 11" stroke="white" strokeWidth="1.2" />
-            </svg>
+            <div
+              className="h-full origin-left"
+              style={{
+                backgroundColor: progressColor,
+                width: `${progressRatio * 100}%`,
+                transition: "width 200ms cubic-bezier(0.22, 1, 0.36, 1)",
+              }}
+            />
           </div>
+
+          {isStacked ? (
+            <>
+              {cover}
+              <div className="relative z-[2] w-full min-w-0">{info}</div>
+              <div className="relative z-[2] flex w-full items-center justify-center">
+                {controls}
+              </div>
+            </>
+          ) : isBar ? (
+            <div
+              className="relative z-[2] flex h-full w-full min-w-0 items-center"
+              style={{ gap: `${contentGap}px` }}
+            >
+              {cover}
+              {info}
+              {controls}
+            </div>
+          ) : (
+            <div
+              className="relative z-[2] flex h-full w-full min-w-0 items-center"
+              style={{ gap: `${contentGap}px` }}
+            >
+              {cover}
+              <div
+                className="flex h-full min-w-0 flex-1 flex-col justify-center"
+                style={{ gap: `${clamp(6, contentH * 0.06, 12)}px` }}
+              >
+                {info}
+                <div
+                  className="flex min-w-0 items-center"
+                  style={{ gap: `${contentGap}px` }}
+                >
+                  {showTimes ? (
+                    <span
+                      className="shrink-0 tabular-nums text-white/40"
+                      style={{ fontSize: `${timeSize}px` }}
+                    >
+                      {formatOverlayTime(currentPosMs)} /{" "}
+                      {formatOverlayTime(durationMs)}
+                    </span>
+                  ) : null}
+                  {controls}
+                </div>
+              </div>
+            </div>
+          )}
+
         </div>
-      </motion.div>
+      </div>
+
+      {/* The card fills the window, so its visible rounded corner sits on the
+          native resize border. Grabbing that corner would otherwise start a
+          window drag; this invisible handle hands the gesture to the native
+          resize loop instead. */}
+      <div
+        aria-hidden="true"
+        data-overlay-resize-handle="se"
+        className="absolute bottom-0 right-0 z-30"
+        style={
+          {
+            width: 14,
+            height: 14,
+            cursor: "nwse-resize",
+            WebkitAppRegion: "no-drag",
+          } as React.CSSProperties
+        }
+        onMouseDown={(event) => {
+          if (event.button !== 0) return;
+          event.preventDefault();
+          event.stopPropagation();
+          window.gearmusicElectron?.startOverlayResize?.();
+        }}
+      />
     </div>
   );
 }

@@ -25,8 +25,8 @@ function reaches(url: string, sim: NetSimulation | null): boolean {
 
 function installNetwork(scenario: string, country = "DE") {
   const sim = parseNetSimulation({
-    LINER_SIMULATE: scenario,
-    LINER_SIMULATE_COUNTRY: country,
+    GEARMUSIC_SIMULATE: scenario,
+    GEARMUSIC_SIMULATE_COUNTRY: country,
   });
   vi.stubGlobal(
     "fetch",
@@ -52,7 +52,7 @@ function installNetwork(scenario: string, country = "DE") {
       country: sim?.country ?? (internet ? country : null),
     };
   });
-  Object.assign(window, { linerElectron: { probeNetwork } });
+  Object.assign(window, { gearmusicElectron: { probeNetwork } });
   return probeNetwork;
 }
 
@@ -92,7 +92,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  Reflect.deleteProperty(window, "linerElectron");
+  Reflect.deleteProperty(window, "gearmusicElectron");
 });
 
 describe("youtube not responding", () => {
@@ -217,8 +217,8 @@ describe("youtube refuses the connection", () => {
   });
 });
 
-describe("liner servers unreachable", () => {
-  for (const scenario of ["liner-down", "liner-timeout"]) {
+describe("gearmusic servers unreachable", () => {
+  for (const scenario of ["gearmusic-down", "gearmusic-timeout"]) {
     it(`${scenario}: failing api calls open the server modal`, async () => {
       installNetwork(scenario);
       const { useOfflineModeStore, useConnectivityStore } = await loadFeature();
@@ -234,7 +234,7 @@ describe("liner servers unreachable", () => {
   }
 
   it("mutes network toasts while the server modal is open", async () => {
-    installNetwork("liner-down");
+    installNetwork("gearmusic-down");
     const { useOfflineModeStore, connectionToastsMuted } = await loadFeature();
     expect(connectionToastsMuted()).toBe(false);
     useOfflineModeStore.getState().openIssue("server");
@@ -245,7 +245,7 @@ describe("liner servers unreachable", () => {
   });
 
   it("server modal wins over a youtube modal", async () => {
-    installNetwork("liner-down");
+    installNetwork("gearmusic-down");
     const { useOfflineModeStore } = await loadFeature();
     useOfflineModeStore.getState().openIssue("youtube_unreachable");
     expect(useOfflineModeStore.getState().openIssue("server")).toBe(true);
@@ -255,8 +255,8 @@ describe("liner servers unreachable", () => {
     expect(useOfflineModeStore.getState().issue).toBe("server");
   });
 
-  it("use offline mode leaves on its own once liner answers", async () => {
-    installNetwork("liner-down");
+  it("use offline mode leaves on its own once gearmusic answers", async () => {
+    installNetwork("gearmusic-down");
     const { useOfflineModeStore, enterOfflineForIssue, goOnline } =
       await loadFeature();
     useOfflineModeStore.getState().openIssue("server");
@@ -280,7 +280,7 @@ describe("liner servers unreachable", () => {
   });
 
   it("does not trip on lyrics or playback failures alone", async () => {
-    installNetwork("liner-down");
+    installNetwork("gearmusic-down");
     const { useConnectivityStore, useOfflineModeStore } = await loadFeature();
     for (let i = 0; i < 5; i += 1)
       useConnectivityStore.getState().recordFailure({
@@ -321,9 +321,9 @@ describe("device offline", () => {
   });
 });
 
-describe("liner and youtube both down, internet fine", () => {
+describe("gearmusic and youtube both down, internet fine", () => {
   it("reports the server problem first", async () => {
-    installNetwork("liner-down,youtube-blocked", "RU");
+    installNetwork("gearmusic-down,youtube-blocked", "RU");
     const { useOfflineModeStore, presentDetectedIssue } = await loadFeature();
 
     expect(await useOfflineModeStore.getState().check()).toBe(

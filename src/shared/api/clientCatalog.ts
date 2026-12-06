@@ -1,4 +1,3 @@
-import { innertubeCatalog } from "@/shared/youtube";
 import {
   isSoundCloudCatalogId,
   isSoundCloudUrl,
@@ -21,6 +20,29 @@ import type {
 
 export function isClientCatalogId(id: string): boolean {
   return !isSoundCloudCatalogId(id);
+}
+
+type InnertubeCatalog = (typeof import(
+  "@/shared/youtube/innertube/innertubeCatalog"
+))["innertubeCatalog"];
+
+let innertubeCatalogPromise: Promise<InnertubeCatalog> | null = null;
+
+// The innertube catalog is only touched by playback and search. Importing it on
+// demand keeps the YouTube client stack out of the initial shell.
+function loadInnertubeCatalog(): Promise<InnertubeCatalog> {
+  if (!innertubeCatalogPromise) {
+    innertubeCatalogPromise = import(
+      "@/shared/youtube/innertube/innertubeCatalog"
+    ).then(
+      (module) => module.innertubeCatalog,
+      (error) => {
+        innertubeCatalogPromise = null;
+        throw error;
+      },
+    );
+  }
+  return innertubeCatalogPromise;
 }
 
 async function preferClient<T>(
@@ -47,11 +69,13 @@ const SNAPSHOT_TIMEOUT_MS = 4000;
 async function resolveSnapshot(id: string): Promise<Track | undefined> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), SNAPSHOT_TIMEOUT_MS);
-  const catalog = isSoundCloudCatalogId(id)
-    ? soundcloudCatalog
-    : innertubeCatalog;
   try {
-    const details = await catalog.getTrack(id, controller.signal);
+    const details = isSoundCloudCatalogId(id)
+      ? await soundcloudCatalog.getTrack(id, controller.signal)
+      : await (await loadInnertubeCatalog()).getTrack(
+          id,
+          controller.signal,
+        );
     return {
       // keep the id the caller asked for: the server files a like under the
       // snapshot id, and the heart is looked up by the playing track's id, so
@@ -84,15 +108,16 @@ export const clientCatalog = {
 
     // On the phone both catalogs go through the local proxy: YouTube Music
     // (client-side innertube) plus SoundCloud. Never fall back to the official
-    // server here — it requires a Liner account.
+    // server here — it requires a GearMusic account.
     if (
       typeof document !== "undefined" &&
       document.documentElement.classList.contains("mobile-mode")
     ) {
+      const catalog = await loadInnertubeCatalog();
       return withSoundCloudTracks(
         query,
         type,
-        Promise.resolve({ items: await innertubeCatalog.search(query, type) }),
+        Promise.resolve({ items: await catalog.search(query, type) }),
       );
     }
 
@@ -101,7 +126,10 @@ export const clientCatalog = {
       type,
       preferClient(
         "search",
-        async () => ({ items: await innertubeCatalog.search(query, type) }),
+        async () => {
+          const catalog = await loadInnertubeCatalog();
+          return { items: await catalog.search(query, type) };
+        },
         server,
       ),
     );
@@ -112,12 +140,16 @@ export const clientCatalog = {
     server: () => Promise<TrackDetails>,
   ): Promise<TrackDetails> {
     if (isSoundCloudCatalogId(id)) return soundcloudCatalog.getTrack(id);
-    return preferClient("track", () => innertubeCatalog.getTrack(id), server);
+    return preferClient(
+      "track",
+      async () => (await loadInnertubeCatalog()).getTrack(id),
+      server,
+    );
   },
 
-  getRadio(id: string, k: number | undefined): Promise<RadioResponse> {
+  async getRadio(id: string, k: number | undefined): Promise<RadioResponse> {
     if (isSoundCloudCatalogId(id)) return soundcloudCatalog.getRadio(id, k);
-    return innertubeCatalog.getRadio(id, { k });
+    return (await loadInnertubeCatalog()).getRadio(id, { k });
   },
 
   getAlbum(
@@ -125,13 +157,19 @@ export const clientCatalog = {
     server: () => Promise<AlbumDetails>,
   ): Promise<AlbumDetails> {
     if (isSoundCloudCatalogId(id)) return soundcloudCatalog.getAlbum(id);
-    return preferClient("album", () => innertubeCatalog.getAlbum(id), server);
+    return preferClient(
+      "album",
+      async () => (await loadInnertubeCatalog()).getAlbum(id),
+      server,
+    );
   },
 
   async getArtistImage(id: string): Promise<string | undefined> {
     if (isSoundCloudCatalogId(id))
       return soundcloudCatalog.getArtistImage(id).catch(() => undefined);
-    return innertubeCatalog.getArtistImage(id).catch(() => undefined);
+    return (await loadInnertubeCatalog())
+      .getArtistImage(id)
+      .catch(() => undefined);
   },
 
   getArtist(
@@ -139,7 +177,11 @@ export const clientCatalog = {
     server: () => Promise<ArtistDetails>,
   ): Promise<ArtistDetails> {
     if (isSoundCloudCatalogId(id)) return soundcloudCatalog.getArtist(id);
-    return preferClient("artist", () => innertubeCatalog.getArtist(id), server);
+    return preferClient(
+      "artist",
+      async () => (await loadInnertubeCatalog()).getArtist(id),
+      server,
+    );
   },
 
   getPlaylist(
@@ -149,7 +191,7 @@ export const clientCatalog = {
     if (isSoundCloudCatalogId(id)) return soundcloudCatalog.getPlaylist(id);
     return preferClient(
       "playlist",
-      () => innertubeCatalog.getPlaylist(id),
+      async () => (await loadInnertubeCatalog()).getPlaylist(id),
       server,
     );
   },

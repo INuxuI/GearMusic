@@ -1,4 +1,10 @@
 {
+  "tray": {
+    "show": "GearMusic'i aç",
+    "hide": "Bildirim alanına küçült",
+    "overlay": "Overlay'i göster veya gizle",
+    "quit": "GearMusic'ten çık"
+  },
   "artist": {
     "no_biography": "Biyografi yok",
     "followers": "takipçi",
@@ -604,6 +610,10 @@
       "title": "Pencere boyutunu ve konumunu hatırla",
       "description": "Pencereyi kapattığınız boyut ve konumda yeniden açın."
     },
+    "close_to_tray": {
+      "title": "Bildirim alanına kapat",
+      "description": "GearMusic'i kapattığında uygulama bildirim alanında çalışmaya devam eder; müzik, overlay ve kısayollar etkin kalır. Tamamen kapatmak için simge menüsünden «Çık» seçeneğini kullan."
+    },
     "autoplay_similar": {
       "title": "Benzer parçaları otomatik çal",
       "description": "Sıra bittiğinde benzer şarkıları otomatik olarak ekler."
@@ -777,7 +787,7 @@
       "badge_private": "Gizli"
     },
     "about": {
-      "liner": "GearMusic",
+      "gearmusic": "GearMusic",
       "telegram": "Kanal",
       "discord": "Discord",
       "github": "GitHub",

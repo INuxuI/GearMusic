@@ -110,7 +110,7 @@ describe("createWindowStateStore", () => {
   });
 
   function makeStore() {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), "liner-window-state-"));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "gearmusic-window-state-"));
     const file = path.join(dir, "window-state.json");
     return { file, store: createWindowStateStore(file) };
   }

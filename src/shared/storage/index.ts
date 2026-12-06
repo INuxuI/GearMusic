@@ -1,10 +1,10 @@
 export {
-  linerDb,
+  gearmusicDb,
   type CachedTrackRecord,
   type CachedAudioRecord,
   type CachedLyricsRecord,
   type CachedArtistRecord,
-} from "./linerDb";
+} from "./gearmusicDb";
 export {
   audioCache,
   AUDIO_CACHE_LIMIT_STORAGE_KEY,

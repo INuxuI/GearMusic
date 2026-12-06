@@ -57,6 +57,7 @@ import { useModalStore } from "../store/modalStore";
 import { useLocalPlaylistsStore } from "../store/localPlaylistsStore";
 import { isProtectedPlaylist } from "../lib/playlistProtection";
 import { collectionHrefForPlaylistId } from "../lib/playlistLinks";
+import { canReorderRow, resolveBeforeItemId } from "../lib/reorderPolicy";
 import {
   toPinnedPlaylist,
   usePinnedPlaylistsStore,
@@ -123,7 +124,7 @@ const TrackItem = memo(function TrackItem({
   const { t } = useTranslation();
   const { toast } = useToast();
   const handlePlay = useCallback(() => {
-    if (typeof window !== "undefined" && window.__linerWasDragging) return;
+    if (typeof window !== "undefined" && window.__gearmusicWasDragging) return;
     const context = playlistId ? `playlist:${playlistId}` : playlistTitle;
     playerEngine.playTrack(track, allTracks, context, playlistCoverUrl);
   }, [track, allTracks, playlistId, playlistTitle, playlistCoverUrl]);
@@ -427,7 +428,6 @@ function LibraryPlaylistContent() {
         ? orderLikedTracksCustom(sort.sorted)
         : sort.sorted;
 
-  const isSorted = sort.option !== "default";
   const search = useTrackSearch(sortedTracks, id);
   const isFiltering = search.matches !== null;
   const visibleTracks = useMemo(
@@ -439,7 +439,7 @@ function LibraryPlaylistContent() {
   // results start at the top, not wherever the full list was scrolled to
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
-  }, [search.activeQuery, sort.option]);
+  }, [search.activeQuery, sort.option, sort.reversed]);
 
   useEffect(() => {
     if (!decodedId || sortedTracks.length === 0) return;
@@ -537,8 +537,9 @@ function LibraryPlaylistContent() {
       const [item] = nextList.splice(fromIndex, 1);
       nextList.splice(toIndex, 0, item);
 
-      const nextItem = nextList[toIndex + 1];
-      const beforeItemId = nextItem ? (nextItem.playlistItemId ?? null) : null;
+      // Local-mirror rows sit at the top and have no backend item id; skip them
+      // so a cloud track dropped next to one still anchors on the next cloud row.
+      const beforeItemId = resolveBeforeItemId(nextList, toIndex);
 
       setOptimisticTracks(nextList);
 
@@ -1114,14 +1115,13 @@ function LibraryPlaylistContent() {
                         }
                       }
 
-                      // reordering a filtered view would be ambiguous, so it waits for the full list
-                      const canReorder = Boolean(
-                        decodedId &&
-                        !isFiltering &&
-                        (isLikesMode
-                          ? sort.option === "manual"
-                          : Boolean(track.playlistItemId) && !isSorted),
-                      );
+                      const canReorder = canReorderRow({
+                        isLikesMode,
+                        isFiltering,
+                        sortOption: sort.option,
+                        hasPlaylistItemId: Boolean(track.playlistItemId),
+                        hasPlaylist: Boolean(decodedId),
+                      });
 
                       return (
                         <TrackItem

@@ -4,14 +4,20 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
+mod apple_music;
+mod auth_session;
 mod deeplink;
 mod discord;
 mod local_tracks;
+mod migration;
+mod netdiag;
 mod overlay;
 mod protocol;
+mod safe_storage;
 mod saved_tracks;
 mod spotify;
 mod storage;
+mod tray;
 mod updater;
 mod youtube;
 
@@ -19,6 +25,11 @@ use local_tracks::{LocalImportResult, LocalLibrary, LocalLibraryUsage, LocalTrac
 use saved_tracks::{
     SavedLibrary, SavedLibraryUsage, SavedTrackRecord, SavedTrackWire, SavedTracksPartUsage,
 };
+
+/// Electron's `app.setLoginItemSettings` writes the Run value with this name.
+/// Reusing it keeps the user's "open at login" setting across the port.
+#[cfg(target_os = "windows")]
+const LOGIN_RUN_VALUE: &str = "electron.app.GearMusic";
 
 pub struct LibraryState {
     pub local: Arc<LocalLibrary>,
@@ -58,16 +69,79 @@ fn to_err(err: impl std::fmt::Display) -> String {
     err.to_string()
 }
 
+/// Tao caches the minimized flag and can keep reporting `false` after a
+/// programmatic minimize. The HWND is cached once at startup because calling
+/// `hwnd()` again while the window is minimized can block the monitor thread.
+#[cfg(target_os = "windows")]
+fn window_is_minimized(hwnd: Option<isize>, _window: &tauri::WebviewWindow) -> bool {
+    #[link(name = "user32")]
+    extern "system" {
+        fn IsIconic(hwnd: *mut std::ffi::c_void) -> i32;
+        fn GetAncestor(hwnd: *mut std::ffi::c_void, flags: u32) -> *mut std::ffi::c_void;
+    }
+    const GA_ROOT: u32 = 2;
+    match hwnd {
+        Some(hwnd) => unsafe {
+            // `hwnd()` can be the webview child; IsIconic only means anything
+            // for the top-level window that Windows actually minimizes.
+            let hwnd = hwnd as *mut std::ffi::c_void;
+            let root = GetAncestor(hwnd, GA_ROOT);
+            let target = if root.is_null() { hwnd } else { root };
+            IsIconic(target) != 0
+        },
+        None => _window.is_minimized().unwrap_or(false),
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn window_is_minimized(_hwnd: Option<isize>, window: &tauri::WebviewWindow) -> bool {
+    window.is_minimized().unwrap_or(false)
+}
+
+/// Root for every file the app owns (local tracks, saved tracks, sessions,
+/// overlay settings). It matches the Electron build's `userData` folder so an
+/// existing install keeps its library instead of starting from scratch.
+fn data_root<R: tauri::Runtime>(app: &AppHandle<R>) -> std::path::PathBuf {
+    if let Ok(dir) = std::env::var("GEARMUSIC_PROFILE_DIR") {
+        if !dir.trim().is_empty() {
+            return std::path::PathBuf::from(dir);
+        }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(appdata) = std::env::var_os("APPDATA") {
+            return std::path::PathBuf::from(appdata).join("GearMusic");
+        }
+    }
+    app.path()
+        .app_data_dir()
+        .unwrap_or_else(|_| std::path::PathBuf::from("."))
+}
+
 fn state_payload(window: &WebviewWindow) -> WindowStatePayload {
     WindowStatePayload {
         is_maximized: window.is_maximized().unwrap_or(false),
         is_full_screen: window.is_fullscreen().unwrap_or(false),
-        is_visible: window.is_visible().unwrap_or(true) && !window.is_minimized().unwrap_or(false),
+        is_visible: !window_hidden()
+            && window.is_visible().unwrap_or(true)
+            && !window.is_minimized().unwrap_or(false),
     }
 }
 
-fn emit_state(window: &WebviewWindow) {
-    let _ = window.emit("liner://window-state", state_payload(window));
+/// Tauri still considers the window visible when it is hidden through Win32
+/// (see `tray::hide_main`), so track the tray state separately for the renderer.
+static WINDOW_HIDDEN: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn window_hidden() -> bool {
+    WINDOW_HIDDEN.load(Ordering::SeqCst)
+}
+
+pub(crate) fn set_window_hidden(hidden: bool) {
+    WINDOW_HIDDEN.store(hidden, Ordering::SeqCst);
+}
+
+pub(crate) fn emit_state(window: &WebviewWindow) {
+    let _ = window.emit("gearmusic://window-state", state_payload(window));
 }
 
 #[tauri::command]
@@ -75,8 +149,52 @@ fn window_state(window: WebviewWindow) -> WindowStatePayload {
     state_payload(&window)
 }
 
+/// Hands the one-time Electron localStorage dump to the renderer, then
+/// removes it so the import only ever happens once.
+#[tauri::command]
+fn migration_take_localstorage(app: AppHandle) -> Option<String> {
+    let path = crate::data_root(&app)
+        .join("migration")
+        .join("localstorage.json");
+    let text = std::fs::read_to_string(&path).ok()?;
+    let _ = std::fs::remove_file(&path);
+    Some(text)
+}
+
 #[tauri::command]
 fn window_minimize(window: WebviewWindow) -> Result<(), String> {
+    // Tauri/Tao's minimize suspends the WebView2 controller on Windows and the
+    // host IPC bridge does not come back on restore. A plain Win32 minimize
+    // produces the same taskbar animation and keeps postMessage working.
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(hwnd) = window.hwnd() {
+            #[link(name = "user32")]
+            extern "system" {
+                fn PostMessageW(
+                    hwnd: *mut std::ffi::c_void,
+                    msg: u32,
+                    wparam: usize,
+                    lparam: isize,
+                ) -> i32;
+                fn GetAncestor(hwnd: *mut std::ffi::c_void, flags: u32) -> *mut std::ffi::c_void;
+            }
+            const WM_SYSCOMMAND: u32 = 0x0112;
+            const SC_MINIMIZE: usize = 0xF020;
+            const GA_ROOT: u32 = 2;
+            unsafe {
+                let root = GetAncestor(hwnd.0, GA_ROOT);
+                let target = if root.is_null() { hwnd.0 } else { root };
+                // Post instead of calling ShowWindow synchronously: minimizing
+                // from the command's main-thread context suspends the WebView2
+                // controller and kills the IPC bridge. Letting the window
+                // procedure handle SC_MINIMIZE behaves like the taskbar button.
+                PostMessageW(target, WM_SYSCOMMAND, SC_MINIMIZE, 0);
+            }
+            eprintln!("[ipc] window_minimize posted");
+            return Ok(());
+        }
+    }
     window.minimize().map_err(to_err)
 }
 
@@ -107,7 +225,24 @@ fn window_set_fullscreen(window: WebviewWindow, fullscreen: bool) -> Result<(), 
 }
 
 #[tauri::command]
-fn window_close(window: WebviewWindow) -> Result<(), String> {
+fn window_close(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
+    // Closing with the tray enabled keeps playback, the overlay and the
+    // global shortcuts alive. The tray menu is the explicit way to quit.
+    let state = app.state::<tray::TrayState>();
+    if state.close_to_tray() && !state.is_quitting() {
+        // Hiding the window from inside the IPC handler tears down WebView2's
+        // message channel: the renderer stays alive but every later command
+        // blocks forever. Let this reply reach the page first, then hide from
+        // the event loop. A short delay is invisible behind the close
+        // animation and is what keeps the tray round-trip functional.
+        let app_for_hide = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(120));
+            let target = app_for_hide.clone();
+            let _ = app_for_hide.run_on_main_thread(move || tray::hide_main(&target));
+        });
+        return Ok(());
+    }
     window.close().map_err(to_err)
 }
 
@@ -405,7 +540,7 @@ fn get_launch_at_login() -> bool {
                 "query",
                 "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run",
                 "/v",
-                "Liner",
+                LOGIN_RUN_VALUE,
             ])
             .creation_flags(0x08000000)
             .output();
@@ -431,7 +566,7 @@ fn set_launch_at_login(enabled: bool) -> bool {
                     "add",
                     "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run",
                     "/v",
-                    "Liner",
+                    LOGIN_RUN_VALUE,
                     "/t",
                     "REG_SZ",
                     "/d",
@@ -446,7 +581,7 @@ fn set_launch_at_login(enabled: bool) -> bool {
                     "delete",
                     "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run",
                     "/v",
-                    "Liner",
+                    LOGIN_RUN_VALUE,
                     "/f",
                 ])
                 .creation_flags(0x08000000)
@@ -462,6 +597,27 @@ fn set_launch_at_login(enabled: bool) -> bool {
     {
         let _ = enabled;
         false
+    }
+}
+
+/// Migrates the startup entry written by the Electron build to this
+/// executable, so enabling "open at login" in Electron does not keep launching
+/// the old Electron binary. Dev builds and the `target` tree are left alone:
+/// running a test binary must not hijack the user's startup entry.
+fn sync_launch_at_login() {
+    #[cfg(target_os = "windows")]
+    {
+        if cfg!(debug_assertions) || !get_launch_at_login() {
+            return;
+        }
+        let exe = match std::env::current_exe() {
+            Ok(path) => path.to_string_lossy().to_ascii_lowercase(),
+            Err(_) => return,
+        };
+        if exe.contains("\\target\\") {
+            return;
+        }
+        let _ = set_launch_at_login(true);
     }
 }
 
@@ -621,9 +777,9 @@ async fn saved_tracks_lyrics_set(
 pub fn run() {
     let startup_deeplink = deeplink::startup_target();
     let mut context = tauri::generate_context!();
-    // Optional isolated profile, used to run a second Liner next to the first
+    // Optional isolated profile, used to run a second GearMusic next to the first
     // one (separate account, local library and WebView2 data directory).
-    if let Ok(dir) = std::env::var("LINER_PROFILE_DIR") {
+    if let Ok(dir) = std::env::var("GEARMUSIC_PROFILE_DIR") {
         if !dir.trim().is_empty() {
             context.config_mut().app.app_directories_override = Some(
                 tauri::utils::config::AppDirectoriesOverride::Root(dir.into()),
@@ -632,8 +788,8 @@ pub fn run() {
     }
     let builder = tauri::Builder::default().manage(deeplink::DeeplinkState::new(startup_deeplink));
     // The default stays single-instance so deep links focus the running app.
-    // `LINER_ALLOW_MULTI=1` skips that lock for a second, isolated instance.
-    let builder = if std::env::var_os("LINER_ALLOW_MULTI").is_some() {
+    // `GEARMUSIC_ALLOW_MULTI=1` skips that lock for a second, isolated instance.
+    let builder = if std::env::var_os("GEARMUSIC_ALLOW_MULTI").is_some() {
         builder
     } else {
         builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
@@ -641,18 +797,33 @@ pub fn run() {
         }))
     };
     let builder = builder
-        .plugin(tauri_plugin_window_state::Builder::default().build())
-        .plugin(tauri_plugin_global_shortcut::Builder::new().build());
+        // The overlay is positioned and sized from `overlay-settings.json` on
+        // every open. Letting the window-state plugin restore it beforehand
+        // would re-apply stale flags (notably a decorated title bar saved by an
+        // older build) before `show_overlay` runs. The main window keeps the
+        // full saved state.
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .skip_initial_state("overlay")
+                .build(),
+        )
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .register_uri_scheme_protocol(migration::MIGRATION_SCHEME, migration::protocol);
     let builder = protocol::register(builder);
     builder
         .invoke_handler(tauri::generate_handler![
             window_state,
+            migration_take_localstorage,
+            migration::migration_idb_finish,
             window_minimize,
             window_toggle_maximize,
             window_toggle_fullscreen,
             window_set_fullscreen,
             window_close,
             window_start_dragging,
+            tray::tray_get_settings,
+            tray::tray_set_close_to_tray,
+            tray::tray_set_labels,
             window_get_bounds,
             window_set_bounds,
             get_platform,
@@ -694,6 +865,7 @@ pub fn run() {
             overlay::overlay_get_initial_state,
             overlay::overlay_get_size,
             overlay::overlay_resize_window,
+            overlay::overlay_start_resize,
             overlay::overlay_get_theme,
             overlay::overlay_get_locked,
             overlay::overlay_set_locked,
@@ -708,6 +880,20 @@ pub fn run() {
             spotify::spotify_auth_set,
             spotify::spotify_auth_sign_out,
             spotify::spotify_auth_sign_in,
+            auth_session::auth_session_get,
+            auth_session::auth_session_set,
+            auth_session::auth_session_refresh,
+            auth_session::youtube_auth_session_get,
+            auth_session::youtube_auth_session_set,
+            auth_session::signer_sync_time,
+            auth_session::signer_get_time_offset,
+            auth_session::signer_sign_raw,
+            apple_music::apple_music_get,
+            apple_music::apple_music_set,
+            apple_music::apple_music_sign_in,
+            apple_music::apple_music_sign_out,
+            netdiag::diagnose_network,
+            netdiag::probe_network,
             youtube::youtube_worker_mint,
             youtube::youtube_worker_tv_session,
             youtube::youtube_worker_solve_n,
@@ -716,11 +902,9 @@ pub fn run() {
             updater::updater_quit_and_install,
         ])
         .setup(|app| {
-            let data = app
-                .path()
-                .app_data_dir()
-                .unwrap_or_else(|_| std::path::PathBuf::from("."));
+            let data = data_root(app.handle());
             let _ = std::fs::create_dir_all(&data);
+            sync_launch_at_login();
             app.manage(LibraryState {
                 local: Arc::new(LocalLibrary::new(data.join("local-tracks"))),
                 saved: Arc::new(SavedLibrary::new(data.join("saved-tracks"))),
@@ -728,13 +912,19 @@ pub fn run() {
             app.manage(overlay::OverlayState::new(
                 data.join("overlay-settings.json"),
             ));
+            app.manage(tray::TrayState::new(data.join("tray-settings.json")));
             app.manage(discord::DiscordState::new());
             app.manage(youtube::YoutubeWorkerState::new());
             app.manage(spotify::SpotifyState::new(
                 data.join("auth").join("spotify-session.json"),
             ));
+            app.manage(auth_session::AuthSessionState::new(&data));
+            app.manage(apple_music::AppleMusicState::new(&data));
             app.manage(updater::UpdaterState::new());
-            if !cfg!(debug_assertions) || std::env::var_os("LINER_UPDATER_FORCE").is_some() {
+            if let Err(error) = tray::init(app.handle()) {
+                eprintln!("[tray] could not create tray icon: {error}");
+            }
+            if !cfg!(debug_assertions) || std::env::var_os("GEARMUSIC_UPDATER_FORCE").is_some() {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_secs(4));
@@ -745,10 +935,16 @@ pub fn run() {
                 let handle = window.clone();
                 let app_handle = app.handle().clone();
                 let minimized_flag = Arc::new(AtomicBool::new(false));
+                let main_hwnd = window.hwnd().ok().map(|hwnd| hwnd.0 as isize);
                 window.on_window_event(move |event| match event {
                     tauri::WindowEvent::Resized(_) => {
-                        let minimized = handle.is_minimized().unwrap_or(false);
-                        eprintln!("[window] resized minimized={minimized}");
+                        // Tao's cached flag can still say "not minimized" right
+                        // after a programmatic minimize; ask Win32 instead.
+                        let minimized = window_is_minimized(main_hwnd, &handle);
+                        overlay::debug_log(&format!(
+                            "resize tao={} win32={minimized}",
+                            handle.is_minimized().unwrap_or(false)
+                        ));
                         if minimized {
                             minimized_flag.store(true, Ordering::SeqCst);
                             overlay::on_main_minimized(&app_handle);
@@ -758,7 +954,6 @@ pub fn run() {
                             // when the window is restored. Showing the webview
                             // again resets the controller visibility so eval and
                             // postMessage keep working.
-                            eprintln!("[window] restored, re-showing webview");
                             let webview: &tauri::Webview = handle.as_ref();
                             let _ = webview.show();
                         }
@@ -769,18 +964,21 @@ pub fn run() {
                         emit_state(&handle);
                     }
                     tauri::WindowEvent::Focused(focused) => {
-                        eprintln!(
-                            "[window] focused={focused} minimized={}",
-                            handle.is_minimized().unwrap_or(false)
-                        );
+                        overlay::debug_log(&format!(
+                            "focus focused={focused} win32={}",
+                            window_is_minimized(main_hwnd, &handle)
+                        ));
                         if *focused {
-                            if minimized_flag.swap(false, Ordering::SeqCst) {
-                                eprintln!("[window] focus after minimize, re-showing webview");
-                                let webview: &tauri::Webview = handle.as_ref();
-                                let _ = webview.show();
+                            if window_is_minimized(main_hwnd, &handle) {
+                                // Focus can land late during startup while the
+                                // window is already minimized; do not treat
+                                // that as a restore.
+                                minimized_flag.store(true, Ordering::SeqCst);
+                            } else {
+                                minimized_flag.store(false, Ordering::SeqCst);
+                                overlay::on_main_restored(&app_handle);
                             }
-                            overlay::on_main_restored(&app_handle);
-                        } else if handle.is_minimized().unwrap_or(false) {
+                        } else if window_is_minimized(main_hwnd, &handle) {
                             minimized_flag.store(true, Ordering::SeqCst);
                         }
                         emit_state(&handle);
@@ -796,6 +994,13 @@ pub fn run() {
                             let _ = overlay.destroy();
                         }
                     }
+                    tauri::WindowEvent::CloseRequested { api, .. } => {
+                        let state = app_handle.state::<tray::TrayState>();
+                        if state.close_to_tray() && !state.is_quitting() {
+                            api.prevent_close();
+                            tray::hide_main(&app_handle);
+                        }
+                    }
                     _ => {}
                 });
                 emit_state(&window);
@@ -807,28 +1012,32 @@ pub fn run() {
                 // restored to the same size, so poll the minimized state and
                 // re-show the webview on the transition back.
                 let monitor = app.handle().clone();
-                eprintln!("[window] monitor started");
                 std::thread::spawn(move || {
                     let mut was_minimized = false;
-                    let mut ticks = 0u32;
+                    let hwnd = monitor
+                        .get_webview_window("main")
+                        .and_then(|window| window.hwnd().ok())
+                        .map(|hwnd| hwnd.0 as isize);
                     loop {
-                        std::thread::sleep(std::time::Duration::from_millis(250));
+                        std::thread::sleep(std::time::Duration::from_millis(150));
                         let Some(window) = monitor.get_webview_window("main") else {
-                            eprintln!("[window] monitor lost main window");
                             break;
                         };
-                        let minimized = window.is_minimized().unwrap_or(false);
-                        ticks += 1;
-                        if minimized != was_minimized {
-                            eprintln!("[window] monitor minimized={minimized}");
-                        } else if ticks % 40 == 0 {
-                            eprintln!("[window] monitor tick minimized={minimized}");
+                        // Tao's cached minimized state is unreliable after a
+                        // programmatic minimize; ask Win32 directly instead.
+                        let minimized = window_is_minimized(hwnd, &window);
+                        if !was_minimized && minimized {
+                            // Fallback for a minimize that produced no Resized
+                            // event (or one Tao misreported).
+                            overlay::debug_log("monitor saw minimize");
+                            overlay::on_main_minimized(&monitor);
                         }
                         if was_minimized && !minimized {
-                            eprintln!("[window] polled restore, re-showing webview");
+                            overlay::debug_log("monitor saw restore");
                             let webview: &tauri::Webview = window.as_ref();
                             let _ = webview.show();
                             emit_state(&window);
+                            overlay::on_main_restored(&monitor);
                         }
                         was_minimized = minimized;
                     }
@@ -838,5 +1047,5 @@ pub fn run() {
             Ok(())
         })
         .run(context)
-        .expect("error while running Liner");
+        .expect("error while running GearMusic");
 }

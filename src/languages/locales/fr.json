@@ -1,4 +1,10 @@
 {
+  "tray": {
+    "show": "Ouvrir GearMusic",
+    "hide": "Réduire dans la zone de notification",
+    "overlay": "Afficher ou masquer l'overlay",
+    "quit": "Quitter GearMusic"
+  },
   "artist": {
     "no_biography": "Aucune biographie",
     "followers": "abonnés",
@@ -812,6 +818,10 @@
       "title": "Mémoriser la taille et la position de la fenêtre",
       "description": "Rouvrir la fenêtre à la taille et à l'endroit où vous l'avez laissée."
     },
+    "close_to_tray": {
+      "title": "Fermer vers la zone de notification",
+      "description": "Quand tu fermes GearMusic, l'app reste dans la zone de notification pour garder la musique, l'overlay et les raccourcis actifs. Utilise « Quitter » dans le menu de l'icône pour l'arrêter complètement."
+    },
     "autoplay_similar": {
       "title": "Lecture automatique de titres similaires",
       "description": "Ajoute automatiquement des titres similaires quand la file d'attente se termine."
@@ -1042,7 +1052,7 @@
       "badge_private": "Privé"
     },
     "about": {
-      "liner": "GearMusic",
+      "gearmusic": "GearMusic",
       "telegram": "Chaîne",
       "discord": "Discord",
       "github": "GitHub",
@@ -1392,9 +1402,13 @@
     "manual": "Manuel (glisser pour réordonner)",
     "youtube_hint": "Aucun ordre YouTube enregistré — récupération en cours.",
     "added": "Par date d'ajout",
+    "added_desc": "Par date d'ajout (plus anciens d'abord)",
     "title": "Par titre (A–Z)",
+    "title_desc": "Par titre (Z–A)",
     "duration": "Par durée",
-    "popularity": "Par popularité"
+    "duration_desc": "Par durée (plus longs d'abord)",
+    "popularity": "Par popularité",
+    "popularity_desc": "Par popularité (moins écoutés d'abord)"
   },
   "youtube_auth": {
     "title": "Connecte-toi à YouTube pour continuer à écouter",

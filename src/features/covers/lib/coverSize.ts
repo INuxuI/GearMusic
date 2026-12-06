@@ -35,7 +35,12 @@ const YOUTUBE_16_9 = [
   { name: "maxresdefault", width: 1280 },
 ];
 
-const SOUNDCLOUD_SIZES = [20, 60, 80, 100, 120, 200, 300, 500];
+// SoundCloud artwork variants: 20/60/80/120/200/300/500. There is no
+// 100x100 artwork variant — requesting `-t100x100` returns 404 even when the
+// other sizes resolve, so it must never be used as a target.
+const SOUNDCLOUD_SIZES = [20, 60, 80, 120, 200, 300, 500];
+const SOUNDCLOUD_MISSING_SIZE = 100;
+const SOUNDCLOUD_MISSING_FALLBACK = 120;
 
 const YOUTUBE_VARIANT = /\/([a-z0-9]+)\.(jpe?g|webp|png)$/i;
 const GOOGLE_SIZE_SUFFIX = /=(?:w(\d+)-h(\d+)|s(\d+))(?:-[a-zA-Z0-9_-]+)*$/;
@@ -157,20 +162,34 @@ function sizeSoundCloud(url: URL, target: number): string | undefined {
   const match = SOUNDCLOUD_SIZE.exec(url.pathname);
   if (!match) return undefined;
 
-  const original = Math.min(Number(match[1]), Number(match[2]));
-  if (!original || target >= original) return undefined;
+  const rawOriginal = Math.min(Number(match[1]), Number(match[2]));
+  if (!rawOriginal) return undefined;
+
+  const rewrite = (size: number): string => {
+    const next = new URL(url.href);
+    next.pathname = next.pathname.replace(
+      SOUNDCLOUD_SIZE,
+      `-t${size}x${size}${match[3]}`,
+    );
+    return next.href;
+  };
+
+  // A source that already points at the missing variant cannot be served at
+  // all, so it is repaired even when the UI asks for a larger size.
+  const brokenSource = rawOriginal === SOUNDCLOUD_MISSING_SIZE;
+  const original = brokenSource ? SOUNDCLOUD_MISSING_FALLBACK : rawOriginal;
+
+  if (target >= original) {
+    return brokenSource ? rewrite(SOUNDCLOUD_MISSING_FALLBACK) : undefined;
+  }
 
   const candidate = SOUNDCLOUD_SIZES.find(
     (size) => size >= target && size < original,
   );
-  if (!candidate) return undefined;
-
-  const next = new URL(url.href);
-  next.pathname = next.pathname.replace(
-    SOUNDCLOUD_SIZE,
-    `-t${candidate}x${candidate}${match[3]}`,
-  );
-  return next.href;
+  if (!candidate) {
+    return brokenSource ? rewrite(SOUNDCLOUD_MISSING_FALLBACK) : undefined;
+  }
+  return rewrite(candidate);
 }
 
 function sizeProxy(url: URL, target: number): string | undefined {

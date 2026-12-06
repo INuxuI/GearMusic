@@ -6,6 +6,7 @@ import {
   createTranslatorSync,
   type TranslationDict,
 } from "./translator";
+import { loadLocale } from "./data";
 
 const mockDict: TranslationDict = {
   "common.loading": "Loading...",
@@ -93,7 +94,8 @@ describe("formatTemplate", () => {
 });
 
 describe("createTranslatorSync with plurals", () => {
-  it("translates and pluralizes correctly in Russian", () => {
+  it("translates and pluralizes correctly in Russian", async () => {
+    await loadLocale("ru");
     const tRu = createTranslatorSync("ru");
     expect(tRu("common.loading")).toBe("Загрузка");
     expect(tRu("common.tracks", { count: 1 })).toBe("1 трек");
@@ -102,7 +104,8 @@ describe("createTranslatorSync with plurals", () => {
     expect(tRu("common.tracks", { count: 21 })).toBe("21 трек");
   });
 
-  it("translates and pluralizes correctly in Ukrainian", () => {
+  it("translates and pluralizes correctly in Ukrainian", async () => {
+    await loadLocale("uk");
     const tUk = createTranslatorSync("uk");
     expect(tUk("common.loading")).toBe("Завантаження");
     expect(tUk("common.tracks", { count: 1 })).toBe("1 трек");
@@ -110,7 +113,8 @@ describe("createTranslatorSync with plurals", () => {
     expect(tUk("common.tracks", { count: 10 })).toBe("10 треків");
   });
 
-  it("falls back to English when key is missing in target locale", () => {
+  it("falls back to English when key is missing in target locale", async () => {
+    await loadLocale("ru");
     const tRu = createTranslatorSync("ru");
     expect(tRu("common.app.name")).toBe("GearMusic");
   });

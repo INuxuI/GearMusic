@@ -1,5 +1,5 @@
 import { EmojiProvider } from "react-apple-emojis";
-import emojiData from "react-apple-emojis/src/data.json";
+import { emojiData } from "./emojiData";
 
 export function AppleEmojiProvider({
   children,

@@ -16,7 +16,7 @@ interface ChromeWebview {
 
 interface WorkerScope {
   chrome?: { webview?: ChromeWebview };
-  __linerYoutubeWorker?: {
+  __gearmusicYoutubeWorker?: {
     handle: (
       id: number,
       method: string,
@@ -78,7 +78,7 @@ async function handle(
   }
 }
 
-scope.__linerYoutubeWorker = { handle };
+scope.__gearmusicYoutubeWorker = { handle };
 
 // The Rust side may install its message handler after this script runs, so the
 // readiness signal is repeated until the host acknowledges it.

@@ -1,4 +1,10 @@
 {
+  "tray": {
+    "show": "Buka GearMusic",
+    "hide": "Perkecil ke area notifikasi",
+    "overlay": "Tampilkan atau sembunyikan overlay",
+    "quit": "Keluar dari GearMusic"
+  },
   "artist": {
     "no_biography": "Belum ada biografi",
     "followers": "pengikut",
@@ -677,6 +683,10 @@
       "title": "Ingat ukuran dan posisi jendela",
       "description": "Buka kembali jendela dengan ukuran dan posisi terakhir."
     },
+    "close_to_tray": {
+      "title": "Tutup ke area notifikasi",
+      "description": "Saat kamu menutup GearMusic, aplikasi tetap berjalan di area notifikasi agar musik, overlay, dan pintasan tetap aktif. Gunakan «Keluar» di menu ikon untuk menghentikannya sepenuhnya."
+    },
     "autoplay_similar": {
       "title": "Putar otomatis lagu serupa",
       "description": "Tambahkan lagu serupa secara otomatis saat antreanmu habis."
@@ -850,7 +860,7 @@
       "badge_private": "Pribadi"
     },
     "about": {
-      "liner": "GearMusic",
+      "gearmusic": "GearMusic",
       "telegram": "Kanal",
       "discord": "Discord",
       "github": "GitHub",

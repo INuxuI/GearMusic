@@ -1,5 +1,7 @@
 import {
+  lazy,
   memo,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -47,38 +49,75 @@ import {
   useSearchPlaylists,
 } from "@/features/search/hooks";
 import { mediaUrl, toClientTrack, toMaxQualityAvatarUrl } from "@/shared/api";
-import {
-  FullscreenPlayer,
-  playerEngine,
-  MiniPlayer,
-  usePlayerStore,
-  TrackSourceModal,
-} from "@/features/player";
+import { playerEngine } from "@/features/player/engine/playerEngine";
+import { usePlayerStore } from "@/features/player/store/playerStore";
+import { useTrackSourceModalStore } from "@/features/player/store/trackSourceModalStore";
+import MiniPlayer from "@/features/player/ui/MiniPlayer";
 import SearchResultsList from "@/features/search/ui/SearchResultsList";
 import { SearchHistoryList, useSearchHistoryStore } from "@/features/search";
 import { useTranslation } from "@/languages";
 import { useTheme } from "next-themes";
+import { useModalStore } from "@/features/library/store/modalStore";
+import LocalDropZone from "@/features/library/local/ui/LocalDropZone";
 import {
-  AddToPlaylistModal,
-  AddToLibraryModal,
-  RemoveFromPlaylistModal,
-  RemoveFromLibraryModal,
-  ImportLikesModal,
-  ImportReviewModal,
-  LocalDropZone,
-  CreatePlaylistModal,
-  useModalStore,
-} from "@/features/library";
-import {
-  SettingsModal,
   useHasPageBackdrop,
   useEffectiveCoverGlow,
-} from "@/features/settings";
+} from "@/features/settings/store/customizationStore";
 import { UpdateModal, UpdateToastBridge } from "@/features/updater";
 import { AmbientBackground, useBackgroundStyleStore } from "@/features/visuals";
-import { YoutubeSignInNotice } from "@/features/youtube-auth";
+import YoutubeSignInNotice from "@/features/youtube-auth/ui/YoutubeSignInNotice";
 import { HumanCheckNotice } from "@/features/human-check";
 import { useOfflineModeStore } from "@/features/connectivity";
+
+const SettingsModal = lazy(() => import("@/features/settings/ui/SettingsModal"));
+const FullscreenPlayer = lazy(() =>
+  import("@/features/player/ui/FullscreenPlayer").then((module) => ({
+    default: module.FullscreenPlayer,
+  })),
+);
+const AddToPlaylistModal = lazy(
+  () => import("@/features/library/ui/modals/AddToPlaylistModal"),
+);
+const AddToLibraryModal = lazy(
+  () => import("@/features/library/ui/modals/AddToLibraryModal"),
+);
+const RemoveFromPlaylistModal = lazy(
+  () => import("@/features/library/ui/modals/RemoveFromPlaylistModal"),
+);
+const RemoveFromLibraryModal = lazy(
+  () => import("@/features/library/ui/modals/RemoveFromLibraryModal"),
+);
+const ImportLikesModal = lazy(
+  () => import("@/features/library/ui/modals/ImportLikesModal"),
+);
+const ImportReviewModal = lazy(
+  () => import("@/features/library/ui/modals/ImportReviewModal"),
+);
+const CreatePlaylistModal = lazy(
+  () => import("@/features/library/ui/modals/CreatePlaylistModal"),
+);
+const TrackSourceModal = lazy(() =>
+  import("@/features/player/ui/TrackSourceModal").then((module) => ({
+    default: module.TrackSourceModal,
+  })),
+);
+
+// Overlays mount on first open, then stay mounted so their close animations
+// and local state keep working exactly like before.
+function DeferredOverlay({
+  open,
+  children,
+}: {
+  open: boolean;
+  children: React.ReactNode;
+}) {
+  const [mounted, setMounted] = useState(open);
+  useEffect(() => {
+    if (open) setMounted(true);
+  }, [open]);
+  if (!mounted) return null;
+  return <Suspense fallback={null}>{children}</Suspense>;
+}
 
 interface AppFrameProps {
   children: React.ReactNode;
@@ -89,25 +128,68 @@ const SIDEBAR_WIDTH = 52;
 const SHELL_EDGE_GAP = 6;
 const SEARCH_QUERY_CACHE_TTL_MS = 60_000;
 const LEGACY_LAYOUT_STORAGE_KEYS = [
-  "liner_right_sidebar",
-  "liner_sidebar_position",
-  "liner_sidebar_width",
-  "liner_queue_popup_open",
+  "gearmusic_right_sidebar",
+  "gearmusic_sidebar_position",
+  "gearmusic_sidebar_width",
+  "gearmusic_queue_popup_open",
 ] as const;
 
 const AppOverlays = memo(function AppOverlays() {
+  const settingsOpen = useModalStore((state) => state.settingsOpen);
+  const addToPlaylistOpen = useModalStore((state) => state.addToPlaylistOpen);
+  const addToLibraryOpen = useModalStore((state) => state.addToLibraryOpen);
+  const removeFromPlaylistOpen = useModalStore(
+    (state) => state.removeFromPlaylistOpen,
+  );
+  const removeFromLibraryOpen = useModalStore(
+    (state) => state.removeFromLibraryOpen,
+  );
+  const importLikesOpen = useModalStore((state) => state.importLikesOpen);
+  const importReviewOpen = useModalStore((state) => state.importReviewOpen);
+  const createPlaylistOpen = useModalStore((state) => state.createPlaylistOpen);
+  const trackSourceOpen = useTrackSourceModalStore(
+    (state) => state.track !== null,
+  );
+  const [settingsMounted, setSettingsMounted] = useState(false);
+
+  // Load the settings bundle on first open, then keep it mounted so its close
+  // animation and local state behave exactly like before.
+  useEffect(() => {
+    if (settingsOpen) setSettingsMounted(true);
+  }, [settingsOpen]);
+
   return (
     <>
-      <AddToPlaylistModal />
-      <AddToLibraryModal />
-      <RemoveFromPlaylistModal />
-      <RemoveFromLibraryModal />
-      <ImportLikesModal />
-      <CreatePlaylistModal />
-      <ImportReviewModal />
+      <DeferredOverlay open={addToPlaylistOpen}>
+        <AddToPlaylistModal />
+      </DeferredOverlay>
+      <DeferredOverlay open={addToLibraryOpen}>
+        <AddToLibraryModal />
+      </DeferredOverlay>
+      <DeferredOverlay open={removeFromPlaylistOpen}>
+        <RemoveFromPlaylistModal />
+      </DeferredOverlay>
+      <DeferredOverlay open={removeFromLibraryOpen}>
+        <RemoveFromLibraryModal />
+      </DeferredOverlay>
+      <DeferredOverlay open={importLikesOpen}>
+        <ImportLikesModal />
+      </DeferredOverlay>
+      <DeferredOverlay open={importReviewOpen}>
+        <ImportReviewModal />
+      </DeferredOverlay>
+      <DeferredOverlay open={createPlaylistOpen}>
+        <CreatePlaylistModal />
+      </DeferredOverlay>
       <LocalDropZone />
-      <SettingsModal />
-      <TrackSourceModal />
+      {settingsMounted && (
+        <Suspense fallback={null}>
+          <SettingsModal />
+        </Suspense>
+      )}
+      <DeferredOverlay open={trackSourceOpen}>
+        <TrackSourceModal />
+      </DeferredOverlay>
       <UpdateModal />
       <YoutubeSignInNotice />
       {/* cloudflare's check when the edge challenges an api call after sign-in;
@@ -297,7 +379,7 @@ export default function AppFrame({ children }: AppFrameProps) {
   }, [setFullscreenPlayerOpen]);
 
   const exitNativeFullscreen = useCallback(() => {
-    const api = window.linerElectron;
+    const api = window.gearmusicElectron;
     enteredNativeFullscreen.current = false;
     if (!api) return;
     // Leaving the player always returns to the normal small window: also
@@ -329,7 +411,7 @@ export default function AppFrame({ children }: AppFrameProps) {
   // One press enters player view + native fullscreen, the next one always
   // restores the small window on the same page.
   const toggleTrueFullscreen = useCallback(() => {
-    const api = window.linerElectron;
+    const api = window.gearmusicElectron;
     if (!api?.setFullScreen && !api?.toggleFullScreen) return;
     if (enteredNativeFullscreen.current) {
       exitNativeFullscreen();
@@ -966,11 +1048,13 @@ export default function AppFrame({ children }: AppFrameProps) {
               fullscreenEffectsReady ? "" : "will-change-transform"
             }`}
           >
-            <FullscreenPlayer
-              onClose={closeFullscreenPlayer}
-              onExitFullscreen={closeFullscreenPlayer}
-              effectsReady={fullscreenEffectsReady}
-            />
+            <Suspense fallback={null}>
+              <FullscreenPlayer
+                onClose={closeFullscreenPlayer}
+                onExitFullscreen={closeFullscreenPlayer}
+                effectsReady={fullscreenEffectsReady}
+              />
+            </Suspense>
           </motion.div>
         ) : isFullscreenRoute ? (
           <div

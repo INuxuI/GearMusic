@@ -22,9 +22,10 @@ describe("OverlayPlayer animation loop", () => {
   let visibility: ((visible: boolean) => void) | null;
   let pushState: ((state: unknown) => void) | null;
   let initialState: Record<string, unknown>;
+  let startResizeCalls: number;
 
   async function mount() {
-    window.linerElectron = {
+    window.gearmusicElectron = {
       platform: "win32",
       getOverlayInitialState: () => Promise.resolve(initialState),
       onOverlayState: (cb: (state: unknown) => void) => {
@@ -37,6 +38,9 @@ describe("OverlayPlayer animation loop", () => {
       },
       overlayReady: () => {},
       sendOverlayAction: () => {},
+      startOverlayResize: () => {
+        startResizeCalls += 1;
+      },
     } as never;
     await act(async () => {
       root.render(<OverlayPlayer />);
@@ -59,12 +63,34 @@ describe("OverlayPlayer animation loop", () => {
     return bar ? parseFloat(bar.style.width) : NaN;
   }
 
+  function coverWidth() {
+    const cover = container.querySelector<HTMLElement>("[data-overlay-cover]");
+    return cover ? parseFloat(cover.style.width) : NaN;
+  }
+
+  function cardRadius() {
+    const card = container.querySelector<HTMLElement>(".group.relative.flex");
+    return card ? parseFloat(getComputedStyle(card).borderRadius) : NaN;
+  }
+
+  function setViewport(width: number, height: number) {
+    Object.defineProperty(window, "innerWidth", {
+      configurable: true,
+      value: width,
+    });
+    Object.defineProperty(window, "innerHeight", {
+      configurable: true,
+      value: height,
+    });
+  }
+
   beforeEach(() => {
     vi.useFakeTimers();
     rafCalls = 0;
     visibility = null;
     pushState = null;
     initialState = { ...playingState };
+    startResizeCalls = 0;
     vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
       rafCalls += 1;
       return setTimeout(() => cb(performance.now()), 16) as unknown as number;
@@ -78,7 +104,8 @@ describe("OverlayPlayer animation loop", () => {
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
-    delete window.linerElectron;
+    delete window.gearmusicElectron;
+    setViewport(1024, 768);
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
@@ -128,5 +155,48 @@ describe("OverlayPlayer animation loop", () => {
     await advance(100);
     expect(progressPercent()).toBeGreaterThan(24.9);
     expect(progressPercent()).toBeLessThan(25.5);
+  });
+
+  it("starts a native resize from the visible bottom-right corner", async () => {
+    setViewport(284, 56);
+    await mount();
+
+    const handle = container.querySelector<HTMLElement>(
+      '[data-overlay-resize-handle="se"]',
+    );
+    expect(handle).not.toBeNull();
+    expect(handle?.style.cursor).toBe("nwse-resize");
+
+    await act(async () => {
+      handle?.dispatchEvent(
+        new MouseEvent("mousedown", {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+        }),
+      );
+    });
+
+    expect(startResizeCalls).toBe(1);
+  });
+
+  it("grows the artwork and reflows when the overlay is resized", async () => {
+    setViewport(320, 56);
+    await mount();
+    const compact = coverWidth();
+    expect(compact).toBeGreaterThan(30);
+    expect(compact).toBeLessThan(45);
+    expect(cardRadius()).toBe(12);
+
+    await act(async () => {
+      setViewport(360, 360);
+      window.dispatchEvent(new Event("resize"));
+    });
+
+    const expanded = coverWidth();
+    expect(expanded).toBeGreaterThan(compact * 3);
+    expect(cardRadius()).toBeGreaterThanOrEqual(14);
+    expect(cardRadius()).toBeLessThanOrEqual(20);
+    expect(container.textContent).toContain("Song");
   });
 });

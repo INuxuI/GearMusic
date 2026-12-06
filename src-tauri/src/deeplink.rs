@@ -1,15 +1,15 @@
-//! `liner://` deep links, mirroring the Electron main process.
+//! `gearmusic://` deep links, mirroring the Electron main process.
 //!
-//! Share links bounce from link.tryliner.fun to `liner://<type>?id=<token>`.
-//! The allowlist is intentionally strict: fixed entity types and opaque catalog
-//! tokens only, exactly like the link server and the Electron parser.
+//! Share links use `gearmusic://<type>?id=<token>`. The allowlist is
+//! intentionally strict: fixed entity types and opaque catalog tokens only,
+//! exactly like the Electron parser.
 
 use serde::Serialize;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State, Url};
 
-const DEEPLINK_SCHEME: &str = "liner";
-pub const DEEPLINK_EVENT: &str = "liner://deeplink";
+const DEEPLINK_SCHEMES: [&str; 1] = ["gearmusic"];
+pub const DEEPLINK_EVENT: &str = "gearmusic://deeplink";
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -91,7 +91,7 @@ fn is_track_id(value: &str) -> bool {
 
 pub fn parse_deeplink(raw: &str) -> Option<DeeplinkTarget> {
     let url = Url::parse(raw).ok()?;
-    if url.scheme() != DEEPLINK_SCHEME {
+    if !DEEPLINK_SCHEMES.contains(&url.scheme()) {
         return None;
     }
     let kind = url.host_str()?.to_ascii_lowercase();
@@ -122,7 +122,10 @@ pub fn parse_deeplink(raw: &str) -> Option<DeeplinkTarget> {
 }
 
 pub fn find_deeplink_arg<I: IntoIterator<Item = String>>(args: I) -> Option<String> {
-    args.into_iter().find(|arg| arg.starts_with("liner://"))
+    args.into_iter().find(|arg| {
+        let lower = arg.to_ascii_lowercase();
+        lower.starts_with("gearmusic://")
+    })
 }
 
 fn store(app: &AppHandle, target: DeeplinkTarget) {
@@ -158,16 +161,10 @@ pub fn startup_target() -> Option<DeeplinkTarget> {
     find_deeplink_arg(std::env::args()).and_then(|raw| parse_deeplink(&raw))
 }
 
-/// A second `liner.exe` launch handed its argv over through the single-instance
+/// A second `gearmusic.exe` launch handed its argv over through the single-instance
 /// plugin. Focus the running window and deliver the link to its renderer.
 pub fn handle_second_instance(app: &AppHandle, argv: &[String]) {
-    if let Some(window) = app.get_webview_window("main") {
-        if window.is_minimized().unwrap_or(false) {
-            let _ = window.unminimize();
-        }
-        let _ = window.show();
-        let _ = window.set_focus();
-    }
+    crate::tray::show_main(app);
     if let Some(target) =
         find_deeplink_arg(argv.iter().cloned()).and_then(|raw| parse_deeplink(&raw))
     {
@@ -189,23 +186,25 @@ mod tests {
     #[test]
     fn parses_valid_targets() {
         assert_eq!(
-            parse_deeplink("liner://track?id=f3DoKx_R1_s").map(|target| (target.kind, target.id)),
+            parse_deeplink("gearmusic://track?id=f3DoKx_R1_s")
+                .map(|target| (target.kind, target.id)),
             Some(("track".into(), "f3DoKx_R1_s".into()))
         );
         assert_eq!(
-            parse_deeplink("liner://album?id=MPREb_xCxkOKReFZv").map(|target| target.kind),
+            parse_deeplink("gearmusic://album?id=MPREb_xCxkOKReFZv").map(|target| target.kind),
             Some("album".into())
         );
         assert_eq!(
-            parse_deeplink("liner://playlist?id=PL1234567890").map(|target| target.kind),
+            parse_deeplink("gearmusic://playlist?id=PL1234567890").map(|target| target.kind),
             Some("playlist".into())
         );
         assert_eq!(
-            parse_deeplink("liner://artist?id=UCabcdefghijklmnopqrstuv").map(|target| target.kind),
+            parse_deeplink("gearmusic://artist?id=UCabcdefghijklmnopqrstuv")
+                .map(|target| target.kind),
             Some("artist".into())
         );
         assert_eq!(
-            parse_deeplink("liner://artist?id=Some%20Artist").map(|target| target.id),
+            parse_deeplink("gearmusic://artist?id=Some%20Artist").map(|target| target.id),
             Some("Some Artist".into())
         );
     }
@@ -213,24 +212,24 @@ mod tests {
     #[test]
     fn rejects_invalid_targets() {
         assert!(parse_deeplink("https://track?id=f3DoKx_R1_s").is_none());
-        assert!(parse_deeplink("liner://unknown?id=f3DoKx_R1_s").is_none());
-        assert!(parse_deeplink("liner://track?id=short").is_none());
-        assert!(parse_deeplink("liner://track?id=f3DoKx_R1_s&id=aaaaaaaaaaa").is_none());
-        assert!(parse_deeplink("liner://album?id=MPRE").is_none());
-        assert!(parse_deeplink("liner://artist?id=../../evil").is_none());
-        assert!(parse_deeplink("liner://playlist?id=short").is_none());
+        assert!(parse_deeplink("gearmusic://unknown?id=f3DoKx_R1_s").is_none());
+        assert!(parse_deeplink("gearmusic://track?id=short").is_none());
+        assert!(parse_deeplink("gearmusic://track?id=f3DoKx_R1_s&id=aaaaaaaaaaa").is_none());
+        assert!(parse_deeplink("gearmusic://album?id=MPRE").is_none());
+        assert!(parse_deeplink("gearmusic://artist?id=../../evil").is_none());
+        assert!(parse_deeplink("gearmusic://playlist?id=short").is_none());
     }
 
     #[test]
     fn finds_argument_anywhere() {
         let args = vec![
-            "liner.exe".to_string(),
+            "gearmusic.exe".to_string(),
             "--flag".to_string(),
-            "liner://track?id=f3DoKx_R1_s".to_string(),
+            "gearmusic://track?id=f3DoKx_R1_s".to_string(),
         ];
         assert_eq!(
             find_deeplink_arg(args).as_deref(),
-            Some("liner://track?id=f3DoKx_R1_s")
+            Some("gearmusic://track?id=f3DoKx_R1_s")
         );
     }
 }

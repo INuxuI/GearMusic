@@ -65,11 +65,11 @@ export interface WindowState {
   isVisible?: boolean;
 }
 
-export interface LinerElectronApi {
+export interface GearMusicElectronApi {
   platform: string;
   isHyprland: boolean;
   /**
-   * Base used to build the local media URLs. Electron serves `liner-local://`
+   * Base used to build the local media URLs. Electron serves `gearmusic-local://`
    * directly; the Tauri webview reaches custom schemes through its HTTP
    * workaround host.
    */
@@ -95,6 +95,14 @@ export interface LinerElectronApi {
   isFullScreen: () => Promise<boolean>;
   getRememberWindowBounds: () => Promise<boolean>;
   setRememberWindowBounds: (enabled: boolean) => Promise<boolean>;
+  getCloseToTray?: () => Promise<boolean>;
+  setCloseToTray?: (enabled: boolean) => Promise<boolean>;
+  updateTrayLabels?: (labels: {
+    show: string;
+    quit: string;
+    tooltip?: string;
+  }) => Promise<void>;
+  onWindowHidden?: (cb: () => void) => () => void;
   onWindowStateChange: (cb: (state: WindowState) => void) => () => void;
   onWindowRestored?: (cb: () => void) => () => void;
   onWindowMinimized?: (cb: () => void) => () => void;
@@ -250,6 +258,7 @@ export interface LinerElectronApi {
   ) => () => void;
   getOverlaySize?: () => Promise<{ width: number; height: number }>;
   resizeOverlay?: (width: number, height: number) => void;
+  startOverlayResize?: () => void;
   getOverlayTheme?: () => Promise<string>;
   onOverlayThemeChanged?: (cb: (theme: string) => void) => () => void;
   setOverlayAuthenticated?: (authenticated: boolean) => void;
@@ -287,6 +296,14 @@ export interface LinerElectronApi {
     lyrics?: unknown,
   ) => Promise<boolean>;
   pathForFile: (file: File) => string;
+  /** Tauri-only: native OS file drag & drop (WebView2 intercepts HTML5 drops). */
+  onExternalFileDrop?: (
+    cb: (event: {
+      type: "enter" | "over" | "leave" | "drop";
+      paths?: string[];
+      position?: { x: number; y: number };
+    }) => void,
+  ) => () => void;
 }
 
 const isHyprland = Boolean(
@@ -295,7 +312,7 @@ const isHyprland = Boolean(
   process.env.XDG_SESSION_DESKTOP?.toLowerCase().includes("hyprland"),
 );
 
-const api: LinerElectronApi = {
+const api: GearMusicElectronApi = {
   platform: process.platform,
   isHyprland,
   minimize: () => ipcRenderer.invoke("window:minimize"),
@@ -629,5 +646,5 @@ const api: LinerElectronApi = {
 if (location.hostname === "www.youtube.com") {
   startPoTokenWorker();
 } else {
-  contextBridge.exposeInMainWorld("linerElectron", api);
+  contextBridge.exposeInMainWorld("gearmusicElectron", api);
 }

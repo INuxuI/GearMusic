@@ -339,7 +339,7 @@ const shutdown = createShutdown({
   watchdogMs: 4000,
 });
 
-// gearmusic:// deeplink support (legacy liner:// links still work)
+// gearmusic:// deeplink support
 
 // cold-start url arrives before the window exists, stash it until renderer is ready
 let pendingDeeplink: DeeplinkTarget | null = findDeeplinkArg(process.argv)
@@ -638,10 +638,10 @@ function createWindow() {
 
 useChannelData(app);
 
-// One-time move from the Liner userData folders. Runs before the
-// single-instance lock so Chromium cannot create the new folder first.
-// 0.1.x stored its profile in @liner/client because Electron used the scoped
-// package name; older packaged builds may also have used Liner.
+// One-time move from legacy userData folders. Runs before the single-instance
+// lock so Chromium cannot create the new folder first.
+// 0.1.x stored its profile under the scoped package name and older packaged
+// builds may also have used other folder names.
 const LEGACY_USER_DATA_PATHS = [["@liner", "client"], ["Liner"], ["liner"]];
 
 function copyLegacyProfile(source: string, target: string): boolean {
@@ -769,15 +769,15 @@ if (!gotTheLock) {
   });
 
   app.whenReady().then(() => {
-    if (!app.isPackaged && process.env.LINER_DEV_SIGNING_SECRET) {
-      setDevSigningSecret(process.env.LINER_DEV_SIGNING_SECRET);
+    if (!app.isPackaged && process.env.GEARMUSIC_DEV_SIGNING_SECRET) {
+      setDevSigningSecret(process.env.GEARMUSIC_DEV_SIGNING_SECRET);
       console.log(
         "\x1b[43;30m signer \x1b[0m dev signing secret active (unpackaged build only)",
       );
     }
 
-    // register gearmusic:// (and legacy liner://) so browsers / xdg-open route
-    // share links to us (on linux the packaged .desktop carries the mime handler)
+    // register gearmusic:// so browsers / xdg-open route share links to us
+    // (on linux the packaged .desktop carries the mime handler)
     for (const scheme of DEEP_LINK_SCHEMES) {
       if (process.defaultApp && process.argv.length >= 2) {
         app.setAsDefaultProtocolClient(scheme, process.execPath, [
@@ -2045,7 +2045,7 @@ if (!gotTheLock) {
                 url,
                 {
                   timeout: 6000,
-                  headers: { "user-agent": "liner-connectivity/1.0" },
+                  headers: { "user-agent": "gearmusic-connectivity/1.0" },
                 },
                 (res) => {
                   let body = "";

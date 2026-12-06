@@ -3,17 +3,17 @@ export type SimulatedFailure = "timeout" | "blocked";
 export interface NetSimulation {
   youtube: SimulatedFailure | null;
   refuseStreams: boolean;
-  liner: SimulatedFailure | null;
+  gearmusic: SimulatedFailure | null;
   country: string | null;
-  linerOrigins: string[];
+  gearmusicOrigins: string[];
 }
 
 const SCENARIOS: Record<string, Partial<NetSimulation>> = {
   "youtube-timeout": { youtube: "timeout" },
   "youtube-blocked": { youtube: "blocked" },
   "youtube-refused": { refuseStreams: true },
-  "liner-timeout": { liner: "timeout" },
-  "liner-down": { liner: "blocked" },
+  "gearmusic-timeout": { gearmusic: "timeout" },
+  "gearmusic-down": { gearmusic: "blocked" },
 };
 
 export const SIMULATION_SCENARIOS = Object.keys(SCENARIOS);
@@ -26,7 +26,7 @@ const YOUTUBE_DOMAINS = [
   "ggpht.com",
 ];
 
-const LINER_DOMAINS = ["tryliner.fun"];
+const GEARMUSIC_DOMAINS = ["tryliner.fun"];
 
 const COUNTRY_RE = /^[A-Z]{2}$/;
 
@@ -40,32 +40,32 @@ function originOf(url: string | undefined): string | null {
 }
 
 export function parseNetSimulation(env: {
-  LINER_SIMULATE?: string;
-  LINER_SIMULATE_COUNTRY?: string;
+  GEARMUSIC_SIMULATE?: string;
+  GEARMUSIC_SIMULATE_COUNTRY?: string;
   VITE_API_URL?: string;
 }): NetSimulation | null {
-  const names = (env.LINER_SIMULATE ?? "")
+  const names = (env.GEARMUSIC_SIMULATE ?? "")
     .split(",")
     .map((name) => name.trim().toLowerCase())
     .filter(Boolean);
   const unknown = names.filter((name) => !(name in SCENARIOS));
   if (unknown.length > 0)
     throw new Error(
-      `unknown LINER_SIMULATE scenario: ${unknown.join(", ")} (use ${SIMULATION_SCENARIOS.join(", ")})`,
+      `unknown GEARMUSIC_SIMULATE scenario: ${unknown.join(", ")} (use ${SIMULATION_SCENARIOS.join(", ")})`,
     );
   if (names.length === 0) return null;
   const sim: NetSimulation = {
     youtube: null,
     refuseStreams: false,
-    liner: null,
+    gearmusic: null,
     country: null,
-    linerOrigins: [],
+    gearmusicOrigins: [],
   };
   for (const name of names) Object.assign(sim, SCENARIOS[name]);
-  const country = env.LINER_SIMULATE_COUNTRY?.trim().toUpperCase();
+  const country = env.GEARMUSIC_SIMULATE_COUNTRY?.trim().toUpperCase();
   if (country && COUNTRY_RE.test(country)) sim.country = country;
   const apiOrigin = originOf(env.VITE_API_URL);
-  if (apiOrigin) sim.linerOrigins.push(apiOrigin);
+  if (apiOrigin) sim.gearmusicOrigins.push(apiOrigin);
   return sim;
 }
 
@@ -89,11 +89,11 @@ export function simulatedFailureFor(
   if (sim.youtube && onDomain(parsed.hostname, YOUTUBE_DOMAINS))
     return sim.youtube;
   if (
-    sim.liner &&
-    (onDomain(parsed.hostname, LINER_DOMAINS) ||
-      sim.linerOrigins.includes(parsed.origin))
+    sim.gearmusic &&
+    (onDomain(parsed.hostname, GEARMUSIC_DOMAINS) ||
+      sim.gearmusicOrigins.includes(parsed.origin))
   )
-    return sim.liner;
+    return sim.gearmusic;
   return null;
 }
 
@@ -118,7 +118,7 @@ export function describeNetSimulation(sim: NetSimulation): string {
   const parts = [
     sim.youtube ? `youtube ${sim.youtube}` : null,
     sim.refuseStreams ? "youtube streams refused" : null,
-    sim.liner ? `liner ${sim.liner === "blocked" ? "down" : sim.liner}` : null,
+    sim.gearmusic ? `gearmusic ${sim.gearmusic === "blocked" ? "down" : sim.gearmusic}` : null,
     sim.country ? `country ${sim.country}` : null,
   ].filter(Boolean);
   return parts.join(", ");

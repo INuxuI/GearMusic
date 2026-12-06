@@ -8,7 +8,7 @@ import { contentSecurityPolicyPlugin } from "./vite.csp.ts";
 
 // The Android PWA runs in a normal browser, where SoundCloud / YouTube block
 // cross-origin requests. The dev server forwards those few hosts server-side
-// so search and catalog work from the phone without a Liner account.
+// so search and catalog work from the phone without a GearMusic account.
 const MOBILE_PROXY_ROUTES: Array<[string, string]> = [
   ["/mp/sc-home", "https://soundcloud.com"],
   ["/mp/sndcdn/", "https://a-v2.sndcdn.com/"],
@@ -35,7 +35,7 @@ function readRequestBody(req: any): Promise<string | undefined> {
 
 function mobileProxyPlugin(): PluginOption {
   return {
-    name: "liner-mobile-proxy",
+    name: "gearmusic-mobile-proxy",
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const url = req.url || "";
@@ -136,11 +136,11 @@ function mobileProxyPlugin(): PluginOption {
 
 export default defineConfig(({ command, mode }) => {
   if (command === "serve") {
-    const devEnv = loadEnv(mode, process.cwd(), ["LINER_", "VITE_API_URL"]);
+    const devEnv = loadEnv(mode, process.cwd(), ["GEARMUSIC_", "VITE_API_URL"]);
     for (const name of [
-      "LINER_DEV_SIGNING_SECRET",
-      "LINER_SIMULATE",
-      "LINER_SIMULATE_COUNTRY",
+      "GEARMUSIC_DEV_SIGNING_SECRET",
+      "GEARMUSIC_SIMULATE",
+      "GEARMUSIC_SIMULATE_COUNTRY",
       "VITE_API_URL",
     ]) {
       if (devEnv[name] && !process.env[name]) process.env[name] = devEnv[name];
@@ -149,7 +149,7 @@ export default defineConfig(({ command, mode }) => {
 
   // Web-only mode is used by the Android PWA: no native bridge, no
   // single-instance lock, no Tauri window — the mobile shim replaces it.
-  const webOnly = process.env.LINER_WEB_ONLY === "1";
+  const webOnly = process.env.GEARMUSIC_WEB_ONLY === "1";
   // Tauri sets TAURI_ENV_PLATFORM for its beforeDevCommand/beforeBuildCommand
   // hooks. Keep the Electron plugin out of those runs so `tauri dev` does not
   // spawn a second desktop app next to the webview.
@@ -169,11 +169,11 @@ export default defineConfig(({ command, mode }) => {
           entry: "electron/main.ts",
           vite: {
             define: {
-              __LINER_CHANNEL__: JSON.stringify(
-                process.env.LINER_CHANNEL ?? "production",
+              __GEARMUSIC_CHANNEL__: JSON.stringify(
+                process.env.GEARMUSIC_CHANNEL ?? "production",
               ),
-              __LINER_FORCE_LOCAL_RENDERER__: JSON.stringify(
-                process.env.LINER_FORCE_LOCAL_RENDERER === "1",
+              __GEARMUSIC_FORCE_LOCAL_RENDERER__: JSON.stringify(
+                process.env.GEARMUSIC_FORCE_LOCAL_RENDERER === "1",
               ),
               __APP_BUILD_TIME__: JSON.stringify(new Date().toISOString()),
             },
@@ -227,6 +227,14 @@ export default defineConfig(({ command, mode }) => {
       outDir: "dist",
       emptyOutDir: true,
       chunkSizeWarningLimit: 2048,
+      rollupOptions: {
+        input: {
+          main: path.resolve(import.meta.dirname, "index.html"),
+          // The overlay window has its own tiny entry point so it never loads
+          // the main application shell.
+          overlay: path.resolve(import.meta.dirname, "overlay.html"),
+        },
+      },
     },
   };
 });

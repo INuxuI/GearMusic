@@ -126,7 +126,7 @@ async function loadCollection(
 }
 
 export function prefetchCollection(type: string, id: string): void {
-  // Spotify and Apple Music account playlists live outside the Liner catalog.
+  // Spotify and Apple Music account playlists live outside the GearMusic catalog.
   if (id.startsWith("spotify:") || id.startsWith("apple-music:")) return;
   const cacheKey = `collection:${type}:${id}`;
   if (queryCache.get(cacheKey)) return;

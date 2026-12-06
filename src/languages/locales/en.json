@@ -1,4 +1,10 @@
 {
+  "tray": {
+    "show": "Show GearMusic",
+    "hide": "Hide to notification area",
+    "overlay": "Show or hide the overlay",
+    "quit": "Quit GearMusic"
+  },
   "artist": {
     "no_biography": "No biography",
     "followers": "followers",
@@ -863,7 +869,7 @@
         "title": "Sync library",
         "description": "Show playlists from your YouTube account in the library next to GearMusic playlists."
       },
-      "sign_out_with_liner": {
+      "sign_out_with_gearmusic": {
         "title": "Sign out with GearMusic",
         "description": "Also sign out of YouTube when you sign out of your GearMusic account."
       },
@@ -946,6 +952,10 @@
     "remember_window_bounds": {
       "title": "Remember window size and position",
       "description": "Reopen the window at the size and place you left it."
+    },
+    "close_to_tray": {
+      "title": "Close to notification area",
+      "description": "When you close GearMusic, it keeps running in the notification area so music, the overlay and shortcuts stay active. Use “Quit” in the tray menu to stop it completely."
     },
     "autoplay_similar": {
       "title": "Autoplay similar tracks",
@@ -1188,7 +1198,7 @@
       "badge_private": "Private"
     },
     "about": {
-      "liner": "GearMusic",
+      "gearmusic": "GearMusic",
       "telegram": "Channel",
       "discord": "Discord",
       "github": "GitHub",
@@ -1422,9 +1432,13 @@
     "manual": "Manual (drag to reorder)",
     "youtube_hint": "No YouTube order saved yet — fetching it now.",
     "added": "By date added",
+    "added_desc": "By date added (oldest first)",
     "title": "By title (A–Z)",
+    "title_desc": "By title (Z–A)",
     "duration": "By duration",
-    "popularity": "By popularity"
+    "duration_desc": "By duration (longest first)",
+    "popularity": "By popularity",
+    "popularity_desc": "By popularity (least played first)"
   },
   "youtube_auth": {
     "title": "Sign in to YouTube to keep listening",

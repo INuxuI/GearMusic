@@ -1,10 +1,6 @@
 import { InnertubeError, type InnertubeProfile } from "./innertubeClient";
 import { PLAYBACK_PROFILES } from "./playbackProfiles";
 import { log } from "@/shared/utils/logger";
-import {
-  resetWebRemixSession,
-  resolveWebRemixAudioStream,
-} from "./webRemixAudio";
 import { resolveWithProfile } from "./profileAudio";
 import { assertStreamReachable, isStreamRefused } from "./streamProbe";
 import type { ResolvedAudioStream } from "./innertubeAudioFormats";
@@ -19,6 +15,30 @@ export {
 } from "./playbackProfiles";
 
 let lastWorkingProfile: InnertubeProfile | null = null;
+
+// youtubei.js (and its JavaScript parser) is only needed by the WEB_REMIX
+// fallback. Loading it on demand keeps it out of the startup bundle; the app
+// profiles keep working even when this import is unavailable.
+type WebRemixModule = typeof import("./webRemixAudio");
+let webRemixModule: WebRemixModule | null = null;
+let webRemixModulePromise: Promise<WebRemixModule> | null = null;
+
+function loadWebRemix(): Promise<WebRemixModule> {
+  if (webRemixModule) return Promise.resolve(webRemixModule);
+  if (!webRemixModulePromise) {
+    webRemixModulePromise = import("./webRemixAudio").then(
+      (module) => {
+        webRemixModule = module;
+        return module;
+      },
+      (error) => {
+        webRemixModulePromise = null;
+        throw error;
+      },
+    );
+  }
+  return webRemixModulePromise;
+}
 
 export function resetPlaybackProfilePreference(): void {
   lastWorkingProfile = null;
@@ -53,7 +73,11 @@ async function resolveViaWebRemix(
 ): Promise<ResolvedAudioStream | null> {
   for (let attempt = 0; attempt < WEB_REMIX_ATTEMPTS; attempt += 1) {
     try {
-      const stream = await resolveWebRemixAudioStream(videoId, options);
+      const webRemix = await loadWebRemix();
+      const stream = await webRemix.resolveWebRemixAudioStream(
+        videoId,
+        options,
+      );
       await assertStreamReachable(
         stream.url,
         stream.contentLength,
@@ -63,7 +87,7 @@ async function resolveViaWebRemix(
       return stream;
     } catch (error) {
       if (options.signal?.aborted) throw error;
-      resetWebRemixSession();
+      webRemixModule?.resetWebRemixSession();
       const message = error instanceof Error ? error.message : String(error);
       lastWebRemixError = message;
       failures.push(`WEB_REMIX: ${message}`);

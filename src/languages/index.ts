@@ -1,4 +1,5 @@
 export { I18nProvider, useTranslation } from "./I18nProvider";
+export { loadAllLocales, loadLocale } from "./data";
 export {
   getStoredLocale,
   storeLocale,

@@ -5,8 +5,8 @@
 //! system is intentionally not ported: updating the app updates the UI too.
 //!
 //! Only Tauri installers (`*_x64-setup.exe`, `*_arm64-setup.exe`) are accepted.
-//! The upstream Electron feed publishes `Liner-Setup-<version>.exe`; that file
-//! must never be installed by the Rust port, so it is ignored on purpose.
+//! The upstream Electron feed publishes its own installer; that file must
+//! never be installed by the Rust port, so it is ignored on purpose.
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -157,7 +157,7 @@ fn error_check(message: impl Into<String>) -> UpdateCheck {
 
 fn build_client(timeout: Duration) -> Result<reqwest::blocking::Client, String> {
     reqwest::blocking::Client::builder()
-        .user_agent(format!("Liner/{}", env!("CARGO_PKG_VERSION")))
+        .user_agent(format!("GearMusic/{}", env!("CARGO_PKG_VERSION")))
         .timeout(timeout)
         // The harness proxy breaks HTTP/2; GitHub works fine over HTTP/1.1.
         .http1_only()
@@ -166,7 +166,7 @@ fn build_client(timeout: Duration) -> Result<reqwest::blocking::Client, String> 
 }
 
 fn check_blocking(app: &AppHandle, state: &UpdaterState) -> UpdateCheck {
-    if cfg!(debug_assertions) && std::env::var_os("LINER_UPDATER_FORCE").is_none() {
+    if cfg!(debug_assertions) && std::env::var_os("GEARMUSIC_UPDATER_FORCE").is_none() {
         return error_check("Updater is disabled in dev mode");
     }
 
@@ -526,10 +526,10 @@ mod tests {
 
     #[test]
     fn only_accepts_tauri_installers() {
-        assert!(is_tauri_installer("Liner_0.2.13_x64-setup.exe"));
-        assert!(is_tauri_installer("Liner_0.2.13_arm64-setup.exe"));
-        assert!(!is_tauri_installer("Liner-Setup-0.2.13.exe"));
-        assert!(!is_tauri_installer("Liner-0.2.13-x64.zip"));
+        assert!(is_tauri_installer("GearMusic_0.2.13_x64-setup.exe"));
+        assert!(is_tauri_installer("GearMusic_0.2.13_arm64-setup.exe"));
+        assert!(!is_tauri_installer("GearMusic-Setup-0.2.13.exe"));
+        assert!(!is_tauri_installer("GearMusic-0.2.13-x64.zip"));
         assert!(!is_tauri_installer("latest.yml"));
     }
 

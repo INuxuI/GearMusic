@@ -24,7 +24,7 @@ import {
   type FriendProfile,
   type RemoteStats,
 } from "../useFriends";
-import type { LinerProfile, PinnedItem } from "../types";
+import type { GearMusicProfile, PinnedItem } from "../types";
 import { isSafeHttpUrl } from "../links";
 
 interface PinTrackOption {
@@ -194,7 +194,7 @@ export function SocialPanel() {
     searchUsers,
   } = useFriends(statuses);
   const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<LinerProfile[]>([]);
+  const [searchResults, setSearchResults] = useState<GearMusicProfile[]>([]);
   const [pinPickerOpen, setPinPickerOpen] = useState(false);
   const [pinTab, setPinTab] = useState<"tracks" | "playlists">("tracks");
   const [pinQuery, setPinQuery] = useState("");
@@ -578,7 +578,7 @@ export function SocialPanel() {
             type="button"
             onClick={() => {
               setNickname("");
-              window.dispatchEvent(new Event("liner:show-account"));
+              window.dispatchEvent(new Event("gearmusic:show-account"));
             }}
             className="h-[34px] w-fit cursor-pointer rounded-[9px] border-0 bg-btn-primary-bg px-[14px] text-[12px] font-[600] text-btn-primary-text"
           >
@@ -590,7 +590,7 @@ export function SocialPanel() {
   }
 
   const title = profile?.display_name || nickname || "GearMusic";
-  const handle = profile?.username || user.email?.split("@")[0] || "liner";
+  const handle = profile?.username || user.email?.split("@")[0] || "gearmusic";
   const totalMinutes = Math.round(stats.totalMs / 60000);
 
   return (

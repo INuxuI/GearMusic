@@ -14,7 +14,7 @@ export const useLocalProfile = create<LocalProfileState>()(
       setNickname: (nickname) => set({ nickname: nickname.trim() || null }),
     }),
     {
-      name: "liner_local_profile",
+      name: "gearmusic_local_profile",
       storage: createJSONStorage(() => scopedStorage(localStorage)),
     },
   ),

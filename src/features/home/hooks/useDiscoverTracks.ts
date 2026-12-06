@@ -8,7 +8,7 @@ const DISCOVER_POLICY = {
   maxAgeMs: 24 * 60 * 60_000,
 };
 
-/** Public "popular right now" tracks — no Liner account required. */
+/** Public "popular right now" tracks — no GearMusic account required. */
 export function useDiscoverTracks() {
   const { data, isLoading } = useCachedResource<Track[]>(
     "home:discover-tracks",

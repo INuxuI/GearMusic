@@ -12,7 +12,7 @@ const PREFLIGHT_STATUS_LINE = "HTTP/1.1 200 OK";
 // hosts the renderer calls cross-origin (fetch, <audio crossorigin>, cors images
 // for the webgl/canvas cover effects). each entry also matches its subdomains.
 const OPEN_CORS_DOMAINS = [
-  // liner api, covers proxy, telemetry
+  // gearmusic api, covers proxy, telemetry
   "tryliner.fun",
   // innertube, tv oauth, player js, audio streams, thumbnails and avatars
   "youtube.com",
@@ -38,7 +38,7 @@ const OPEN_CORS_DOMAINS = [
   "genius.com",
   // public lyrics fallback source
   "lrclib.net",
-  // presigned liner audio urls
+  // presigned gearmusic audio urls
   "r2.cloudflarestorage.com",
   // google fonts from index.html
   "fonts.googleapis.com",

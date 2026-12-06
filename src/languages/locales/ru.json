@@ -1,4 +1,10 @@
 {
+  "tray": {
+    "show": "Открыть GearMusic",
+    "hide": "Свернуть в область уведомлений",
+    "overlay": "Показать или скрыть оверлей",
+    "quit": "Выйти из GearMusic"
+  },
   "artist": {
     "no_biography": "Нет биографии",
     "followers": "подписчиков",
@@ -732,7 +738,7 @@
         "title": "Синхронизировать библиотеку",
         "description": "Показывать плейлисты из аккаунта YouTube в библиотеке рядом с плейлистами GearMusic."
       },
-      "sign_out_with_liner": {
+      "sign_out_with_gearmusic": {
         "title": "Выходить вместе с GearMusic",
         "description": "Выходить из YouTube, когда вы выходите из аккаунта GearMusic."
       },
@@ -848,6 +854,10 @@
     "remember_window_bounds": {
       "title": "Запоминать размер и положение окна",
       "description": "Открывать окно с тем же размером и на том же месте, где оно было закрыто."
+    },
+    "close_to_tray": {
+      "title": "Закрывать в область уведомлений",
+      "description": "Когда вы закрываете GearMusic, приложение остаётся в области уведомлений, чтобы музыка, оверлей и горячие клавиши продолжали работать. Чтобы полностью выйти, выберите «Выход» в меню значка."
     },
     "autoplay_similar": {
       "title": "Автовоспроизведение похожих треков",
@@ -1097,7 +1107,7 @@
       "badge_private": "Приватный"
     },
     "about": {
-      "liner": "GearMusic",
+      "gearmusic": "GearMusic",
       "telegram": "Канал",
       "discord": "Discord",
       "github": "GitHub",

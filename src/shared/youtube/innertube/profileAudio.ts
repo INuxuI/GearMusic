@@ -4,7 +4,7 @@ import {
   type InnertubeProfile,
 } from "./innertubeClient";
 import { resetClientVisitorData } from "../session/visitorSession";
-import { getWebPlayer, type WebPlayer } from "./webRemixAudio";
+import type { WebPlayer } from "./webRemixAudio";
 import { assertStreamReachable } from "./streamProbe";
 import {
   extractAudioFormats,
@@ -54,7 +54,9 @@ export async function resolveWithProfile(
   profile: InnertubeProfile,
   options: ProfileAudioOptions,
 ): Promise<ResolvedAudioStream> {
-  const player = profile.requiresJsPlayer ? await getWebPlayer() : null;
+  const player = profile.requiresJsPlayer
+    ? await (await import("./webRemixAudio")).getWebPlayer()
+    : null;
   const request = () =>
     postInnertube("player", playerBody(videoId, player), {
       profile,

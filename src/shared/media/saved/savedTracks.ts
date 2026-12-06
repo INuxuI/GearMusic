@@ -37,8 +37,8 @@ export function savedCoverUrl(record: SavedTrackRecord): string {
 }
 
 function savedMediaBase(): string {
-  if (typeof window === "undefined") return "liner-local://";
-  return window.linerElectron?.localTrackBaseUrl || "liner-local://";
+  if (typeof window === "undefined") return "gearmusic-local://";
+  return window.gearmusicElectron?.localTrackBaseUrl || "gearmusic-local://";
 }
 
 export function trackToSavedMeta(track: Track): SavedTrackMeta {
@@ -78,7 +78,7 @@ export async function readSavedLyrics<T>(
   isValid: (value: unknown) => value is T,
 ): Promise<T | null> {
   if (!isSavedTrack(trackId)) return null;
-  const stored = await window.linerElectron
+  const stored = await window.gearmusicElectron
     ?.savedTracksGetLyrics(trackId)
     .catch(() => null);
   return isValid(stored) ? stored : null;

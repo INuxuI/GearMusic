@@ -5,11 +5,11 @@ interface YoutubePreferencesState {
   accountPlayback: boolean;
   promptSignIn: boolean;
   syncLibrary: boolean;
-  signOutWithLiner: boolean;
+  signOutWithGearMusic: boolean;
   setAccountPlayback: (accountPlayback: boolean) => void;
   setPromptSignIn: (promptSignIn: boolean) => void;
   setSyncLibrary: (syncLibrary: boolean) => void;
-  setSignOutWithLiner: (signOutWithLiner: boolean) => void;
+  setSignOutWithGearMusic: (signOutWithGearMusic: boolean) => void;
 }
 
 export const useYoutubePreferences = create<YoutubePreferencesState>()(
@@ -18,14 +18,14 @@ export const useYoutubePreferences = create<YoutubePreferencesState>()(
       accountPlayback: true,
       promptSignIn: true,
       syncLibrary: true,
-      signOutWithLiner: false,
+      signOutWithGearMusic: false,
       setAccountPlayback: (accountPlayback) => set({ accountPlayback }),
       setPromptSignIn: (promptSignIn) => set({ promptSignIn }),
       setSyncLibrary: (syncLibrary) => set({ syncLibrary }),
-      setSignOutWithLiner: (signOutWithLiner) => set({ signOutWithLiner }),
+      setSignOutWithGearMusic: (signOutWithGearMusic) => set({ signOutWithGearMusic }),
     }),
     {
-      name: "liner_youtube_preferences",
+      name: "gearmusic_youtube_preferences",
       storage: createJSONStorage(() => localStorage),
     },
   ),
@@ -39,6 +39,6 @@ export function prefersSignInPrompt(): boolean {
   return useYoutubePreferences.getState().promptSignIn;
 }
 
-export function prefersSignOutWithLiner(): boolean {
-  return useYoutubePreferences.getState().signOutWithLiner;
+export function prefersSignOutWithGearMusic(): boolean {
+  return useYoutubePreferences.getState().signOutWithGearMusic;
 }

@@ -44,30 +44,45 @@ export function useOverlaySync() {
 
   // Sync auth status to Electron overlay manager
   useEffect(() => {
-    window.linerElectron?.setOverlayAuthenticated?.(isAuthenticated);
+    window.gearmusicElectron?.setOverlayAuthenticated?.(isAuthenticated);
     if (!isAuthenticated) {
-      window.linerElectron?.closeOverlay?.();
+      window.gearmusicElectron?.closeOverlay?.();
     }
   }, [isAuthenticated]);
 
-  // Sync settings on mount
+  // Sync settings on mount. The overlay geometry is owned by the native
+  // settings file, so the renderer must never send `width`/`height` here:
+  // the persisted default (320) used to overwrite the real saved size when
+  // the native size query was unavailable. Only mirror the native width into
+  // the store so the persisted copy tracks real resizes.
   useEffect(() => {
     const s = useOverlaySettingsStore.getState();
-    void Promise.resolve(window.linerElectron?.getOverlaySize?.()).then(
-      (size) => {
-        window.linerElectron?.updateOverlaySettings?.({
-          enabled: s.enabled,
-          position: s.position,
-          shortcut: s.shortcut,
-          lockShortcut: s.lockShortcut,
-          autoShowOnMinimize: s.autoShowOnMinimize,
-          alwaysOnTop: s.alwaysOnTop,
-          width: size?.width ?? s.width,
-          height: size?.height,
-          theme: s.theme,
-        });
-      },
-    );
+    const bridge = window.gearmusicElectron;
+    bridge?.updateOverlaySettings?.({
+      enabled: s.enabled,
+      position: s.position,
+      shortcut: s.shortcut,
+      lockShortcut: s.lockShortcut,
+      autoShowOnMinimize: s.autoShowOnMinimize,
+      alwaysOnTop: s.alwaysOnTop,
+      theme: s.theme,
+    });
+    void Promise.resolve()
+      .then(() => bridge?.getOverlaySize?.())
+      .then((size) => {
+        if (size && Number.isFinite(size.width)) {
+          useOverlaySettingsStore.setState({ width: Math.round(size.width) });
+        }
+      })
+      .catch(() => {});
+    const unsubscribe = bridge?.onOverlaySizeChanged?.((size) => {
+      if (size && Number.isFinite(size.width)) {
+        useOverlaySettingsStore.setState({ width: Math.round(size.width) });
+      }
+    });
+    return () => {
+      unsubscribe?.();
+    };
   }, []);
 
   // Hide overlay when user logs out or session is cleared
@@ -76,10 +91,10 @@ export function useOverlaySync() {
       const authed =
         useAuthStore.getState().status === "authenticated" ||
         Boolean(useLocalProfile.getState().nickname);
-      window.linerElectron?.setOverlayAuthenticated?.(authed);
+      window.gearmusicElectron?.setOverlayAuthenticated?.(authed);
       if (!authed) {
-        window.linerElectron?.closeOverlay?.();
-        window.linerElectron?.sendOverlayAction?.({ type: "closeOverlay" });
+        window.gearmusicElectron?.closeOverlay?.();
+        window.gearmusicElectron?.sendOverlayAction?.({ type: "closeOverlay" });
       }
     };
     window.addEventListener("auth:changed", handleAuthChange);
@@ -90,9 +105,9 @@ export function useOverlaySync() {
 
   // Listen for actions from overlay
   useEffect(() => {
-    if (!window.linerElectron?.onOverlayAction) return;
+    if (!window.gearmusicElectron?.onOverlayAction) return;
 
-    const cleanup = window.linerElectron.onOverlayAction(
+    const cleanup = window.gearmusicElectron.onOverlayAction(
       (action: OverlayAction) => {
         switch (action.type) {
           case "togglePlay":
@@ -208,7 +223,7 @@ export function useOverlaySync() {
   }, []);
 
   useEffect(() => {
-    if (!window.linerElectron?.overlayUpdateState) return;
+    if (!window.gearmusicElectron?.overlayUpdateState) return;
     if (!isAuthenticated) return;
 
     const artistName =
@@ -262,7 +277,7 @@ export function useOverlaySync() {
       rate,
       playing: status === "playing",
     };
-    window.linerElectron.overlayUpdateState(payload);
+    window.gearmusicElectron.overlayUpdateState(payload);
   }, [
     isAuthenticated,
     status,

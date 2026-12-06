@@ -32,9 +32,9 @@ const DEFAULT_SETTINGS: OverlaySettings = {
 function notifyElectron(patch: Partial<OverlaySettings>) {
   if (
     typeof window !== "undefined" &&
-    window.linerElectron?.updateOverlaySettings
+    window.gearmusicElectron?.updateOverlaySettings
   ) {
-    window.linerElectron.updateOverlaySettings(patch);
+    window.gearmusicElectron.updateOverlaySettings(patch);
   }
 }
 
@@ -82,7 +82,7 @@ export const useOverlaySettingsStore = create<OverlaySettingsState>()(
       },
     }),
     {
-      name: "liner_overlay_settings_v1",
+      name: "gearmusic_overlay_settings_v1",
       storage: createJSONStorage(() => localStorage),
       onRehydrateStorage: () => (state) => {
         if (state?.shortcut) {

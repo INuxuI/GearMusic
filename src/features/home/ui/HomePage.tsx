@@ -25,7 +25,7 @@ import {
 export default function HomePage() {
   const [attempt, setAttempt] = useState(0);
   const nickname = useLocalProfile((state) => state.nickname);
-  // Liner's account-backed feed is gone; the local feed is built from listening
+  // GearMusic's account-backed feed is gone; the local feed is built from listening
   // stats and public discovery tracks, so it works with or without an account.
   if (nickname) return <LocalHomePage />;
   return <HomeFeed key={attempt} onRetry={() => setAttempt((n) => n + 1)} />;

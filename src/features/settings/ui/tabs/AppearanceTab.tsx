@@ -20,8 +20,9 @@ export function AppearanceTab({ searchQuery }: { searchQuery?: string }) {
   const { t, locale, setLocale } = useTranslation();
   const [mounted, setMounted] = useState(false);
   const { theme, setTheme } = useTheme();
-  const electron = typeof window !== "undefined" ? window.linerElectron : null;
+  const electron = typeof window !== "undefined" ? window.gearmusicElectron : null;
   const [rememberWindowBounds, setRememberWindowBounds] = useState(false);
+  const [closeToTray, setCloseToTray] = useState(true);
   const backgroundStyle = useBackgroundStyleStore((state) => state.style);
   const setBackgroundStyle = useBackgroundStyleStore((state) => state.setStyle);
   const coverBlur = useBackgroundStyleStore((state) => state.blur);
@@ -50,6 +51,12 @@ export function AppearanceTab({ searchQuery }: { searchQuery?: string }) {
         if (!cancelled) setRememberWindowBounds(enabled);
       })
       .catch(() => {});
+    electron
+      ?.getCloseToTray?.()
+      .then((enabled) => {
+        if (!cancelled) setCloseToTray(enabled);
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -61,6 +68,14 @@ export function AppearanceTab({ searchQuery }: { searchQuery?: string }) {
       ?.setRememberWindowBounds?.(enabled)
       .then(setRememberWindowBounds)
       .catch(() => setRememberWindowBounds(!enabled));
+  };
+
+  const changeCloseToTray = (enabled: boolean) => {
+    setCloseToTray(enabled);
+    electron
+      ?.setCloseToTray?.(enabled)
+      .then(setCloseToTray)
+      .catch(() => setCloseToTray(!enabled));
   };
 
   return (
@@ -198,6 +213,22 @@ export function AppearanceTab({ searchQuery }: { searchQuery?: string }) {
             <ToggleSwitch
               checked={rememberWindowBounds}
               onChange={changeRememberWindowBounds}
+            />
+          }
+        />
+      ) : null}
+
+      {electron?.setCloseToTray ? (
+        <SettingRow
+          title={t("settings.close_to_tray.title")}
+          description={t("settings.close_to_tray.description")}
+          titleKey="settings.close_to_tray.title"
+          descKey="settings.close_to_tray.description"
+          searchQuery={searchQuery}
+          control={
+            <ToggleSwitch
+              checked={closeToTray}
+              onChange={changeCloseToTray}
             />
           }
         />

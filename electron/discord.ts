@@ -39,9 +39,9 @@ export interface DiscordRpcStatePayload {
   artistImageUrl?: string;
 }
 
-export const LINER_DISCORD_APPLICATION_ID = "1561339119617974362";
+export const GEARMUSIC_DISCORD_APPLICATION_ID = "1561339119617974362";
 
-// Public GearMusic pages. The old tryliner.fun links point at the legacy Liner
+// Public GearMusic pages. The old tryliner.fun links point at the legacy GearMusic
 // site, so Discord activity buttons now send listeners to the GearMusic repo.
 export const GEARMUSIC_GITHUB_URL = "https://github.com/INuxuI/GearMusic";
 export const GEARMUSIC_DOWNLOAD_URL = `${GEARMUSIC_GITHUB_URL}/releases/latest`;
@@ -70,7 +70,7 @@ export function buildActivityButtons(
 
 function builtInApplicationId(): string {
   return (
-    process.env.LINER_DISCORD_CLIENT_ID?.trim() || LINER_DISCORD_APPLICATION_ID
+    process.env.GEARMUSIC_DISCORD_CLIENT_ID?.trim() || GEARMUSIC_DISCORD_APPLICATION_ID
   );
 }
 

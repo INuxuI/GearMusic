@@ -16,7 +16,7 @@ export const useLyricsVisibilityStore = create<LyricsVisibilityState>()(
       setVisible: (visible) => set({ visible }),
     }),
     {
-      name: "liner_lyrics_visible",
+      name: "gearmusic_lyrics_visible",
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({ visible: state.visible }),
     },

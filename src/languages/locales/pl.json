@@ -1,4 +1,10 @@
 {
+  "tray": {
+    "show": "Otwórz GearMusic",
+    "hide": "Minimalizuj do zasobnika",
+    "overlay": "Pokaż lub ukryj nakładkę",
+    "quit": "Zakończ GearMusic"
+  },
   "artist": {
     "no_biography": "Brak biografii",
     "followers": "obserwujących",
@@ -608,6 +614,10 @@
       "title": "Zapamiętuj rozmiar i położenie okna",
       "description": "Otwieraj okno w tym samym rozmiarze i miejscu, w którym zostało zamknięte."
     },
+    "close_to_tray": {
+      "title": "Zamykaj do zasobnika systemowego",
+      "description": "Gdy zamkniesz GearMusic, aplikacja pozostanie w zasobniku, aby muzyka, nakładka i skróty działały dalej. Aby ją całkowicie zamknąć, wybierz „Zakończ” w menu ikony."
+    },
     "autoplay_similar": {
       "title": "Automatycznie odtwarzaj podobne utwory",
       "description": "Automatycznie dodaje podobne utwory, gdy kolejka się skończy."
@@ -781,7 +791,7 @@
       "badge_private": "Prywatny"
     },
     "about": {
-      "liner": "GearMusic",
+      "gearmusic": "GearMusic",
       "telegram": "Kanał",
       "discord": "Discord",
       "github": "GitHub",

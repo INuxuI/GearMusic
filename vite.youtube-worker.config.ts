@@ -11,7 +11,7 @@ export default defineConfig({
     emptyOutDir: false,
     lib: {
       entry: "src/desktop/youtube/worker-entry.ts",
-      name: "LinerYoutubeWorker",
+      name: "GearMusicYoutubeWorker",
       formats: ["iife"],
       fileName: () => "youtube-worker.js",
     },

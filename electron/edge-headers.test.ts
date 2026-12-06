@@ -22,9 +22,9 @@ describe("edge headers", () => {
       Cookie: "cf_clearance=abc.def-123_456789",
     });
     expect(
-      withEdgeHeaders({ cookie: "a=1", "X-Liner-Edge": "own" }, state),
+      withEdgeHeaders({ cookie: "a=1", "x-liner-edge": "own" }, state),
     ).toEqual({
-      "X-Liner-Edge": "own",
+      "x-liner-edge": "own",
       Cookie: "a=1; cf_clearance=abc.def-123_456789",
     });
     expect(

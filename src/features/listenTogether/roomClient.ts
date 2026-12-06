@@ -1,13 +1,27 @@
-import mqtt, { type MqttClient } from "mqtt";
+import type { MqttClient } from "mqtt";
 import type { RoomMessage } from "./types";
 
 // Public, no-account MQTT broker over WebSockets. Room codes are random and
 // messages are never retained, so nothing persists on the broker.
 const BROKER_URL = "wss://broker.emqx.io:8084/mqtt";
-const ROOM_PREFIX = "liner/room/";
+const ROOM_PREFIX = "gearmusic/room/";
 
 let client: MqttClient | null = null;
 let currentTopic = "";
+// Incremented whenever the room changes, so a slow MQTT import cannot connect
+// to a room the user already left.
+let generation = 0;
+let mqttModulePromise: Promise<typeof import("mqtt")> | null = null;
+
+function loadMqtt(): Promise<typeof import("mqtt")> {
+  if (!mqttModulePromise) {
+    mqttModulePromise = import("mqtt").catch((error) => {
+      mqttModulePromise = null;
+      throw error;
+    });
+  }
+  return mqttModulePromise;
+}
 
 export function roomTopic(code: string): string {
   return `${ROOM_PREFIX}${code.toLowerCase().replace(/[^a-z0-9]/g, "")}/v1`;
@@ -21,31 +35,51 @@ export function connectToRoom(
   code: string,
   clientId: string,
   onMessage: (message: RoomMessage) => void,
-): MqttClient {
+  onConnect?: () => void,
+): void {
   const topic = roomTopic(code);
-  if (client && currentTopic === topic && client.connected) return client;
+  if (client && currentTopic === topic && client.connected) return;
 
-  client?.end(true);
+  const id = ++generation;
   currentTopic = topic;
-  client = mqtt.connect(BROKER_URL, {
-    clientId: `liner_${clientId}`,
-    clean: true,
-    reconnectPeriod: 2000,
-    connectTimeout: 8000,
-  });
+  client?.end(true);
+  client = null;
 
-  client.on("connect", () => {
-    client?.subscribe(topic, { qos: 0 }, () => {});
-  });
+  // MQTT is only needed inside a listening room. Importing it lazily keeps
+  // ~320 KB of client code out of the normal startup path.
+  void loadMqtt()
+    .then(({ default: mqtt }) => {
+      if (id !== generation) return;
+      const next = mqtt.connect(BROKER_URL, {
+        clientId: `gearmusic_${clientId}`,
+        clean: true,
+        reconnectPeriod: 2000,
+        connectTimeout: 8000,
+      });
+      client = next;
 
-  client.on("message", (_topic, payload) => {
-    try {
-      const message = JSON.parse(payload.toString()) as RoomMessage;
-      if (message && typeof message.type === "string") onMessage(message);
-    } catch {}
-  });
+      next.on("connect", () => {
+        if (id !== generation) return;
+        next.subscribe(topic, { qos: 0 }, () => {
+          try {
+            onConnect?.();
+          } catch (error) {
+            console.warn("[listenTogether] room connect hook failed", error);
+          }
+        });
+      });
 
-  return client;
+      next.on("message", (_topic, payload) => {
+        try {
+          const message = JSON.parse(payload.toString()) as RoomMessage;
+          if (message && typeof message.type === "string") onMessage(message);
+        } catch {}
+      });
+    })
+    .catch((error) => {
+      if (id !== generation) return;
+      console.warn("[listenTogether] MQTT unavailable", error);
+    });
 }
 
 export function publishToRoom(code: string, message: RoomMessage): void {
@@ -54,6 +88,7 @@ export function publishToRoom(code: string, message: RoomMessage): void {
 }
 
 export function disconnectFromRoom(): void {
+  generation += 1;
   client?.end(true);
   client = null;
   currentTopic = "";

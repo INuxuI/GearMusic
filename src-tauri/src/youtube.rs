@@ -264,7 +264,7 @@ async fn create_worker(app: &AppHandle) -> Result<Worker, String> {
             .map_err(|error| format!("invalid YouTube worker URL: {error}"))?;
         let window =
             tauri::WebviewWindowBuilder::new(app, WORKER_LABEL, tauri::WebviewUrl::External(url))
-                .title("Liner YouTube")
+                .title("GearMusic YouTube")
                 .visible(false)
                 .skip_taskbar(true)
                 .user_agent(APP_USER_AGENT)
@@ -272,6 +272,11 @@ async fn create_worker(app: &AppHandle) -> Result<Worker, String> {
                 .initialization_script(script)
                 .build()
                 .map_err(|error| format!("YouTube worker window failed: {error}"))?;
+        // WebView2 can show the host window while it creates the controller even
+        // when the builder asked for a hidden window. Hide it again explicitly
+        // so this worker never appears on screen or in the taskbar.
+        let _ = window.set_skip_taskbar(true);
+        let _ = window.hide();
         install_worker_hooks(&window, handler_shared);
         Ok::<WebviewWindow, String>(window)
     })

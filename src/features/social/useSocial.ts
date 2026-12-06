@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { getSupabase } from "./supabase";
-import type { Compatibility, ListeningStatus, LinerProfile } from "./types";
+import type { Compatibility, ListeningStatus, GearMusicProfile } from "./types";
 import { usePlayerStore } from "@/features/player";
 import { useListeningStatsStore } from "@/features/stats/store/listeningStatsStore";
 import { useAuth } from "./useAuth";
@@ -181,7 +181,7 @@ export function useCompatibility(): Compatibility[] {
       const mine = new Set(topArtists(stats));
       const list = (
         data as Pick<
-          LinerProfile,
+          GearMusicProfile,
           "id" | "username" | "display_name" | "top_artists"
         >[]
       )
@@ -236,14 +236,14 @@ export function useCompatibility(): Compatibility[] {
 }
 
 export function useProfile() {
-  const [profile, setProfile] = useState<LinerProfile | null>(null);
+  const [profile, setProfile] = useState<GearMusicProfile | null>(null);
   const { user } = useAuth();
   const stats = useListeningStatsStore((state) => state.tracks);
 
   const save = useCallback(
-    async (patch: Partial<LinerProfile>) => {
+    async (patch: Partial<GearMusicProfile>) => {
       if (!user) return false;
-      const base: LinerProfile = profile ?? {
+      const base: GearMusicProfile = profile ?? {
         id: user.id,
         username: user.email?.split("@")[0] ?? user.id,
         display_name: user.email?.split("@")[0] ?? "GearMusic",
@@ -254,7 +254,7 @@ export function useProfile() {
         top_artists: [],
         updated_at: new Date().toISOString(),
       };
-      const next: LinerProfile = {
+      const next: GearMusicProfile = {
         id: user.id,
         username: patch.username ?? base.username,
         display_name: patch.display_name ?? base.display_name,
@@ -294,7 +294,7 @@ export function useProfile() {
           console.error("[profile] load failed", error);
           return;
         }
-        if (!cancelled && data) setProfile(data as LinerProfile);
+        if (!cancelled && data) setProfile(data as GearMusicProfile);
       });
     return () => {
       cancelled = true;

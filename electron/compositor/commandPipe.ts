@@ -13,7 +13,7 @@ export interface CommandPipe {
 
 function pipePath(): string {
   const base = process.env.XDG_RUNTIME_DIR || os.tmpdir();
-  return path.join(base, `liner-${process.pid}.cmd`);
+  return path.join(base, `gearmusic-${process.pid}.cmd`);
 }
 
 function shellQuote(value: string): string {

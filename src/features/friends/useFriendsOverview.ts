@@ -6,14 +6,14 @@ import {
   PROFILE_COLUMNS,
   type RemoteStats,
 } from "@/features/social/useFriends";
-import type { LinerProfile } from "@/features/social/types";
+import type { GearMusicProfile } from "@/features/social/types";
 
 export interface FriendOverview {
-  profile: LinerProfile;
+  profile: GearMusicProfile;
   stats: RemoteStats | null;
 }
 
-type ProfileRow = LinerProfile & { stats?: unknown };
+type ProfileRow = GearMusicProfile & { stats?: unknown };
 
 let overviewChannelId = 0;
 

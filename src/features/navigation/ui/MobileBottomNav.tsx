@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from "react-router-dom";
-import { useModalStore } from "@/features/library";
+import { useModalStore } from "@/features/library/store/modalStore";
 
 /** YouTube-Music-style bottom navigation for the phone PWA. */
 export function MobileBottomNav() {

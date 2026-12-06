@@ -555,7 +555,7 @@ export function resolveApiErrorMessage(
   return t(fallbackKey);
 }
 
-// ---- Types from @liner/contracts --------------------------------------------
+// ---- Types from @gearmusic/contracts --------------------------------------------
 
 export type {
   SearchType,

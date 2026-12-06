@@ -14,7 +14,13 @@ export function isAudioFile(file: File): boolean {
   return AUDIO_EXTENSION.test(file.name);
 }
 
-export function useAudioFileDrop(onDrop: (files: File[]) => void) {
+export function isAudioPath(path: string): boolean {
+  return AUDIO_EXTENSION.test(path);
+}
+
+export function useAudioFileDrop(
+  onDrop: (files: File[], paths?: string[]) => void,
+) {
   const [dragging, setDragging] = useState(false);
   const [fileCount, setFileCount] = useState(0);
   const depth = useRef(0);
@@ -23,6 +29,32 @@ export function useAudioFileDrop(onDrop: (files: File[]) => void) {
   useEffect(() => {
     onDropRef.current = onDrop;
   }, [onDrop]);
+
+  useEffect(() => {
+    // WebView2 intercepts OS drops before the DOM sees them, so Tauri exposes
+    // the native paths instead. Keep the HTML5 listeners for the Electron build.
+    const bridge = window.gearmusicElectron;
+    if (!bridge?.onExternalFileDrop) return;
+    return bridge.onExternalFileDrop((event) => {
+      if (event.type === "enter") {
+        const paths = event.paths ?? [];
+        if (paths.length === 0) return;
+        setFileCount(paths.length);
+        setDragging(true);
+        return;
+      }
+      if (event.type === "leave") {
+        setDragging(false);
+        return;
+      }
+      if (event.type === "drop") {
+        const paths = event.paths ?? [];
+        setDragging(false);
+        setFileCount(paths.length);
+        onDropRef.current([], paths);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     const enter = (event: DragEvent) => {

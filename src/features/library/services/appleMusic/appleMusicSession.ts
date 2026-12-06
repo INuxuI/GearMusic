@@ -7,7 +7,7 @@ const AUTH_CHANGED_EVENT = "apple-music-auth:changed";
 
 function bridge() {
   if (typeof window === "undefined") return null;
-  return window.linerElectron?.appleMusicAuth ?? null;
+  return window.gearmusicElectron?.appleMusicAuth ?? null;
 }
 
 function notifyChanged(): void {

@@ -1,8 +1,8 @@
-import type { LinerElectronApi } from "../electron/preload";
+import type { GearMusicElectronApi } from "../electron/preload";
 
 declare global {
   interface Window {
-    linerElectron?: LinerElectronApi;
+    gearmusicElectron?: GearMusicElectronApi;
   }
 }
 

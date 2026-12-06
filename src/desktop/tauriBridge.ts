@@ -1,7 +1,7 @@
 import type {
   DeeplinkTarget,
   ElectronCacheStats,
-  LinerElectronApi,
+  GearMusicElectronApi,
   WindowState,
 } from "../../electron/preload";
 import type {
@@ -17,6 +17,13 @@ import type {
   SavedTracksPartUsage,
 } from "../../electron/saved-tracks/types";
 import type { SpotifySession } from "../../electron/spotifySessionStore";
+import type { AppleMusicSession } from "../../electron/appleMusicSessionStore";
+import type {
+  AuthRefreshResult,
+  StoredAuthSession,
+} from "../../electron/auth-session-store";
+import type { MainNetResult } from "../../electron/netdiag";
+import type { NetProbeResult } from "../../electron/netprobe/types";
 import { mobileSignCoverUrl, mobileSignRequest } from "../mobile/mobileBridge";
 import type { SolveResult } from "./youtube/n-solver";
 import type { TvSession } from "./youtube/tv-session";
@@ -32,8 +39,8 @@ import { prepareTauriIpc, tauriCall as call, tauriInternals } from "./tauriIpc";
  * the renderer's own optional checks keep working.
  */
 
-const REMEMBER_BOUNDS_KEY = "liner:remember-window-bounds";
-const SPOTIFY_CACHE_KEY = "liner_spotify_session";
+const REMEMBER_BOUNDS_KEY = "gearmusic:remember-window-bounds";
+const SPOTIFY_CACHE_KEY = "gearmusic_spotify_session";
 
 let spotifySession: SpotifySession | null = null;
 try {
@@ -42,6 +49,15 @@ try {
 } catch {
   spotifySession = null;
 }
+
+/**
+ * Sessions live in native encrypted files. The renderer's stores read them
+ * synchronously during their very first render, so `primeTauriBridge` fetches
+ * every cached session before React mounts and keeps this mirror up to date.
+ */
+let mainAuthSession: StoredAuthSession | null = null;
+let youtubeAuthSession: StoredAuthSession | null = null;
+let appleMusicSession: AppleMusicSession | null = null;
 
 function cacheSpotifySession(
   next: SpotifySession | null,
@@ -57,7 +73,7 @@ function cacheSpotifySession(
 }
 
 /**
- * The Liner API sits behind an edge worker that expects a short-lived
+ * The GearMusic API sits behind an edge worker that expects a short-lived
  * `x-liner-edge` header. Electron injected it from the main process; here the
  * key is handed over by `edgeKey.ts` and added by this fetch wrapper.
  */
@@ -124,6 +140,7 @@ function subscribe<T>(
   event: string,
   callback: (payload: T) => void,
   onReady?: () => void,
+  target: Record<string, unknown> = { kind: "Any" },
 ): () => void {
   const api = tauriInternals();
   if (!api?.transformCallback) return () => {};
@@ -137,7 +154,7 @@ function subscribe<T>(
 
   void call<number>("plugin:event|listen", {
     event,
-    target: { kind: "Any" },
+    target,
     handler,
   })
     .then((eventId) => {
@@ -191,18 +208,18 @@ function unsubscribe(): () => void {
 }
 
 export function installTauriBridge(): void {
-  if (typeof window === "undefined" || window.linerElectron) return;
+  if (typeof window === "undefined" || window.gearmusicElectron) return;
   if (!("__TAURI_INTERNALS__" in window)) return;
 
   prepareTauriIpc();
   installEdgeFetch();
-  const bridge: Partial<LinerElectronApi> = {
+  const bridge: Partial<GearMusicElectronApi> = {
     platform: currentPlatform(),
     isHyprland: false,
     localTrackBaseUrl:
       currentPlatform() === "win32"
-        ? "http://liner-local.localhost/"
-        : "liner-local://localhost/",
+        ? "http://gearmusic-local.localhost/"
+        : "gearmusic-local://localhost/",
 
     minimize: () => call<void>("window_minimize"),
     toggleMaximize: () => call<void>("window_toggle_maximize"),
@@ -221,8 +238,26 @@ export function installTauriBridge(): void {
       call<WindowState>("window_state").then((state) => state.isFullScreen),
     getRememberWindowBounds: async () => readRememberBounds(),
     setRememberWindowBounds: async (enabled) => writeRememberBounds(enabled),
+    getCloseToTray: async () => {
+      const settings = await call<{ closeToTray: boolean }>(
+        "tray_get_settings",
+      );
+      return settings.closeToTray;
+    },
+    setCloseToTray: async (enabled) => {
+      const settings = await call<{ closeToTray: boolean }>(
+        "tray_set_close_to_tray",
+        { enabled },
+      );
+      return settings.closeToTray;
+    },
+    updateTrayLabels: async (labels) => {
+      await call<void>("tray_set_labels", { labels });
+    },
+    onWindowHidden: (callback) =>
+      subscribe("gearmusic://window-hidden", callback),
     onWindowStateChange: (callback) =>
-      subscribe<WindowState>("liner://window-state", callback),
+      subscribe<WindowState>("gearmusic://window-state", callback),
     onWindowRestored: unsubscribe,
     onWindowMinimized: unsubscribe,
     notePresence: () => {
@@ -233,6 +268,48 @@ export function installTauriBridge(): void {
     },
     dragMove: noop,
     dragEnd: noop,
+    pathForFile: (file) => (file as File & { path?: string }).path ?? "",
+    onExternalFileDrop: (callback) => {
+      const label = tauriInternals()?.metadata?.currentWebview?.label ?? "main";
+      const target = { kind: "Webview", label };
+      const offs = [
+        subscribe<{ paths: string[]; position: { x: number; y: number } }>(
+          "tauri://drag-enter",
+          (payload) =>
+            callback({
+              type: "enter",
+              paths: payload.paths,
+              position: payload.position,
+            }),
+          undefined,
+          target,
+        ),
+        subscribe<{ position: { x: number; y: number } }>(
+          "tauri://drag-over",
+          (payload) => callback({ type: "over", position: payload.position }),
+          undefined,
+          target,
+        ),
+        subscribe<{ paths: string[]; position: { x: number; y: number } }>(
+          "tauri://drag-drop",
+          (payload) =>
+            callback({
+              type: "drop",
+              paths: payload.paths,
+              position: payload.position,
+            }),
+          undefined,
+          target,
+        ),
+        subscribe<unknown>(
+          "tauri://drag-leave",
+          () => callback({ type: "leave" }),
+          undefined,
+          target,
+        ),
+      ];
+      return () => offs.forEach((off) => off());
+    },
 
     signRequest: async (input) => {
       try {
@@ -263,12 +340,15 @@ export function installTauriBridge(): void {
       }
     },
     signCoverUrl: async (payload) => mobileSignCoverUrl(payload),
-    syncServerTime: async () => 0,
-    getServerTimeOffset: async () => 0,
+    signRawPayload: async (payload) =>
+      call<string>("signer_sign_raw", { payload: Array.from(payload) }),
+    syncServerTime: async (dateHeaderOrMs) =>
+      call<number>("signer_sync_time", { value: dateHeaderOrMs }),
+    getServerTimeOffset: () => call<number>("signer_get_time_offset"),
     onDeeplink: (callback) => {
       let disposed = false;
       const off = subscribe<DeeplinkTarget>(
-        "liner://deeplink",
+        "gearmusic://deeplink",
         callback,
         () => {
           void call<DeeplinkTarget | null>("deeplink_take_pending")
@@ -356,6 +436,69 @@ export function installTauriBridge(): void {
       },
     },
 
+    authSession: {
+      get: () => mainAuthSession,
+      set: async (next) => {
+        const stored = await call<StoredAuthSession | null>(
+          "auth_session_set",
+          {
+            next: next ?? null,
+          },
+        );
+        mainAuthSession = stored;
+        return stored;
+      },
+      refresh: async (input) => {
+        const result = await call<AuthRefreshResult>("auth_session_refresh", {
+          apiBaseUrl: input.apiBaseUrl,
+          refreshToken: input.refreshToken ?? null,
+        });
+        mainAuthSession = result.session;
+        return result;
+      },
+      onChange: (callback) =>
+        subscribe<StoredAuthSession | null>(
+          "gearmusic://auth-session-changed",
+          (session) => {
+            mainAuthSession = session;
+            callback(session);
+          },
+        ),
+    },
+
+    youtubeAuthSession: {
+      get: () => youtubeAuthSession,
+      set: async (next) => {
+        const stored = await call<StoredAuthSession | null>(
+          "youtube_auth_session_set",
+          { next: next ?? null },
+        );
+        youtubeAuthSession = stored;
+        return stored;
+      },
+    },
+
+    appleMusicAuth: {
+      get: () => appleMusicSession,
+      set: async (next) => {
+        const stored = await call<AppleMusicSession | null>("apple_music_set", {
+          next: next ?? null,
+        });
+        appleMusicSession = stored;
+        return stored;
+      },
+      signIn: async () => {
+        const session = await call<AppleMusicSession>("apple_music_sign_in");
+        appleMusicSession = session;
+        return session;
+      },
+      signOut: async () => {
+        const signedOut = await call<boolean>("apple_music_sign_out");
+        appleMusicSession = null;
+        return signedOut;
+      },
+    },
+
     openDownloads: (customPath) =>
       call<boolean>("open_downloads", { customPath: customPath ?? null }),
     openExportFolder: (customPath) =>
@@ -364,6 +507,15 @@ export function installTauriBridge(): void {
     openCacheFolder: () => call<boolean>("open_cache_folder"),
     setAppIcon: (dataUrl) => call<void>("set_app_icon", { dataUrl }),
     getAppVersion: () => call<string>("get_app_version"),
+    importLegacyAuthSession: async () => {
+      if (mainAuthSession) return mainAuthSession;
+      const stored = await call<StoredAuthSession | null>("auth_session_get");
+      mainAuthSession = stored;
+      return stored;
+    },
+    diagnoseNetwork: (hosts) =>
+      call<MainNetResult>("diagnose_network", { hosts }),
+    probeNetwork: () => call<NetProbeResult>("probe_network"),
     getCacheStats: () => call<ElectronCacheStats>("get_cache_stats"),
     clearCoversCache: () => call<boolean>("clear_cache", { kind: "covers" }),
     clearAudioCache: (clearEntireDb) =>
@@ -437,7 +589,7 @@ export function installTauriBridge(): void {
       void call("overlay_ready").catch(noop);
     },
     onOverlayAction: (callback) =>
-      subscribe<unknown>("liner://overlay-action", callback),
+      subscribe<unknown>("gearmusic://overlay-action", callback),
     sendOverlayAction: (action) => {
       void call("overlay_send_action", { action }).catch(noop);
     },
@@ -447,13 +599,13 @@ export function installTauriBridge(): void {
       call<boolean>("overlay_set_locked", { locked }),
     getOverlayLocked: () => call<boolean>("overlay_get_locked"),
     onOverlayLockState: (callback) =>
-      subscribe<boolean>("liner://overlay-lock-state", callback),
+      subscribe<boolean>("gearmusic://overlay-lock-state", callback),
     isOverlayOpen: () => call<boolean>("overlay_is_open"),
     closeOverlay: () => {
       void call("overlay_close").catch(noop);
     },
     onOverlayState: (callback) =>
-      subscribe<unknown>("liner://overlay-state", callback),
+      subscribe<unknown>("gearmusic://overlay-state", callback),
     getOverlayInitialState: () =>
       call<unknown | null>("overlay_get_initial_state"),
     updateOverlaySettings: (settings) => {
@@ -465,18 +617,32 @@ export function installTauriBridge(): void {
     getShortcutStatus: () =>
       call<Record<string, string>>("shortcuts_get_status"),
     onShortcutStatus: (callback) =>
-      subscribe<Record<string, string>>("liner://shortcuts-status", callback),
+      subscribe<Record<string, string>>(
+        "gearmusic://shortcuts-status",
+        callback,
+      ),
     onOverlaySettingsChanged: unsubscribe,
     onOverlayVisibility: (callback) =>
-      subscribe<boolean>("liner://overlay-visibility", callback),
+      subscribe<boolean>("gearmusic://overlay-visibility", callback),
     getOverlaySize: () =>
       call<{ width: number; height: number }>("overlay_get_size"),
+    onOverlaySizeChanged: (callback) =>
+      subscribe<{ width: number; height: number }>(
+        "gearmusic://overlay-size-changed",
+        callback,
+      ),
     resizeOverlay: (width, height) => {
       void call("overlay_resize_window", { width, height }).catch(noop);
     },
+    // Let Windows run the resize loop so the window keeps following the mouse
+    // even when the pointer leaves the webview, and so min/max sizes match the
+    // native window constraints.
+    startOverlayResize: () => {
+      void call("overlay_start_resize").catch(noop);
+    },
     getOverlayTheme: () => call<string>("overlay_get_theme"),
     onOverlayThemeChanged: (callback) =>
-      subscribe<string>("liner://overlay-theme-changed", callback),
+      subscribe<string>("gearmusic://overlay-theme-changed", callback),
     setOverlayAuthenticated: (authenticated) => {
       void call("overlay_set_authenticated", { authenticated }).catch(noop);
     },
@@ -516,7 +682,7 @@ export function installTauriBridge(): void {
       call<SolveResult>("youtube_worker_solve_n", { playerId, values }),
   };
 
-  window.linerElectron = bridge as LinerElectronApi;
+  window.gearmusicElectron = bridge as GearMusicElectronApi;
 
   void call<SpotifySession | null>("spotify_auth_get")
     .then((stored) => {
@@ -525,4 +691,36 @@ export function installTauriBridge(): void {
       window.dispatchEvent(new Event("spotify-auth:changed"));
     })
     .catch(noop);
+}
+
+let primed = false;
+
+/**
+ * Loads the native session files before the React tree imports its stores.
+ * Without this, `authSession.get()`/`youtubeAuthSession.get()` return null on
+ * the first synchronous read and the app treats a signed-in user as a guest.
+ */
+export async function primeTauriBridge(): Promise<void> {
+  if (primed) return;
+  if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window))
+    return;
+  primed = true;
+
+  const [auth, youtube, apple, spotify] = await Promise.allSettled([
+    call<StoredAuthSession | null>("auth_session_get"),
+    call<StoredAuthSession | null>("youtube_auth_session_get"),
+    call<AppleMusicSession | null>("apple_music_get"),
+    call<SpotifySession | null>("spotify_auth_get"),
+  ]);
+  if (auth.status === "fulfilled") mainAuthSession = auth.value;
+  if (youtube.status === "fulfilled") youtubeAuthSession = youtube.value;
+  if (apple.status === "fulfilled") appleMusicSession = apple.value;
+  if (spotify.status === "fulfilled" && spotify.value) {
+    cacheSpotifySession(spotify.value);
+  }
+  for (const result of [auth, youtube, apple, spotify]) {
+    if (result.status === "rejected") {
+      console.warn("[Tauri] session priming failed:", result.reason);
+    }
+  }
 }

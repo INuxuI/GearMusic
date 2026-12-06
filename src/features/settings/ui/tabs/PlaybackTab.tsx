@@ -128,7 +128,7 @@ export function PlaybackTab({ searchQuery }: { searchQuery?: string }) {
       </SettingSection>
 
       {typeof window !== "undefined" &&
-      typeof window.linerElectron?.getLaunchAtLogin === "function" ? (
+      typeof window.gearmusicElectron?.getLaunchAtLogin === "function" ? (
         <SettingSection label="General">
           <SettingRow
             title="Open GearMusic at startup"

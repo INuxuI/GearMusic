@@ -21,6 +21,6 @@ export function localTrackCoverUrl(fileId: string): string {
 }
 
 function localMediaBase(): string {
-  if (typeof window === "undefined") return "liner-local://";
-  return window.linerElectron?.localTrackBaseUrl || "liner-local://";
+  if (typeof window === "undefined") return "gearmusic-local://";
+  return window.gearmusicElectron?.localTrackBaseUrl || "gearmusic-local://";
 }

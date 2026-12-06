@@ -30,7 +30,7 @@ interface LocalPlaylistsState {
   rehydrate: () => Promise<void>;
 }
 
-/** Playlists kept on device when no Liner account is signed in. */
+/** Playlists kept on device when no GearMusic account is signed in. */
 export const useLocalPlaylistsStore = create<LocalPlaylistsState>()(
   persist(
     (set) => ({
@@ -113,7 +113,7 @@ export const useLocalPlaylistsStore = create<LocalPlaylistsState>()(
       },
     }),
     {
-      name: "liner_local_playlists_v1",
+      name: "gearmusic_local_playlists_v1",
       storage: createJSONStorage(() => scopedStorage(localStorage)),
     },
   ),

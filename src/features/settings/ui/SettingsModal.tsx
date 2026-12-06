@@ -18,8 +18,12 @@ import { SiApplemusic, SiSpotify } from "react-icons/si";
 import Dialog from "@/shared/ui/Dialog";
 import { DialogHeader } from "@/shared/ui";
 import { useScrollFade } from "@/shared/hooks";
-import { useTranslation, getTranslationsForAllLocales } from "@/languages";
-import { useModalStore } from "@/features/library";
+import {
+  useTranslation,
+  getTranslationsForAllLocales,
+  loadAllLocales,
+} from "@/languages";
+import { useModalStore } from "@/features/library/store/modalStore";
 import {
   PlaybackTab,
   ShortcutsTab,
@@ -224,8 +228,8 @@ const SETTING_ITEMS: { tabId: TabId; titleKey: string; descKey?: string }[] = [
   },
   {
     tabId: "Youtube",
-    titleKey: "settings.youtube.sign_out_with_liner.title",
-    descKey: "settings.youtube.sign_out_with_liner.description",
+    titleKey: "settings.youtube.sign_out_with_gearmusic.title",
+    descKey: "settings.youtube.sign_out_with_gearmusic.description",
   },
 
   // Spotify
@@ -306,7 +310,7 @@ const SETTING_ITEMS: { tabId: TabId; titleKey: string; descKey?: string }[] = [
   // About
   {
     tabId: "About",
-    titleKey: "settings.about.liner",
+    titleKey: "settings.about.gearmusic",
     descKey: "common.app.version",
   },
   { tabId: "About", titleKey: "settings.notifications.test_button" },
@@ -331,6 +335,23 @@ export default function SettingsModal() {
 
   const [activeTab, setActiveTab] = useState<TabId>("Playback");
   const [searchQuery, setSearchQuery] = useState("");
+  const [localesReady, setLocalesReady] = useState(false);
+
+  // Settings search matches labels in every language. The dictionaries are
+  // usually preloaded after startup; if the modal beats that timer, refresh
+  // the results as soon as they arrive.
+  useEffect(() => {
+    if (localesReady) return;
+    let alive = true;
+    void loadAllLocales()
+      .then(() => {
+        if (alive) setLocalesReady(true);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [localesReady]);
 
   useEffect(() => {
     if (!open || !requestedTab) return;
@@ -451,7 +472,10 @@ export default function SettingsModal() {
     });
 
     return set;
-  }, [searchQuery]);
+    // `localesReady` invalidates the cached search results once every
+    // dictionary has finished loading.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery, localesReady]);
 
   const filteredGroups = useMemo(() => {
     if (!matchingTabIds) return TAB_GROUPS;

@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { api, toClientTrack } from "@/shared/api";
-import { linerDb } from "@/shared/storage";
+import { gearmusicDb } from "@/shared/storage";
 import { showToast } from "@/shared/ui";
 import { createTranslatorSync, getStoredLocale } from "@/languages";
 import {
@@ -123,7 +123,7 @@ async function resolveTrack(
   if (known) return known;
 
   try {
-    const cached = await linerDb.getTrack(trackId);
+    const cached = await gearmusicDb.getTrack(trackId);
     if (cached) return cachedRecordToTrack(cached);
   } catch {}
 

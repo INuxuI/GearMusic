@@ -11,7 +11,7 @@ async function renderIconDataUrl(): Promise<string> {
   img.src = appIcon;
   await loaded;
 
-  const isMac = window.linerElectron?.platform === "darwin";
+  const isMac = window.gearmusicElectron?.platform === "darwin";
   const canvas = document.createElement("canvas");
   canvas.width = isMac ? 1024 : 512;
   canvas.height = canvas.width;
@@ -37,8 +37,8 @@ export function useAppIconSync() {
     void renderIconDataUrl().then((dataUrl) => {
       if (!active || !dataUrl) return;
 
-      if (window.linerElectron?.setAppIcon) {
-        window.linerElectron.setAppIcon(dataUrl, {
+      if (window.gearmusicElectron?.setAppIcon) {
+        window.gearmusicElectron.setAppIcon(dataUrl, {
           isDefault: true,
         });
       }

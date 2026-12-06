@@ -25,7 +25,7 @@ export const useHiddenPlaylistsStore = create<HiddenPlaylistsState>()(
         })),
     }),
     {
-      name: "liner_hidden_playlists_v1",
+      name: "gearmusic_hidden_playlists_v1",
       // v0 hid playlists without confirmation and had no restore path. Clear
       // the list once so everything hidden by accident comes back; new hides
       // are confirmed and offer an undo.

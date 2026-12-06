@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { api, toClientTrack } from "@/shared/api";
-import { linerDb } from "@/shared/storage";
+import { gearmusicDb } from "@/shared/storage";
 import type { Track } from "@/shared/types";
 import { notifyLibraryChanged, evictPlaylistFromCache } from "./usePlaylists";
 import { setTrackLiked, toggleTrackLike } from "./useLikedTracks";
@@ -52,7 +52,7 @@ function findLocalPlaylist(playlistId: string): LocalPlaylist | undefined {
 async function resolveTrack(trackId: string, track?: Track): Promise<Track> {
   if (track) return track;
   try {
-    const cached = await linerDb.getTrack(trackId);
+    const cached = await gearmusicDb.getTrack(trackId);
     if (cached) {
       return {
         id: cached.id,

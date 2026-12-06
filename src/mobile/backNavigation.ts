@@ -33,7 +33,7 @@ export function pushMobileOverlay(onClose: CloseHandler): () => void {
   if (!isMobileMode()) return () => {};
   ensureListening();
   stack.push(onClose);
-  window.history.pushState({ linerOverlay: true }, "");
+  window.history.pushState({ gearmusicOverlay: true }, "");
 
   let cleaned = false;
   return () => {
@@ -43,7 +43,7 @@ export function pushMobileOverlay(onClose: CloseHandler): () => void {
     if (index >= 0) stack.splice(index, 1);
     // The overlay was closed through the UI: drop its history entry without
     // triggering another overlay close.
-    if (window.history.state?.linerOverlay) {
+    if (window.history.state?.gearmusicOverlay) {
       ignoreNextPop = true;
       window.history.back();
     }

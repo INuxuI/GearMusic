@@ -1,11 +1,13 @@
 import {
-  isYoutubeSignedIn,
-  prefersAccountPlayback,
   resolveDirectAudioStream,
+  toVideoId,
+} from "@/shared/youtube/innertube/innertubeAudio";
+import {
   openTvAudioStream,
   resolveTvAudioStream,
-  toVideoId,
-} from "@/shared/youtube";
+} from "@/shared/youtube/tv/tvAudio";
+import { isYoutubeSignedIn } from "@/shared/youtube/auth/youtubeAuthSession";
+import { prefersAccountPlayback } from "@/shared/youtube/auth/youtubePreferences";
 import {
   isOfflineMode,
   OFFLINE_UNAVAILABLE_MESSAGE,
@@ -14,7 +16,7 @@ import {
   resolveSoundCloudStream,
   toSoundCloudTrackId,
 } from "@/shared/media/soundcloud";
-import { resolveLinerStream } from "@/shared/media/liner/linerPlayback";
+import { resolveGearMusicStream } from "@/shared/media/gearmusic/gearmusicPlayback";
 import { isLocalTrackId, localTrackAudioUrl } from "@/shared/media/local";
 import { savedAudioUrl, savedTrackRecord } from "@/shared/media/saved";
 import { isAbortError } from "@/shared/utils/abort";
@@ -23,7 +25,7 @@ import { rememberStreamOrigin } from "./nowPlayingLog";
 import { getTrackSourceOverride } from "../store/trackSourceOverrideStore";
 import {
   fromInnertubeStream,
-  fromLinerStream,
+  fromGearMusicStream,
   fromSoundCloudStream,
   fromTvProgressiveStream,
   fromTvStream,
@@ -150,10 +152,10 @@ async function resolveYoutubeTrack(
       `album row ${rowVideoId} is a ${track.audioVariant}, playing the song ${songId}`,
     );
   const videoId = songId ?? rowVideoId;
-  const liner = await resolveLinerStream(videoId, signal);
-  if (liner) {
-    log("cyan", "playback", `resolved liner audio (r2) for "${track.title}"`);
-    return fromLinerStream(liner, track);
+  const gearmusic = await resolveGearMusicStream(videoId, signal);
+  if (gearmusic) {
+    log("cyan", "playback", `resolved gearmusic audio (r2) for "${track.title}"`);
+    return fromGearMusicStream(gearmusic, track);
   }
   return resolveYoutubeAudio(videoId, progressive, signal);
 }

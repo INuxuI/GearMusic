@@ -31,7 +31,7 @@ import {
 } from "@/shared/ui";
 import { usePageBackdrop } from "@/shared/lib";
 import { useTranslation } from "@/languages";
-import { useModalStore } from "@/features/library";
+import { useModalStore } from "@/features/library/store/modalStore";
 import { buildShareUrl } from "@/shared/utils/share";
 import { useExternalItems } from "@/features/library/hooks";
 import ArtistAboutText from "./ArtistAboutText";

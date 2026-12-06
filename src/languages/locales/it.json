@@ -1,4 +1,10 @@
 {
+  "tray": {
+    "show": "Apri GearMusic",
+    "hide": "Riduci nell'area di notifica",
+    "overlay": "Mostra o nascondi l'overlay",
+    "quit": "Esci da GearMusic"
+  },
   "artist": {
     "no_biography": "Nessuna biografia",
     "followers": "follower",
@@ -604,6 +610,10 @@
       "title": "Ricorda dimensione e posizione della finestra",
       "description": "Riapri la finestra con le stesse dimensioni e nella stessa posizione in cui l'hai lasciata."
     },
+    "close_to_tray": {
+      "title": "Chiudi nell'area di notifica",
+      "description": "Quando chiudi GearMusic, l'app resta nell'area di notifica per mantenere attivi la musica, l'overlay e le scorciatoie. Usa «Esci» nel menu dell'icona per chiuderla del tutto."
+    },
     "autoplay_similar": {
       "title": "Riproduci automaticamente brani simili",
       "description": "Aggiungi automaticamente brani simili quando la coda termina."
@@ -777,7 +787,7 @@
       "badge_private": "Privato"
     },
     "about": {
-      "liner": "GearMusic",
+      "gearmusic": "GearMusic",
       "telegram": "Canale",
       "discord": "Discord",
       "github": "GitHub",

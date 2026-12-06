@@ -41,7 +41,7 @@ export const useBackgroundStyleStore = create<BackgroundStyleState>()(
       setMotion: (motion) => set({ motion }),
     }),
     {
-      name: "liner_background_style_v1",
+      name: "gearmusic_background_style_v1",
       storage: createJSONStorage(() => debouncedStorage),
       partialize: (state) => ({
         style: state.style,

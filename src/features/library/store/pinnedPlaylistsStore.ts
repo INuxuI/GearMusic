@@ -22,7 +22,7 @@ export interface PinnedPlaylistsState {
   togglePin: (playlist: PinnedPlaylistInput) => void;
 }
 
-const PINNED_PLAYLISTS_STORAGE_KEY = "liner_pinned_playlists_v1";
+const PINNED_PLAYLISTS_STORAGE_KEY = "gearmusic_pinned_playlists_v1";
 
 export function toPinnedPlaylist(input: {
   id: string;

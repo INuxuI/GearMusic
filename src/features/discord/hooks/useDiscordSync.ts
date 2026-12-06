@@ -27,7 +27,7 @@ export function useDiscordSync() {
   // Sync settings on mount
   useEffect(() => {
     const s = useDiscordSettingsStore.getState();
-    window.linerElectron?.discordUpdateSettings?.({
+    window.gearmusicElectron?.discordUpdateSettings?.({
       enabled: s.enabled,
       statusDisplayType: s.statusDisplayType,
       showArtwork: s.showArtwork,
@@ -46,7 +46,7 @@ export function useDiscordSync() {
         useAuthStore.getState().status === "authenticated" ||
         Boolean(useLocalProfile.getState().nickname);
       if (!authed) {
-        window.linerElectron?.discordUpdateState?.({
+        window.gearmusicElectron?.discordUpdateState?.({
           status: "idle",
           track: null,
           positionMs: 0,
@@ -79,7 +79,7 @@ export function useDiscordSync() {
 
   // Push updates to Electron
   useEffect(() => {
-    if (!window.linerElectron?.discordUpdateState) return;
+    if (!window.gearmusicElectron?.discordUpdateState) return;
 
     const trackId = currentTrack?.id ?? null;
     const coverUrl = effectiveCover || currentTrack?.coverUrl;
@@ -159,7 +159,7 @@ export function useDiscordSync() {
       artistImageUrl: artistAvatar,
     };
 
-    window.linerElectron.discordUpdateState(payload);
+    window.gearmusicElectron.discordUpdateState(payload);
   }, [
     player.status,
     player.positionMs,

@@ -43,7 +43,7 @@ export const useLocalLikesStore = create<LocalLikesState>()(
       },
     }),
     {
-      name: "liner_local_likes_v1",
+      name: "gearmusic_local_likes_v1",
       storage: createJSONStorage(() => scopedStorage(localStorage)),
       partialize: (state) => ({ tracks: state.tracks }),
     },

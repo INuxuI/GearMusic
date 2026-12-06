@@ -52,7 +52,7 @@ export const useLikedOrderStore = create<LikedOrderState>()(
         }),
     }),
     {
-      name: "liner_liked_order_v1",
+      name: "gearmusic_liked_order_v1",
       storage: createJSONStorage(() => debouncedStorage),
       partialize: (state) => ({
         accountId: state.accountId,
@@ -72,7 +72,7 @@ const normalize = (value: string) =>
     .replace(/[^a-z0-9]/g, "")
     .trim();
 
-/** Match by title + first artist, since Liner ids are not always video ids. */
+/** Match by title + first artist, since GearMusic ids are not always video ids. */
 export function trackSignature(title: string, artist: string): string {
   return `${normalize(title)}|${normalize(artist.split(",")[0] ?? "")}`;
 }
@@ -145,8 +145,11 @@ export function orderLikedTracks(tracks: Track[]): Track[] {
   return applyOrder(tracks, order);
 }
 
-export function orderLikedTracksCustom(tracks: Track[]): Track[] {
-  const { customOrder, accountId } = useLikedOrderStore.getState();
-  if (accountId !== currentAccountId()) return tracks;
-  return applyOrder(tracks, customOrder);
+export function orderLikedTracksCustom(
+  tracks: Track[],
+  customOrder?: Record<string, number>,
+): Track[] {
+  const stored = useLikedOrderStore.getState();
+  if (stored.accountId !== currentAccountId()) return tracks;
+  return applyOrder(tracks, customOrder ?? stored.customOrder);
 }

@@ -1,6 +1,6 @@
 import { sidebarNavItems } from "@/features/navigation/data/navigation";
 import { useTranslation } from "@/languages";
-import { useModalStore } from "@/features/library";
+import { useModalStore } from "@/features/library/store/modalStore";
 import { Tooltip } from "@/shared/ui";
 import { cn } from "@/shared/lib";
 

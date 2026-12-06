@@ -13,7 +13,7 @@ export const useSpotifyPreferences = create<SpotifyPreferencesState>()(
       setClientId: (clientId) => set({ clientId: clientId.trim() }),
     }),
     {
-      name: "liner_spotify_preferences",
+      name: "gearmusic_spotify_preferences",
       storage: createJSONStorage(() => localStorage),
     },
   ),

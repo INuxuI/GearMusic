@@ -1,6 +1,6 @@
-import { linerDb } from "./linerDb";
+import { gearmusicDb } from "./gearmusicDb";
 
-export const AUDIO_CACHE_LIMIT_STORAGE_KEY = "liner_audio_cache_limit_bytes";
+export const AUDIO_CACHE_LIMIT_STORAGE_KEY = "gearmusic_audio_cache_limit_bytes";
 export const DEFAULT_AUDIO_CACHE_LIMIT_BYTES = 3 * 1024 * 1024 * 1024;
 export const MIN_AUDIO_CACHE_LIMIT_BYTES = 250 * 1024 * 1024;
 
@@ -41,7 +41,7 @@ class AudioCache {
   private async loadCachedIds(): Promise<void> {
     this.cachedIdsState = "loading";
     const epoch = this.cachedIdsEpoch;
-    const ids = await linerDb.listAudioIds().catch(() => [] as string[]);
+    const ids = await gearmusicDb.listAudioIds().catch(() => [] as string[]);
     if (this.cachedIdsState !== "loading") return;
     if (epoch !== this.cachedIdsEpoch) {
       void this.loadCachedIds();
@@ -93,14 +93,14 @@ class AudioCache {
       customLimit !== undefined ? customLimit : this.getLimitBytes();
     if (limit <= 0) return 0;
 
-    const totalBytes = await linerDb.getTotalAudioBytes();
+    const totalBytes = await gearmusicDb.getTotalAudioBytes();
     if (totalBytes <= limit) return 0;
 
     const targetBytes = Math.floor(limit * 0.9);
     const bytesToEvict = totalBytes - targetBytes;
     let evictedBytes = 0;
 
-    const oldest = await linerDb.getOldestAudioRecords();
+    const oldest = await gearmusicDb.getOldestAudioRecords();
     for (const item of oldest) {
       if (evictedBytes >= bytesToEvict) break;
       const size = item.byteSize || item.blob?.size || 0;
@@ -113,14 +113,14 @@ class AudioCache {
 
   async getAudioSrc(trackId: string): Promise<string | null> {
     if (this.activeUrls.has(trackId)) {
-      void linerDb.touchAudio(trackId);
+      void gearmusicDb.touchAudio(trackId);
       return this.activeUrls.get(trackId)!;
     }
 
-    const record = await linerDb.getAudio(trackId);
+    const record = await gearmusicDb.getAudio(trackId);
     if (!record) return null;
 
-    void linerDb.touchAudio(trackId);
+    void gearmusicDb.touchAudio(trackId);
 
     if (typeof URL !== "undefined" && URL.createObjectURL) {
       const objectUrl = URL.createObjectURL(record.blob);
@@ -139,7 +139,7 @@ class AudioCache {
   ): Promise<boolean> {
     if (generation !== undefined && generation !== this.generation)
       return false;
-    await linerDb.putAudio(trackId, blob, mimeType);
+    await gearmusicDb.putAudio(trackId, blob, mimeType);
     this.markCached(trackId, true);
     await this.enforceCacheLimit();
     return true;
@@ -160,12 +160,12 @@ class AudioCache {
   }
 
   async hasAudio(trackId: string): Promise<boolean> {
-    return linerDb.hasAudio(trackId);
+    return gearmusicDb.hasAudio(trackId);
   }
 
   async deleteAudio(trackId: string): Promise<void> {
     this.revokeTrackUrl(trackId);
-    await linerDb.deleteAudio(trackId);
+    await gearmusicDb.deleteAudio(trackId);
     this.markCached(trackId, false);
   }
 

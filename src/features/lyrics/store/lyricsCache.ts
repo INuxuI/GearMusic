@@ -13,9 +13,9 @@ export interface CachedLyricsItem {
   timestamp: number;
 }
 
-const STORAGE_INDEX_KEY = "liner_lyrics_v2_index";
-const STORAGE_PREFIX = "liner_lyrics_v2_item_";
-const NO_LYRICS_PREFIX = "liner_lyrics_v2_none_";
+const STORAGE_INDEX_KEY = "gearmusic_lyrics_v2_index";
+const STORAGE_PREFIX = "gearmusic_lyrics_v2_item_";
+const NO_LYRICS_PREFIX = "gearmusic_lyrics_v2_none_";
 const MAX_ENTRIES = 250;
 // A track that returned "no lyrics" from every provider is very unlikely to
 // change soon. Remember it so we don't re-run the whole provider stream (plus
@@ -145,17 +145,17 @@ class LyricsCache {
       if (typeof localStorage === "undefined") return;
 
       // purge legacy v1 cache keys on startup
-      const legacyIndexRaw = localStorage.getItem("liner_lyrics_lru_index");
+      const legacyIndexRaw = localStorage.getItem("gearmusic_lyrics_lru_index");
       if (legacyIndexRaw) {
         try {
           const legacyIndex: string[] = JSON.parse(legacyIndexRaw);
           if (Array.isArray(legacyIndex)) {
             for (const id of legacyIndex) {
-              localStorage.removeItem("liner_lyrics_item_" + id);
+              localStorage.removeItem("gearmusic_lyrics_item_" + id);
             }
           }
         } catch {}
-        localStorage.removeItem("liner_lyrics_lru_index");
+        localStorage.removeItem("gearmusic_lyrics_lru_index");
       }
 
       const raw = localStorage.getItem(STORAGE_INDEX_KEY);

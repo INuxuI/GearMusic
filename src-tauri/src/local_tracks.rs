@@ -62,6 +62,122 @@ fn valid_id(id: &str) -> bool {
     id.len() == ID_PATTERN_LEN && id.chars().all(|c| c.is_ascii_hexdigit())
 }
 
+fn read_ebml_vint(data: &[u8], pos: usize, strip_marker: bool) -> Option<(u64, usize)> {
+    let first = *data.get(pos)?;
+    if first == 0 {
+        return None;
+    }
+    let length = first.leading_zeros() as usize + 1;
+    if length > 8 {
+        return None;
+    }
+    let mut value = if strip_marker {
+        (first as u64) & (0xFFu64 >> length)
+    } else {
+        first as u64
+    };
+    for index in 1..length {
+        value = (value << 8) | *data.get(pos + index)? as u64;
+    }
+    Some((value, length))
+}
+
+/// Reads the duration stored in a WebM/Matroska `Info` element.
+///
+/// `lofty` parses the tags of those containers but not always the segment
+/// properties, and WebM is a supported local import format. Returns the
+/// duration in milliseconds.
+fn webm_duration_ms(path: &Path) -> Option<u64> {
+    use std::io::Read;
+
+    let file = fs::File::open(path).ok()?;
+    let mut reader = file.take(2 * 1024 * 1024);
+    let mut data = Vec::with_capacity(2 * 1024 * 1024);
+    reader.read_to_end(&mut data).ok()?;
+    let (header_id, header_len) = read_ebml_vint(&data, 0, false)?;
+    if header_id != 0x1A45_DFA3 {
+        return None;
+    }
+    let (header_size, header_size_len) = read_ebml_vint(&data, header_len, true)?;
+    let mut pos = header_len
+        .checked_add(header_size_len)?
+        .checked_add(header_size as usize)?;
+    while pos < data.len() {
+        let (id, id_len) = read_ebml_vint(&data, pos, false)?;
+        pos += id_len;
+        let (size, size_len) = read_ebml_vint(&data, pos, true)?;
+        pos += size_len;
+        let end = pos.checked_add(size as usize)?.min(data.len());
+        if id == 0x1853_8067 {
+            let mut child = pos;
+            while child < end {
+                let (child_id, child_id_len) = read_ebml_vint(&data, child, false)?;
+                child += child_id_len;
+                let (child_size, child_size_len) = read_ebml_vint(&data, child, true)?;
+                child += child_size_len;
+                let child_end = child.checked_add(child_size as usize)?.min(end);
+                if child_id == 0x1549_A966 {
+                    let mut inner = child;
+                    let mut scale = 1_000_000u64;
+                    let mut duration: Option<f64> = None;
+                    while inner < child_end {
+                        let (info_id, info_id_len) = read_ebml_vint(&data, inner, false)?;
+                        inner += info_id_len;
+                        let (info_size, info_size_len) = read_ebml_vint(&data, inner, true)?;
+                        inner += info_size_len;
+                        let info_end = inner.checked_add(info_size as usize)?.min(child_end);
+                        match info_id {
+                            0x2AD7_B1 => {
+                                let mut value = 0u64;
+                                for byte in &data[inner..info_end] {
+                                    value = (value << 8) | *byte as u64;
+                                }
+                                if value > 0 {
+                                    scale = value;
+                                }
+                            }
+                            0x4489 => {
+                                duration = match info_end - inner {
+                                    4 => {
+                                        let bytes: [u8; 4] =
+                                            data.get(inner..info_end)?.try_into().ok()?;
+                                        Some(f32::from_be_bytes(bytes) as f64)
+                                    }
+                                    8 => {
+                                        let bytes: [u8; 8] =
+                                            data.get(inner..info_end)?.try_into().ok()?;
+                                        Some(f64::from_be_bytes(bytes))
+                                    }
+                                    _ => None,
+                                };
+                            }
+                            _ => {}
+                        }
+                        if duration.is_some() {
+                            break;
+                        }
+                        inner = info_end;
+                    }
+                    let value = duration?;
+                    if value <= 0.0 {
+                        return None;
+                    }
+                    let ms = value * scale as f64 / 1_000_000.0;
+                    return if ms > 0.0 {
+                        Some(ms.round() as u64)
+                    } else {
+                        None
+                    };
+                }
+                child = child_end;
+            }
+            return None;
+        }
+        pos = end;
+    }
+    None
+}
+
 fn names_from_file_name(path: &Path) -> (String, String) {
     let base = path
         .file_stem()
@@ -97,12 +213,17 @@ fn names_from_file_name(path: &Path) -> (String, String) {
 fn read_tags(path: &Path) -> TrackTags {
     let (fallback_title, fallback_artist) = names_from_file_name(path);
     let mime_type = mime_for_extension(&file_extension(path));
+    let is_webm = file_extension(path) == "webm";
     let Ok(tagged) = lofty::read_from_path(path) else {
         return TrackTags {
             title: fallback_title,
             artist: fallback_artist,
             album: None,
-            duration_ms: 0,
+            duration_ms: if is_webm {
+                webm_duration_ms(path).unwrap_or(0)
+            } else {
+                0
+            },
             mime_type,
             cover: None,
         };
@@ -122,7 +243,10 @@ fn read_tags(path: &Path) -> TrackTags {
         .and_then(|tag| tag.album())
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty());
-    let duration_ms = tagged.properties().duration().as_millis() as u64;
+    let mut duration_ms = tagged.properties().duration().as_millis() as u64;
+    if duration_ms == 0 && is_webm {
+        duration_ms = webm_duration_ms(path).unwrap_or(0);
+    }
     let cover = tag
         .and_then(|tag| tag.pictures().first())
         .and_then(|picture| {

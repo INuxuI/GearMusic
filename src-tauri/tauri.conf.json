@@ -1,8 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "GearMusic",
-  "version": "0.1.2",
-  "identifier": "com.hkamori.liner",
+  "mainBinaryName": "GearMusic",
+  "version": "0.1.5",
+  "identifier": "com.hkamori.gearmusic",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:5173",
@@ -26,9 +27,9 @@
         "shadow": false,
         "center": true,
         "visible": true,
-        "dragDropEnabled": false,
+        "dragDropEnabled": true,
         "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) @liner/client/0.2.12 Chrome/158.0.0.0 Electron/44.9.3 Safari/537.36",
-        "additionalBrowserArgs": "--disable-web-security --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection"
+        "additionalBrowserArgs": "--disable-web-security --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows"
       }
     ],
     "security": {

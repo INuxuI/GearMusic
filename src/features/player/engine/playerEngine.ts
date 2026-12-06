@@ -45,7 +45,7 @@ import {
 } from "@/features/lyrics";
 import { preloadCoverArt } from "@/features/covers";
 import { preloadArtistAvatars } from "@/features/artist/lib/artistAvatar";
-import { linerDb, type CachedLyricsRecord } from "@/shared/storage";
+import { gearmusicDb, type CachedLyricsRecord } from "@/shared/storage";
 import { debouncedStorage } from "@/shared/utils/storage";
 import { showToast } from "@/shared/ui";
 import { createTranslatorSync, getStoredLocale } from "@/languages";
@@ -53,7 +53,7 @@ import type { Track } from "@/shared/types";
 import { isLocalTrackId } from "@/shared/media/local";
 import { readSavedLyrics } from "@/shared/media/saved";
 import { loadAmbientScript } from "@/shared/media/ambient";
-import { STREAMS_REFUSED_MESSAGE } from "@/shared/youtube";
+import { STREAMS_REFUSED_MESSAGE } from "@/shared/youtube/innertube/innertubeAudio";
 import { OFFLINE_UNAVAILABLE_MESSAGE } from "@/features/connectivity/store/offlineModeStore";
 import { noteYoutubeTrouble } from "@/features/connectivity/engine/offlineController";
 import { recordListening } from "@/features/stats";
@@ -775,7 +775,7 @@ class PlayerEngine {
       playerRuntime?.cancelPendingLoad();
     }
     const audioEl = document.getElementById(
-      "liner-audio",
+      "gearmusic-audio",
     ) as HTMLAudioElement | null;
     if (audioEl && !Number.isNaN(audioEl.currentTime)) {
       store.setPosition(Math.round(audioEl.currentTime * 1000));
@@ -1660,7 +1660,7 @@ class PlayerEngine {
     }
     void loadAmbientScript(nextTrack.id);
 
-    void linerDb.putTrack(nextTrack);
+    void gearmusicDb.putTrack(nextTrack);
 
     if (playerRuntime) {
       void playerRuntime.preloadTrack(nextTrack);
@@ -1681,7 +1681,7 @@ class PlayerEngine {
 
     const prefetchPromise = (async () => {
       try {
-        const existing = await linerDb.getLyrics(trackId);
+        const existing = await gearmusicDb.getLyrics(trackId);
         if (existing) {
           const lastChecked = existing.lastCheckedAt || 0;
           if (Date.now() - lastChecked < SEVEN_DAYS_MS) {
@@ -1707,7 +1707,7 @@ class PlayerEngine {
               },
             ];
             lyricsCache.set(trackId, candidate, providers);
-            void linerDb.putLyrics({
+            void gearmusicDb.putLyrics({
               trackId,
               syncLevel: candidate.syncLevel,
               quality: candidate.quality.total,
@@ -1811,7 +1811,7 @@ class PlayerEngine {
       memoryCached || null;
     if (!cached) {
       try {
-        cached = await linerDb.getLyrics(trackId);
+        cached = await gearmusicDb.getLyrics(trackId);
       } catch {
         cached = null;
       }
@@ -1885,7 +1885,7 @@ class PlayerEngine {
         return;
       }
 
-      void linerDb.updateLyricsChecked(trackId);
+      void gearmusicDb.updateLyricsChecked(trackId);
       lyricsCache.markChecked(trackId);
     } else {
       lyricsStore.setLyricsState({
@@ -1908,7 +1908,7 @@ class PlayerEngine {
         await this.inFlightLyricsPrefetches.get(trackId);
         if (token !== this.lyricsLoadToken || controller.signal.aborted) return;
         const freshCached =
-          lyricsCache.get(trackId) || (await linerDb.getLyrics(trackId));
+          lyricsCache.get(trackId) || (await gearmusicDb.getLyrics(trackId));
         if (freshCached && freshCached.candidate) {
           const parsed = parseRawLyrics(
             freshCached.candidate.lyrics.content,
@@ -1975,7 +1975,7 @@ class PlayerEngine {
           lyricsQuality: candidate.quality.total,
         });
         lyricsCache.set(trackId, candidate, updatedProviders);
-        void linerDb.putLyrics({
+        void gearmusicDb.putLyrics({
           trackId,
           syncLevel: candidate.syncLevel,
           quality: candidate.quality.total,

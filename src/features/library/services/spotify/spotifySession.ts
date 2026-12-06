@@ -13,7 +13,7 @@ let pendingRefresh: Promise<SpotifySession | null> | null = null;
 
 function bridge() {
   if (typeof window === "undefined") return null;
-  return window.linerElectron?.spotifyAuth ?? null;
+  return window.gearmusicElectron?.spotifyAuth ?? null;
 }
 
 function notifyChanged(): void {

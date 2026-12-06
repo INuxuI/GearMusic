@@ -36,7 +36,7 @@ export async function probeConnection(): Promise<ConnectionProbe> {
   }
 
   const bridge =
-    typeof window !== "undefined" ? window.linerElectron?.probeNetwork : null;
+    typeof window !== "undefined" ? window.gearmusicElectron?.probeNetwork : null;
   const [api, net] = await Promise.all([
     probeApi(),
     bridge ? bridge().catch(() => null) : Promise.resolve(null),

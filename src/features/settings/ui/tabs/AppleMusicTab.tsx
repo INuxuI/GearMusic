@@ -21,7 +21,7 @@ export function AppleMusicTab({ searchQuery }: { searchQuery?: string }) {
   const [error, setError] = useState("");
   const available =
     typeof window !== "undefined" &&
-    Boolean(window.linerElectron?.appleMusicAuth);
+    Boolean(window.gearmusicElectron?.appleMusicAuth);
 
   useEffect(() => {
     const refresh = () => setSession(getAppleMusicSession());

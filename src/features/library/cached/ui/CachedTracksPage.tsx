@@ -64,7 +64,7 @@ export default function CachedTracksPage() {
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
-  }, [search.activeQuery, sort.option]);
+  }, [search.activeQuery, sort.option, sort.reversed]);
 
   const playAll = useCallback(() => {
     if (!sort.sorted.length) return;

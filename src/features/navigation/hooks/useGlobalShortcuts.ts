@@ -1,10 +1,7 @@
 import { useEffect, useRef } from "react";
-import {
-  playerEngine,
-  usePlayerStore,
-  toVolumeGain,
-  toVolumeLevel,
-} from "@/features/player";
+import { playerEngine } from "@/features/player/engine/playerEngine";
+import { toVolumeGain, toVolumeLevel } from "@/features/player/engine/volume";
+import { usePlayerStore } from "@/features/player/store/playerStore";
 import {
   useShortcutsStore,
   matchesShortcut,

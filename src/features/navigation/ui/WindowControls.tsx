@@ -65,7 +65,7 @@ export default function WindowControls({
     return null;
   }
 
-  const isHyprland = window.linerElectron?.isHyprland ?? false;
+  const isHyprland = window.gearmusicElectron?.isHyprland ?? false;
   const isMinimizeDisabled = isWindowFullScreen || isHyprland;
 
   const handleMinimize = () => {
@@ -76,7 +76,7 @@ export default function WindowControls({
   };
 
   const handleMaximize = () => {
-    window.linerElectron?.toggleMaximize();
+    window.gearmusicElectron?.toggleMaximize();
   };
 
   const handleClose = () => {

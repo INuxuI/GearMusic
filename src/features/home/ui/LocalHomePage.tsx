@@ -100,7 +100,7 @@ function formatDuration(durationMs: number | undefined): string | undefined {
   return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
 
-/** Home feed for local (no Liner account) mode — two matching blocks side by side. */
+/** Home feed for local (no GearMusic account) mode — two matching blocks side by side. */
 export function LocalHomePage() {
   const { t } = useTranslation();
   const { toast } = useToast();

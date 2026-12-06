@@ -79,7 +79,7 @@ export const useYoutubeLikeMirrorStore = create<YoutubeLikeMirrorState>()(
         }),
     }),
     {
-      name: "liner_youtube_like_mirror_v1",
+      name: "gearmusic_youtube_like_mirror_v1",
       storage: createJSONStorage(() => debouncedStorage),
       partialize: (state) => ({
         targetPlaylistId: state.targetPlaylistId,

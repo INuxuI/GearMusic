@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { Session, User as SupabaseUser } from "@supabase/supabase-js";
-import { ApiError, HumanCheckCancelledError } from "@/shared/api";
+import { ApiError } from "@/shared/api/api";
+import { HumanCheckCancelledError } from "@/shared/api/humanCheck";
 import {
   registerSignOutTask,
   runSignOutTasks,
@@ -11,14 +12,15 @@ import { getSupabase } from "@/features/social/supabase";
 import { rehydrateAccountData } from "@/features/social/accountData";
 import { clearAccountData } from "@/features/social/accountScope";
 import { useLocalProfile } from "@/features/profile/store/localProfileStore";
-import { playerEngine } from "@/features/player";
+import { playerEngine } from "@/features/player/engine/playerEngine";
 import { queryCache } from "@/shared/cache/queryCache";
 import {
   clearPersistedScreenCache,
   clearScreenCache,
 } from "@/shared/cache/screenCache";
 import { useSearchHistoryStore } from "@/features/search/store/searchHistoryStore";
-import { prefersSignOutWithLiner, signOutYoutube } from "@/shared/youtube";
+import { signOutYoutube } from "@/shared/youtube/auth/youtubeAuthSession";
+import { prefersSignOutWithGearMusic } from "@/shared/youtube/auth/youtubePreferences";
 
 export type AuthStatus = "initializing" | "authenticated" | "anonymous";
 
@@ -320,8 +322,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   logout: async () => {
     await clearPlayback();
     try {
-      window.linerElectron?.closeOverlay?.();
-      window.linerElectron?.sendOverlayAction?.({ type: "closeOverlay" });
+      window.gearmusicElectron?.closeOverlay?.();
+      window.gearmusicElectron?.sendOverlayAction?.({ type: "closeOverlay" });
     } catch {}
     if (
       typeof window !== "undefined" &&
@@ -344,7 +346,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     await getSupabase().auth.signOut();
 
-    if (prefersSignOutWithLiner()) void signOutYoutube().catch(() => {});
+    if (prefersSignOutWithGearMusic()) void signOutYoutube().catch(() => {});
     queryCache.clear();
     clearScreenCache();
     clearPersistedScreenCache();

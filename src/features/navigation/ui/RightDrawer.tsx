@@ -1,13 +1,10 @@
 import { useState, useEffect, useRef, memo, useCallback, useMemo } from "react";
 import { useReducedMotion } from "framer-motion";
 import { Back2Line } from "@mingcute/react";
-import {
-  usePlayerState,
-  usePlayerStore,
-  playerEngine,
-  isRadioContext,
-  nextRepeatMode,
-} from "@/features/player";
+import { playerEngine } from "@/features/player/engine/playerEngine";
+import { isRadioContext, nextRepeatMode } from "@/features/player/engine/radioMode";
+import { usePlayerState } from "@/features/player/hooks/usePlayerState";
+import { usePlayerStore } from "@/features/player/store/playerStore";
 import SongCardWithMenu from "@/features/player/ui/SongCardWithMenu";
 import { useListenTogetherStore } from "@/features/listenTogether";
 import { useTranslation } from "@/languages";
@@ -274,7 +271,7 @@ const QueueList = memo(function QueueList({
               }`}
               imageShape="square"
               onPlay={() => {
-                if (typeof window !== "undefined" && window.__linerWasDragging)
+                if (typeof window !== "undefined" && window.__gearmusicWasDragging)
                   return;
                 void playerEngine.playTrack(
                   item,

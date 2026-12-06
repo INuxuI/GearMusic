@@ -3,10 +3,12 @@ import {
   forgetStorageAnalytics,
   initBackgroundStorageAnalytics,
 } from "@/shared/utils/cacheManager";
-import { api, initEdgeKey, registerSignOutTask } from "@/shared/api";
-import { initClientVisitorSession } from "@/shared/youtube";
+import { api } from "@/shared/api/api";
+import { initEdgeKey } from "@/shared/api/edgeKey";
+import { registerSignOutTask } from "@/shared/api/signOutTasks";
+import { initClientVisitorSession } from "@/shared/youtube/session/visitorSession";
 import { initBundleStampLog } from "@/shared/utils/bundleStampLog";
-import { initSavedTracks } from "@/features/library/saved";
+import { initSavedTracks } from "@/features/library/saved/store/savedTracksStore";
 import { initOfflineMode } from "@/features/connectivity/engine/offlineController";
 import { initAuth } from "@/features/auth/store/authStore";
 

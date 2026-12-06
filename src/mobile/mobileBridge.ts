@@ -1,8 +1,8 @@
 import { SIGNER_WASM_BASE64 } from "../../electron/signer";
-import type { LinerElectronApi } from "../../electron/preload";
+import type { GearMusicElectronApi } from "../../electron/preload";
 
 /**
- * Minimal replacement for the Electron preload bridge when Liner runs in a
+ * Minimal replacement for the Electron preload bridge when GearMusic runs in a
  * plain browser (Android PWA). It provides the two things the renderer really
  * needs to talk to the official API: the HMAC signer and a few no-op desktop
  * integrations. Everything else falls back to the browser's own APIs.
@@ -122,7 +122,7 @@ export function mobileSignCoverUrl(payload: string): string {
 
 function injectMobileStyles(): void {
   const style = document.createElement("style");
-  style.id = "liner-mobile-styles";
+  style.id = "gearmusic-mobile-styles";
   style.textContent = `
     html.mobile-mode, html.mobile-mode body {
       margin: 0 !important;
@@ -277,7 +277,7 @@ function installFetchProxy(): void {
 }
 
 export function installMobileBridge(): void {
-  if (window.linerElectron) return;
+  if (window.gearmusicElectron) return;
 
   document.documentElement.classList.add("mobile-mode");
   installFetchProxy();
@@ -308,5 +308,5 @@ export function installMobileBridge(): void {
     onDeeplink: () => noop,
   };
 
-  window.linerElectron = api as unknown as LinerElectronApi;
+  window.gearmusicElectron = api as unknown as GearMusicElectronApi;
 }

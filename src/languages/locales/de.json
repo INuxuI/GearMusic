@@ -1,4 +1,10 @@
 {
+  "tray": {
+    "show": "GearMusic öffnen",
+    "hide": "In den Benachrichtigungsbereich minimieren",
+    "overlay": "Overlay ein- oder ausblenden",
+    "quit": "GearMusic beenden"
+  },
   "artist": {
     "no_biography": "Keine Biografie",
     "followers": "Follower",
@@ -549,6 +555,10 @@
       "title": "Fenstergröße und -position merken",
       "description": "Das Fenster in derselben Größe und an derselben Stelle wieder öffnen."
     },
+    "close_to_tray": {
+      "title": "In den Benachrichtigungsbereich schließen",
+      "description": "Wenn du GearMusic schließt, läuft die App im Benachrichtigungsbereich weiter, damit Musik, Overlay und Tastenkürzel aktiv bleiben. Wähle im Symbolmenü „Beenden“, um sie vollständig zu schließen."
+    },
     "autoplay_similar": {
       "title": "Ähnliche Titel automatisch abspielen",
       "description": "Fügt automatisch ähnliche Titel hinzu, wenn deine Warteschlange endet."
@@ -722,7 +732,7 @@
       "badge_private": "Privat"
     },
     "about": {
-      "liner": "GearMusic",
+      "gearmusic": "GearMusic",
       "telegram": "Kanal",
       "discord": "Discord",
       "github": "GitHub",

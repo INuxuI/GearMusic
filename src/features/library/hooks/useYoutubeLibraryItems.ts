@@ -31,7 +31,7 @@ export function invalidateYoutubePlaylists(): void {
   // before asking the hooks to retry.
   reloadYoutubeAuthSession();
   if (typeof window !== "undefined")
-    window.dispatchEvent(new Event("liner:refresh-playlists"));
+    window.dispatchEvent(new Event("gearmusic:refresh-playlists"));
 }
 
 const currentSession = getYoutubeSessionKey;
@@ -75,10 +75,10 @@ export function useYoutubeLibraryItems(): LibraryItemViewModel[] {
       setRetryKey((key) => key + 1);
     };
     window.addEventListener("focus", retry);
-    window.addEventListener("liner:refresh-playlists", retry);
+    window.addEventListener("gearmusic:refresh-playlists", retry);
     return () => {
       window.removeEventListener("focus", retry);
-      window.removeEventListener("liner:refresh-playlists", retry);
+      window.removeEventListener("gearmusic:refresh-playlists", retry);
     };
   }, []);
 

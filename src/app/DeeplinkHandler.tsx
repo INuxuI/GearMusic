@@ -1,19 +1,19 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, toClientTrack } from "@/shared/api";
-import { playerEngine } from "@/features/player";
+import { playerEngine } from "@/features/player/engine/playerEngine";
 
 interface DeeplinkTarget {
   type: "artist" | "album" | "playlist" | "track";
   id: string;
 }
 
-// opens shared entities arriving via liner:// deeplinks (main pre-validates)
+// opens shared entities arriving via gearmusic:// deeplinks (main pre-validates)
 export default function DeeplinkHandler() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    const off = window.linerElectron?.onDeeplink((target: DeeplinkTarget) => {
+    const off = window.gearmusicElectron?.onDeeplink((target: DeeplinkTarget) => {
       void (async () => {
         try {
           switch (target.type) {

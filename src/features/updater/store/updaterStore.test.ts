@@ -8,7 +8,7 @@ describe("updaterStore", () => {
   });
 
   it("handles check for updates when update is available", async () => {
-    window.linerElectron = {
+    window.gearmusicElectron = {
       checkForUpdates: vi.fn().mockResolvedValue({
         available: true,
         version: "0.1.28",
@@ -26,7 +26,7 @@ describe("updaterStore", () => {
   });
 
   it("handles skipping an update", async () => {
-    window.linerElectron = {
+    window.gearmusicElectron = {
       checkForUpdates: vi.fn().mockResolvedValue({
         available: true,
         version: "0.1.28",
@@ -52,7 +52,7 @@ describe("updaterStore", () => {
         resolveDownload = resolve;
       }),
     );
-    window.linerElectron = {
+    window.gearmusicElectron = {
       downloadUpdate: downloadMock,
     } as any;
 
@@ -75,7 +75,7 @@ describe("updaterStore", () => {
   });
 
   it("surfaces a network error instead of pretending the app is up to date", async () => {
-    window.linerElectron = {
+    window.gearmusicElectron = {
       checkForUpdates: vi.fn().mockResolvedValue({
         available: false,
         error: "net::ERR_INTERNET_DISCONNECTED",
@@ -91,7 +91,7 @@ describe("updaterStore", () => {
   });
 
   it("marks the update downloaded when the download event is missed", async () => {
-    window.linerElectron = {
+    window.gearmusicElectron = {
       downloadUpdate: vi.fn().mockResolvedValue({ success: true }),
     } as any;
 
@@ -110,7 +110,7 @@ describe("updaterStore", () => {
 
   it("triggers quit and install action", async () => {
     const installMock = vi.fn().mockResolvedValue(true);
-    window.linerElectron = {
+    window.gearmusicElectron = {
       quitAndInstall: installMock,
     } as any;
 

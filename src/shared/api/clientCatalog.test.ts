@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getTrack = vi.fn();
 
-vi.mock("@/shared/youtube", () => ({
+vi.mock("@/shared/youtube/innertube/innertubeCatalog", () => ({
   innertubeCatalog: { getTrack: (...args: unknown[]) => getTrack(...args) },
 }));
 

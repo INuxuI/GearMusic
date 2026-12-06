@@ -6,7 +6,7 @@ import {
   fetchSpotifyPlaylists,
 } from "./spotifyApi";
 
-const IMPORTED_KEY = "liner_spotify_imported_playlists";
+const IMPORTED_KEY = "gearmusic_spotify_imported_playlists";
 
 function readImported(): string[] {
   try {
@@ -38,7 +38,7 @@ export interface SpotifyImportProgress {
   title: string;
 }
 
-/** Imports the signed-in account's playlists as native, playable Liner playlists. */
+/** Imports the signed-in account's playlists as native, playable GearMusic playlists. */
 export async function importSpotifyAccountPlaylists(
   onProgress?: (progress: SpotifyImportProgress) => void,
 ): Promise<number> {

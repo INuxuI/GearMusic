@@ -6,7 +6,7 @@ import {
   fetchAppleMusicPlaylists,
 } from "./appleMusicApi";
 
-const IMPORTED_KEY = "liner_apple_music_imported_playlists";
+const IMPORTED_KEY = "gearmusic_apple_music_imported_playlists";
 
 function readImported(): string[] {
   try {

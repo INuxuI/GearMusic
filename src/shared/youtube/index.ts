@@ -1,8 +1,4 @@
 export {
-  innertubeCatalog,
-  type RadioOptions,
-} from "./innertube/innertubeCatalog";
-export {
   resolveDirectAudioStream,
   toVideoId,
   STREAMS_REFUSED_MESSAGE,
@@ -77,7 +73,7 @@ export {
 export {
   prefersAccountPlayback,
   prefersSignInPrompt,
-  prefersSignOutWithLiner,
+  prefersSignOutWithGearMusic,
   useYoutubePreferences,
 } from "./auth/youtubePreferences";
 export {

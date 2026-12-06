@@ -13,12 +13,10 @@ import {
 import { ShareForwardLine } from "@mingcute/react";
 import type { DropdownMenuItem } from "@/shared/ui/DropdownMenu";
 import { playerEngine } from "../engine/playerEngine";
-import {
-  usePlaylistsList,
-  useToggleTrackLike,
-  useIsTrackLiked,
-  useModalStore,
-} from "@/features/library";
+import { usePlaylistsList } from "@/features/library/hooks/usePlaylists";
+import { useToggleTrackLike } from "@/features/library/hooks/useLibraryMutations";
+import { useIsTrackLiked } from "@/features/library/hooks/useIsTrackLiked";
+import { useModalStore } from "@/features/library/store/modalStore";
 import { useTranslation } from "@/languages";
 import { showToast } from "@/shared/ui";
 import { buildShareUrl } from "@/shared/utils/share";

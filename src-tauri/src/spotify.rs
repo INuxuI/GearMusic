@@ -241,7 +241,7 @@ fn handle_callback(stream: &mut TcpStream, expected_state: &str) -> Option<Resul
         return None;
     }
 
-    let body = "<!doctype html><html><body style='font-family:sans-serif;background:#121212;color:#fff;display:grid;place-items:center;height:100vh;margin:0'><div><h1>Connecté à Spotify</h1><p>Tu peux fermer cette page et revenir sur Liner.</p></div></body></html>";
+    let body = "<!doctype html><html><body style='font-family:sans-serif;background:#121212;color:#fff;display:grid;place-items:center;height:100vh;margin:0'><div><h1>Connecté à Spotify</h1><p>Tu peux fermer cette page et revenir sur GearMusic.</p></div></body></html>";
     let response = format!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
         body.len(),

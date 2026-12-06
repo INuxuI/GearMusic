@@ -6,7 +6,7 @@ export interface PinnedItem {
   id?: string;
 }
 
-export interface LinerProfile {
+export interface GearMusicProfile {
   id: string;
   username: string;
   display_name: string;

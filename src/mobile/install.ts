@@ -1,7 +1,7 @@
 import { installMobileBridge } from "./mobileBridge";
 
 // `?mobile=1` turns the normal renderer into the Android PWA build. The bridge
-// must be installed before any other module reads `window.linerElectron`.
+// must be installed before any other module reads `window.gearmusicElectron`.
 const params = new URLSearchParams(window.location.search);
 const isMobile =
   params.get("mobile") === "1" || window.location.hash.startsWith("#/mobile");

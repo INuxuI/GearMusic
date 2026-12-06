@@ -12,7 +12,7 @@ export function CoverSwRegistrar() {
     const isElectron =
       !isMobile &&
       (window.location.protocol === "file:" ||
-        typeof (window as any).linerElectron !== "undefined");
+        typeof (window as any).gearmusicElectron !== "undefined");
 
     if (isElectron) {
       navigator.serviceWorker.getRegistrations().then((registrations) => {

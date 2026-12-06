@@ -1,11 +1,11 @@
-; liner:// deep links (share links bounce here from link.tryliner.fun)
+; gearmusic:// deep links.
 !macro NSIS_HOOK_POSTINSTALL
-  WriteRegStr HKCU "Software\Classes\liner" "" "URL:Liner Protocol"
-  WriteRegStr HKCU "Software\Classes\liner" "URL Protocol" ""
-  WriteRegStr HKCU "Software\Classes\liner\DefaultIcon" "" "$INSTDIR\liner.exe,0"
-  WriteRegStr HKCU "Software\Classes\liner\shell\open\command" "" '"$INSTDIR\liner.exe" "%1"'
+  WriteRegStr HKCU "Software\Classes\gearmusic" "" "URL:GearMusic Protocol"
+  WriteRegStr HKCU "Software\Classes\gearmusic" "URL Protocol" ""
+  WriteRegStr HKCU "Software\Classes\gearmusic\DefaultIcon" "" "$INSTDIR\GearMusic.exe,0"
+  WriteRegStr HKCU "Software\Classes\gearmusic\shell\open\command" "" '"$INSTDIR\GearMusic.exe" "%1"'
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
-  DeleteRegKey HKCU "Software\Classes\liner"
+  DeleteRegKey HKCU "Software\Classes\gearmusic"
 !macroend

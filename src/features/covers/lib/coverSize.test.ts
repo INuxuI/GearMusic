@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  bucketedCoverSize,
-  parseSizesPx,
-  sizedCoverUrl,
-} from "./coverSize";
+import { bucketedCoverSize, parseSizesPx, sizedCoverUrl } from "./coverSize";
 
 describe("bucketedCoverSize", () => {
   it("rounds up to the next bucket and caps the DPR at 2", () => {
@@ -57,15 +53,15 @@ describe("sizedCoverUrl", () => {
     expect(
       sizedCoverUrl("https://i.ytimg.com/vi/abc/sddefault.jpg", 400, 1),
     ).toBe("https://i.ytimg.com/vi/abc/sddefault.jpg");
-    expect(
-      sizedCoverUrl("https://i.ytimg.com/vi/abc/hq1.jpg", 38, 1),
-    ).toBe("https://i.ytimg.com/vi/abc/hq1.jpg");
+    expect(sizedCoverUrl("https://i.ytimg.com/vi/abc/hq1.jpg", 38, 1)).toBe(
+      "https://i.ytimg.com/vi/abc/hq1.jpg",
+    );
   });
 
   it("downsizes 16:9 YouTube thumbnails to mqdefault", () => {
-    expect(
-      sizedCoverUrl("https://i.ytimg.com/vi/abc/hq720.jpg", 38, 1),
-    ).toBe("https://i.ytimg.com/vi/abc/mqdefault.jpg");
+    expect(sizedCoverUrl("https://i.ytimg.com/vi/abc/hq720.jpg", 38, 1)).toBe(
+      "https://i.ytimg.com/vi/abc/mqdefault.jpg",
+    );
     expect(
       sizedCoverUrl("https://i.ytimg.com/vi/abc/maxresdefault.jpg", 175, 1),
     ).toBe("https://i.ytimg.com/vi/abc/mqdefault.jpg");
@@ -113,7 +109,28 @@ describe("sizedCoverUrl", () => {
     ).toBe("https://i1.sndcdn.com/artworks-abc-t200x200.jpg");
     expect(
       sizedCoverUrl("https://i1.sndcdn.com/artworks-abc-t500x500.jpg", 40, 2),
-    ).toBe("https://i1.sndcdn.com/artworks-abc-t100x100.jpg");
+    ).toBe("https://i1.sndcdn.com/artworks-abc-t120x120.jpg");
+  });
+
+  it("never requests the missing SoundCloud 100x100 variant", () => {
+    // SoundCloud answers 404 for `-t100x100` artwork even though the other
+    // standard variants resolve. The 96 bucket (96 CSS px at DPR 1) used to
+    // round up to that missing size.
+    expect(
+      sizedCoverUrl("https://i1.sndcdn.com/artworks-abc-t500x500.jpg", 96, 1),
+    ).toBe("https://i1.sndcdn.com/artworks-abc-t120x120.jpg");
+    expect(
+      sizedCoverUrl("https://i1.sndcdn.com/artworks-abc-t500x500.jpg", 48, 2),
+    ).toBe("https://i1.sndcdn.com/artworks-abc-t120x120.jpg");
+  });
+
+  it("repairs a SoundCloud source that points at the missing 100x100 variant", () => {
+    expect(
+      sizedCoverUrl("https://i1.sndcdn.com/artworks-abc-t100x100.jpg", 38, 1),
+    ).toBe("https://i1.sndcdn.com/artworks-abc-t80x80.jpg");
+    expect(
+      sizedCoverUrl("https://i1.sndcdn.com/artworks-abc-t100x100.jpg", 150, 1),
+    ).toBe("https://i1.sndcdn.com/artworks-abc-t120x120.jpg");
   });
 
   it("never upscales SoundCloud artwork", () => {

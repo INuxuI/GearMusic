@@ -16,6 +16,8 @@ const RECONNECT_INTERVAL: Duration = Duration::from_secs(15);
 const SYNC_DEBOUNCE: Duration = Duration::from_secs(1);
 const MIN_SYNC_INTERVAL: Duration = Duration::from_secs(4);
 const MAX_IMAGE_URL_LENGTH: usize = 256;
+const GITHUB_URL: &str = "https://github.com/INuxuI/GearMusic";
+const DOWNLOAD_URL: &str = "https://github.com/INuxuI/GearMusic/releases/latest";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -60,7 +62,6 @@ pub struct DiscordStatus {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct TrackInfo {
-    id: Option<String>,
     title: Option<String>,
     artist: Option<String>,
     album: Option<String>,
@@ -290,7 +291,7 @@ impl Inner {
         let reader_stop = Arc::clone(&stop);
         let tx = self.tx.clone();
         let _ = std::thread::Builder::new()
-            .name("liner-discord-reader".into())
+            .name("gearmusic-discord-reader".into())
             .spawn(move || reader_loop(&mut reader, generation, tx, reader_stop));
         self.connection = Some(Connection { file, stop });
         self.next_reconnect = Instant::now() + RECONNECT_INTERVAL;
@@ -364,7 +365,7 @@ impl Inner {
                     2,
                 ),
                 "app" => (
-                    "Liner".to_string(),
+                    "GearMusic".to_string(),
                     title.clone(),
                     if is_paused {
                         format!("{artist} (Paused)")
@@ -414,7 +415,7 @@ impl Inner {
         let mut activity = Map::new();
         activity.insert(
             "name".into(),
-            Value::String(sanitize(Some(&activity_name)).unwrap_or_else(|| "Liner".into())),
+            Value::String(sanitize(Some(&activity_name)).unwrap_or_else(|| "GearMusic".into())),
         );
         activity.insert("type".into(), json!(2));
         if let Some(value) = sanitize(Some(&details)) {
@@ -464,17 +465,15 @@ impl Inner {
 
         let mut buttons = Vec::new();
         if self.settings.show_button {
-            if let Some(id) = track.id.as_deref().filter(|id| !id.is_empty()) {
-                buttons.push(json!({
-                    "label": "Listen on Liner",
-                    "url": format!("https://link.tryliner.fun/track?id={}", encode_uri(id)),
-                }));
-            }
+            buttons.push(json!({
+                "label": "GearMusic on GitHub",
+                "url": GITHUB_URL,
+            }));
         }
         if self.settings.show_download_button {
             buttons.push(json!({
-                "label": "Download Liner",
-                "url": "https://tryliner.fun",
+                "label": "Download GearMusic",
+                "url": DOWNLOAD_URL,
             }));
         }
         if !buttons.is_empty() {
@@ -536,7 +535,7 @@ impl DiscordManager {
         let shared = Arc::clone(&status);
         let worker_tx = tx.clone();
         let _ = std::thread::Builder::new()
-            .name("liner-discord".into())
+            .name("gearmusic-discord".into())
             .spawn(move || run(rx, worker_tx, shared));
         Self { tx, status }
     }
@@ -750,19 +749,6 @@ fn discord_image(url: Option<&str>) -> Option<String> {
         return None;
     }
     Some(url.to_string())
-}
-
-fn encode_uri(value: &str) -> String {
-    let mut encoded = String::new();
-    for byte in value.bytes() {
-        match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                encoded.push(byte as char)
-            }
-            _ => encoded.push_str(&format!("%{byte:02X}")),
-        }
-    }
-    encoded
 }
 
 #[tauri::command]

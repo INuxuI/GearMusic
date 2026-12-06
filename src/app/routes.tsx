@@ -1,5 +1,7 @@
 import {
   Activity,
+  lazy,
+  Suspense,
   useContext,
   useEffect,
   useRef,
@@ -8,20 +10,29 @@ import {
 } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import HomePage from "@/features/home/ui/HomePage";
-import LibraryPage from "@/features/library/ui/LibraryPage";
-import PlaylistPage from "@/features/library/ui/PlaylistPage";
-import {
-  CachedTracksPage,
-  LocalTracksPage,
-  SavedLikesPage,
-} from "@/features/library";
-import ArtistPage from "@/features/artist/ui/ArtistPage";
-import CollectionPage from "@/features/collection/ui/CollectionPage";
-import FriendsPage from "@/features/friends/ui/FriendsPage";
-import PlayerPage from "@/features/player/ui/FullscreenPlayer";
 import { FullscreenRouteContext } from "@/features/navigation/fullscreenRouteContext";
 import KeepAlivePage from "./KeepAlivePage";
 import { useOfflineModeStore } from "@/features/connectivity";
+
+// Pages are split by route: the home shell no longer downloads the library,
+// artist, collection or fullscreen player bundles before they are opened.
+const LibraryPage = lazy(() => import("@/features/library/ui/LibraryPage"));
+const PlaylistPage = lazy(() => import("@/features/library/ui/PlaylistPage"));
+const LocalTracksPage = lazy(
+  () => import("@/features/library/local/ui/LocalTracksPage"),
+);
+const CachedTracksPage = lazy(
+  () => import("@/features/library/cached/ui/CachedTracksPage"),
+);
+const SavedLikesPage = lazy(
+  () => import("@/features/library/saved/ui/SavedLikesPage"),
+);
+const ArtistPage = lazy(() => import("@/features/artist/ui/ArtistPage"));
+const CollectionPage = lazy(
+  () => import("@/features/collection/ui/CollectionPage"),
+);
+const FriendsPage = lazy(() => import("@/features/friends/ui/FriendsPage"));
+const PlayerPage = lazy(() => import("@/features/player/ui/FullscreenPlayer"));
 
 const KEPT_PAGES: ReadonlyArray<{ path: string; element: ReactElement }> = [
   {
@@ -36,7 +47,9 @@ const KEPT_PAGES: ReadonlyArray<{ path: string; element: ReactElement }> = [
     path: "/library",
     element: (
       <KeepAlivePage>
-        <LibraryPage />
+        <Suspense fallback={null}>
+          <LibraryPage />
+        </Suspense>
       </KeepAlivePage>
     ),
   },
@@ -79,7 +92,12 @@ export function AppRoutes() {
     });
   }, [location.pathname]);
 
-  if (inFullscreenOverlay) return <PlayerPage />;
+  if (inFullscreenOverlay)
+    return (
+      <Suspense fallback={null}>
+        <PlayerPage />
+      </Suspense>
+    );
 
   const shellLocation = shellLocationRef.current;
   const { pathname, search } = shellLocation;
@@ -101,18 +119,20 @@ export function AppRoutes() {
       {blocked && <Navigate to="/library" replace />}
       {!isKept && !blocked && (
         <div key={`${pathname}?${search}`} className="page-transition">
-          <Routes location={shellLocation}>
-            <Route path="/library/playlist" element={<PlaylistPage />} />
-            <Route path="/library/local" element={<LocalTracksPage />} />
-            <Route path="/library/cached" element={<CachedTracksPage />} />
-            <Route path="/library/saved" element={<SavedLikesPage />} />
-            <Route path="/artist" element={<ArtistPage />} />
-            <Route path="/collection" element={<CollectionPage />} />
-            <Route path="/friends" element={<FriendsPage />} />
-            <Route path="/settings" element={<Navigate to="/" replace />} />
-            <Route path={PLAYER_PATH} element={null} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <Suspense fallback={null}>
+            <Routes location={shellLocation}>
+              <Route path="/library/playlist" element={<PlaylistPage />} />
+              <Route path="/library/local" element={<LocalTracksPage />} />
+              <Route path="/library/cached" element={<CachedTracksPage />} />
+              <Route path="/library/saved" element={<SavedLikesPage />} />
+              <Route path="/artist" element={<ArtistPage />} />
+              <Route path="/collection" element={<CollectionPage />} />
+              <Route path="/friends" element={<FriendsPage />} />
+              <Route path="/settings" element={<Navigate to="/" replace />} />
+              <Route path={PLAYER_PATH} element={null} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
         </div>
       )}
     </>

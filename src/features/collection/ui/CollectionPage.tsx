@@ -42,8 +42,11 @@ import {
   HERO_GLASS_BUTTON_CLASS,
   HERO_GLASS_CLASS,
   ListPanel,
+  ReorderDropPlaceholder,
+  FloatingDragCard,
 } from "@/shared/ui";
 import { usePageBackdrop } from "@/shared/lib";
+import { useListReorder } from "@/shared/hooks";
 import type { Track } from "@/shared/types";
 import { useTranslation } from "@/languages";
 import {
@@ -51,7 +54,13 @@ import {
   useYoutubeLikeMirrorStore,
 } from "@/features/library/store/youtubeLikeMirrorStore";
 import { toVideoId } from "@/shared/youtube";
-import { trackSignature } from "@/features/library/store/likedOrderStore";
+import {
+  orderLikedTracksCustom,
+  trackKey,
+  trackSignature,
+  useLikedOrderStore,
+} from "@/features/library/store/likedOrderStore";
+import { canReorderRow } from "@/features/library/lib/reorderPolicy";
 import { unmirrorLikeToYoutube } from "@/features/library/lib/mirrorLikeToYoutube";
 import { reconcileLikedWithYoutube } from "@/features/library/lib/reconcileYoutubeLikes";
 import { buildShareUrl } from "@/shared/utils/share";
@@ -103,7 +112,7 @@ function CollectionContent() {
     type === "playlist" && decodedId.startsWith("apple-music:")
       ? decodedId.slice("apple-music:".length)
       : null;
-  // Spotify and Apple Music playlists are not in the Liner catalog — don't ask
+  // Spotify and Apple Music playlists are not in the GearMusic catalog — don't ask
   // the server for them (it returns a 500 and shows a misleading "Server error"
   // toast).
   const { data, loading, sync, reload } = useCollection(
@@ -232,9 +241,19 @@ function CollectionContent() {
       ),
     [data?.tracks, hiddenIds],
   );
+  const isLikesPlaylist = type === "playlist" && decodedId === "LM";
   const sort = useTrackSort(baseTracks, `${type}:${decodedId}`);
-  const sortedTracks = sort.sorted;
+  // Subscribed so a drag in Liked Music re-applies the custom order right away.
+  const likedCustomOrder = useLikedOrderStore((state) => state.customOrder);
+  const sortedTracks = useMemo(
+    () =>
+      isLikesPlaylist && sort.option === "manual"
+        ? orderLikedTracksCustom(sort.sorted, likedCustomOrder)
+        : sort.sorted,
+    [isLikesPlaylist, sort.option, sort.sorted, likedCustomOrder],
+  );
   const search = useTrackSearch(sortedTracks, `${type}:${decodedId}`);
+  const isFiltering = search.matches !== null;
   const visibleTracks = useMemo(
     () =>
       search.matches ?? sortedTracks.map((track, index) => ({ track, index })),
@@ -345,11 +364,44 @@ function CollectionContent() {
   };
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const trackListContainerRef = useRef<HTMLDivElement>(null);
+
+  const handleReorderCommit = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      if (!isLikesPlaylist || sort.option !== "manual" || fromIndex === toIndex)
+        return;
+      const nextList = [...sortedTracks];
+      const [item] = nextList.splice(fromIndex, 1);
+      nextList.splice(toIndex, 0, item);
+      useLikedOrderStore.getState().setCustomOrder(nextList.map(trackKey));
+      toast(t("common.changes_saved"), "checkmark");
+    },
+    [isLikesPlaylist, sort.option, sortedTracks, toast, t],
+  );
+
+  const {
+    isDragging,
+    dragIndex,
+    dropIndex,
+    draggedItem,
+    pointerPos,
+    grabOffset,
+    itemWidth,
+    handleCardGrab,
+  } = useListReorder<Track>({
+    items: sortedTracks,
+    scrollContainerRef: scrollRef,
+    listContainerRef: trackListContainerRef,
+    itemHeight: 64,
+    onReorder: handleReorderCommit,
+    edgeThreshold: 80,
+    maxScrollSpeed: 22,
+  });
 
   // results start at the top, not wherever the full list was scrolled to
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
-  }, [search.activeQuery, sort.option]);
+  }, [search.activeQuery, sort.option, sort.reversed]);
 
   if (!loading && !data) {
     const saved = savedPlaylists.find((item) => item.id === decodedId);
@@ -818,63 +870,165 @@ function CollectionContent() {
                               />
                             ))
                         : null}
-                      {visibleTracks.map(({ track, index }) => (
-                        <SongCardWithMenu
-                          key={track.id}
-                          id={track.id}
-                          title={track.title}
-                          artists={track.artists}
-                          artistId={track.artistId}
-                          artistList={track.artistList}
-                          coverUrl={track.coverUrl || data.coverUrl}
-                          highlight={search.activeQuery || undefined}
-                          trackNumber={
-                            isAlbum
-                              ? (trackNumberById.get(track.id) ?? index + 1)
-                              : undefined
+                      <div ref={trackListContainerRef} className="relative">
+                        {isDragging && dropIndex !== null && (
+                          <div
+                            style={{
+                              position: "absolute",
+                              top: 0,
+                              left: 0,
+                              width: "100%",
+                              height: "64px",
+                              transform: `translateY(${dropIndex * 64}px)`,
+                              transition:
+                                "transform 180ms cubic-bezier(0.2, 0, 0, 1)",
+                              pointerEvents: "none",
+                              zIndex: 0,
+                            }}
+                            className="px-0 py-[2px]"
+                          >
+                            <ReorderDropPlaceholder />
+                          </div>
+                        )}
+                        {visibleTracks.map(({ track, index }) => {
+                          const isThisDragged =
+                            isDragging && index === dragIndex;
+                          let shiftY = 0;
+                          if (
+                            isDragging &&
+                            dragIndex !== null &&
+                            dropIndex !== null &&
+                            index !== dragIndex
+                          ) {
+                            if (dragIndex < dropIndex) {
+                              if (index > dragIndex && index <= dropIndex)
+                                shiftY = -64;
+                            } else if (dragIndex > dropIndex) {
+                              if (index >= dropIndex && index < dragIndex)
+                                shiftY = 64;
+                            }
                           }
-                          duration={
-                            track.durationMs
-                              ? `${Math.floor(track.durationMs / 60000)}:${Math.floor(
-                                  (track.durationMs % 60000) / 1000,
-                                )
-                                  .toString()
-                                  .padStart(2, "0")}`
-                              : undefined
-                          }
-                          durationMs={track.durationMs}
-                          explicit={track.explicit}
-                          hideArtists={isSingleArtistAlbum}
-                          onRemoveFromPlaylistLocal={
-                            type === "playlist" && decodedId
-                              ? () => {
-                                  if (decodedId === "LM") {
-                                    void unmirrorLikeToYoutube(track.id);
-                                  } else {
-                                    useYoutubeLikeMirrorStore
-                                      .getState()
-                                      .hideTrack(decodedId, track.id);
-                                  }
-                                  toast(
-                                    t("common.removed_from_playlist"),
-                                    "info",
-                                    {
-                                      description: track.title,
-                                    },
-                                  );
+                          const canReorder =
+                            isLikesPlaylist &&
+                            canReorderRow({
+                              isLikesMode: true,
+                              isFiltering,
+                              sortOption: sort.option,
+                              hasPlaylistItemId: Boolean(track.playlistItemId),
+                              hasPlaylist: true,
+                            });
+
+                          return (
+                            <div
+                              key={track.id}
+                              data-reorder-item
+                              style={{
+                                position: "relative",
+                                zIndex: 1,
+                                transform: shiftY
+                                  ? `translateY(${shiftY}px)`
+                                  : undefined,
+                                transition: isDragging
+                                  ? "transform 180ms cubic-bezier(0.2, 0, 0, 1)"
+                                  : undefined,
+                                opacity: isThisDragged ? 0 : 1,
+                              }}
+                            >
+                              <SongCardWithMenu
+                                id={track.id}
+                                title={track.title}
+                                artists={track.artists}
+                                artistId={track.artistId}
+                                artistList={track.artistList}
+                                coverUrl={track.coverUrl || data.coverUrl}
+                                highlight={search.activeQuery || undefined}
+                                trackNumber={
+                                  isAlbum
+                                    ? (trackNumberById.get(track.id) ??
+                                      index + 1)
+                                    : undefined
                                 }
-                              : undefined
-                          }
-                          onPlay={() =>
-                            playerEngine.playTrack(
-                              track,
-                              sortedTracks,
-                              playbackContext,
-                              data.coverUrl,
-                            )
-                          }
-                        />
-                      ))}
+                                duration={
+                                  track.durationMs
+                                    ? `${Math.floor(track.durationMs / 60000)}:${Math.floor(
+                                        (track.durationMs % 60000) / 1000,
+                                      )
+                                        .toString()
+                                        .padStart(2, "0")}`
+                                    : undefined
+                                }
+                                durationMs={track.durationMs}
+                                explicit={track.explicit}
+                                hideArtists={isSingleArtistAlbum}
+                                showReorderHandle={canReorder}
+                                onGrabStart={
+                                  canReorder && !isDragging
+                                    ? (e) => handleCardGrab(index, track, e)
+                                    : undefined
+                                }
+                                onRemoveFromPlaylistLocal={
+                                  type === "playlist" && decodedId
+                                    ? () => {
+                                        if (decodedId === "LM") {
+                                          void unmirrorLikeToYoutube(track.id);
+                                        } else {
+                                          useYoutubeLikeMirrorStore
+                                            .getState()
+                                            .hideTrack(decodedId, track.id);
+                                        }
+                                        toast(
+                                          t("common.removed_from_playlist"),
+                                          "info",
+                                          {
+                                            description: track.title,
+                                          },
+                                        );
+                                      }
+                                    : undefined
+                                }
+                                onPlay={() =>
+                                  playerEngine.playTrack(
+                                    track,
+                                    sortedTracks,
+                                    playbackContext,
+                                    data.coverUrl,
+                                  )
+                                }
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {isDragging && draggedItem && (
+                        <FloatingDragCard
+                          x={pointerPos.x}
+                          y={pointerPos.y}
+                          offsetX={grabOffset.x}
+                          offsetY={grabOffset.y}
+                          width={itemWidth}
+                        >
+                          <SongCardWithMenu
+                            id={draggedItem.id}
+                            title={draggedItem.title}
+                            artists={draggedItem.artists}
+                            artistId={draggedItem.artistId}
+                            artistList={draggedItem.artistList}
+                            coverUrl={draggedItem.coverUrl || data.coverUrl}
+                            duration={
+                              draggedItem.durationMs
+                                ? `${Math.floor(draggedItem.durationMs / 60000)}:${String(
+                                    Math.floor(
+                                      (draggedItem.durationMs % 60000) / 1000,
+                                    ),
+                                  ).padStart(2, "0")}`
+                                : undefined
+                            }
+                            durationMs={draggedItem.durationMs}
+                            explicit={draggedItem.explicit}
+                            className="bg-transparent"
+                          />
+                        </FloatingDragCard>
+                      )}
                     </div>
                   )}
                 </section>

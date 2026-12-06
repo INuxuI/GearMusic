@@ -8,10 +8,10 @@ import {
   WindowAnimationContainer,
 } from "@/shared/ui";
 import { useWindowDrag } from "@/shared/hooks";
-import { useAppIconSync } from "@/features/player";
+import { useAppIconSync } from "@/features/player/hooks/useAppIconSync";
 import { I18nProvider } from "@/languages";
-import { AuthLock } from "@/features/auth";
-import { YoutubeSyncPrompt } from "@/features/youtube-auth";
+import { AuthLock } from "@/features/auth/ui/AuthLock";
+import YoutubeSyncPrompt from "@/features/youtube-auth/ui/YoutubeSyncPrompt";
 import { CoverSwRegistrar } from "@/features/covers";
 import { usePresenceSync } from "@/shared/presence";
 import { useTouchBarSync } from "@/features/touchbar";
@@ -21,7 +21,8 @@ import { AppRoutes } from "./routes";
 import DeeplinkHandler from "./DeeplinkHandler";
 import EnvironmentWarning from "./EnvironmentWarning";
 import { ConnectionIssueModal } from "@/features/connectivity";
-import { useThemeCustomizationSync } from "@/features/settings";
+import { useThemeCustomizationSync } from "@/features/settings/hooks/useThemeCustomizationSync";
+import { useTrayLabels } from "@/features/settings/hooks/useTrayLabels";
 import "./globals.css";
 
 function AppIconSync() {
@@ -54,6 +55,11 @@ function DiscordSync() {
   return null;
 }
 
+function TraySync() {
+  useTrayLabels();
+  return null;
+}
+
 export default function App() {
   useWindowDrag();
 
@@ -75,6 +81,7 @@ export default function App() {
         <DiscordSync />
         <AppleEmojiProvider>
           <I18nProvider>
+            <TraySync />
             <ToastProvider>
               <RootErrorBoundary>
                 <WindowAnimationContainer>

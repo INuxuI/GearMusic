@@ -75,7 +75,7 @@ export function normalizePinned(value: unknown): PinnedItem[] {
     .slice(0, 2);
 }
 
-const STORAGE_KEY = "liner_listening_stats_v1";
+const STORAGE_KEY = "gearmusic_listening_stats_v1";
 const MIN_RECORDED_MS = 1000;
 
 function dayKey(date: Date) {

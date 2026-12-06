@@ -73,7 +73,7 @@ describe("discordSettingsStore", () => {
 
   it("notifies Electron bridge when settings change", () => {
     const notifySpy = vi.fn();
-    (window as any).linerElectron = {
+    (window as any).gearmusicElectron = {
       discordUpdateSettings: notifySpy,
     };
 

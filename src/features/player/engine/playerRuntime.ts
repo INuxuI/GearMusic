@@ -5,10 +5,10 @@ import { getRoomState } from "@/features/listenTogether/store";
 import { publishToRoom } from "@/features/listenTogether/roomClient";
 import type { RoomActionKind } from "@/features/listenTogether/types";
 import { telemetry } from "@/shared/telemetry";
-import { linerDb, audioCache } from "@/shared/storage";
+import { gearmusicDb, audioCache } from "@/shared/storage";
 import { isStandaloneAudioFile } from "@/shared/storage/audioFormat";
 import type { Track } from "@/shared/types";
-import { markLinerStreamFailed } from "@/shared/media/liner/linerPlayback";
+import { markGearMusicStreamFailed } from "@/shared/media/gearmusic/gearmusicPlayback";
 import { isLocalTrackId } from "@/shared/media/local";
 import { isSavedTrack } from "@/shared/media/saved";
 import { pitchShifter } from "./pitchShifter";
@@ -46,7 +46,7 @@ export class PlayerRuntime {
   // currentTrackId for a moment.
   private attachedTrackId: string | null = null;
   // the attached source is a presigned r2 url (not a blob, not youtube)
-  private attachedFromLiner = false;
+  private attachedFromGearMusic = false;
   private preloadingTrackId: string | null = null;
   private preloadingPromise: Promise<void> | null = null;
   private preloadAbortController: AbortController | null = null;
@@ -71,12 +71,12 @@ export class PlayerRuntime {
 
   constructor() {
     const win = typeof window !== "undefined" ? (window as any) : null;
-    let audio = (win?.__liner_audio ||
+    let audio = (win?.__gearmusic_audio ||
       (typeof document !== "undefined" &&
-        document.getElementById("liner-audio"))) as HTMLAudioElement | null;
+        document.getElementById("gearmusic-audio"))) as HTMLAudioElement | null;
     if (!audio) {
       audio = new Audio();
-      audio.id = "liner-audio";
+      audio.id = "gearmusic-audio";
       audio.crossOrigin = "anonymous";
       audio.preload = "auto";
       if (typeof document !== "undefined") {
@@ -84,7 +84,7 @@ export class PlayerRuntime {
       }
     }
     if (win) {
-      win.__liner_audio = audio;
+      win.__gearmusic_audio = audio;
     }
     this.audio = audio;
     this.setupAudioListeners(this.audio);
@@ -528,15 +528,15 @@ export class PlayerRuntime {
         });
       }
 
-      if (this.attachedFromLiner) {
-        this.attachedFromLiner = false;
-        markLinerStreamFailed(`media error ${code}`);
+      if (this.attachedFromGearMusic) {
+        this.attachedFromGearMusic = false;
+        markGearMusicStreamFailed(`media error ${code}`);
       }
 
       if (this.activeBlobUrl) {
         URL.revokeObjectURL(this.activeBlobUrl);
         this.activeBlobUrl = null;
-        void linerDb.deleteAudio(this.currentTrackId);
+        void gearmusicDb.deleteAudio(this.currentTrackId);
         audioCache.deleteAudio(this.currentTrackId);
       }
 
@@ -703,7 +703,7 @@ export class PlayerRuntime {
     if (this.activeBlobUrl) URL.revokeObjectURL(this.activeBlobUrl);
     this.activeBlobUrl = url;
     this.audio.src = url;
-    this.attachedFromLiner = false;
+    this.attachedFromGearMusic = false;
     this.applyPlaybackRateAndPitch();
     const settle = () => {
       this.isResetting = false;
@@ -742,7 +742,7 @@ export class PlayerRuntime {
 
   // between tracks: silence the old source but keep it attached until the next one
   // is ready. Emptying the element here made Chromium drop the system media session
-  // during every skip, so Windows controls / FluentFlyout lost Liner after a track change.
+  // during every skip, so Windows controls / FluentFlyout lost GearMusic after a track change.
   private pauseForTransition() {
     this.isResetting = true;
     this.currentSessionExpiresAt = null;
@@ -760,7 +760,7 @@ export class PlayerRuntime {
     this.audio.src = url;
     this.activeBlobUrl = isBlob ? url : null;
     this.attachedTrackId = trackId;
-    this.attachedFromLiner = false;
+    this.attachedFromGearMusic = false;
     if (previousBlob && previousBlob !== url) URL.revokeObjectURL(previousBlob);
   }
 
@@ -784,7 +784,7 @@ export class PlayerRuntime {
     if (this.currentTrackId === track.id) return;
     if (this.preloadingTrackId === track.id) return;
 
-    const cached = await linerDb.getAudio(track.id);
+    const cached = await gearmusicDb.getAudio(track.id);
     if (cached) return;
 
     this.preloadAbortController?.abort();
@@ -809,7 +809,7 @@ export class PlayerRuntime {
           ))
         )
           return;
-        await linerDb.putTrack(track);
+        await gearmusicDb.putTrack(track);
         log(
           "green",
           "preload",
@@ -911,7 +911,7 @@ export class PlayerRuntime {
       const cachedAudio =
         bypassCache || isSavedTrack(track.id)
           ? null
-          : await linerDb.getAudio(track.id);
+          : await gearmusicDb.getAudio(track.id);
       if (epoch !== this.loadEpoch || controller.signal.aborted) {
         return;
       }
@@ -923,13 +923,13 @@ export class PlayerRuntime {
           cachedAudio!.blob.type.startsWith("audio/"));
 
       if (cachedAudio && !isValidCachedBlob) {
-        void linerDb.deleteAudio(track.id);
+        void gearmusicDb.deleteAudio(track.id);
         audioCache.deleteAudio(track.id);
       }
 
       if (cachedAudio && isValidCachedBlob) {
         this.currentSessionExpiresAt = null;
-        void linerDb.putTrack(track);
+        void gearmusicDb.putTrack(track);
         const blobUrl = URL.createObjectURL(cachedAudio.blob);
         this.attachSource(blobUrl, true, track.id);
         this.audio.volume = 0;
@@ -1001,7 +1001,7 @@ export class PlayerRuntime {
       this.releaseStream();
       const url = stream.blob ? URL.createObjectURL(stream.blob) : stream.url;
       this.attachSource(url, Boolean(stream.blob), track.id);
-      this.attachedFromLiner = Boolean(stream.fromLiner);
+      this.attachedFromGearMusic = Boolean(stream.fromGearMusic);
       this.releaseActiveStream = stream.release ?? null;
       this.watchFullSource(track.id, stream);
       this.audio.volume = 0;
@@ -1247,8 +1247,8 @@ export class PlayerRuntime {
         signal,
       });
     } catch (error) {
-      if (stream.fromLiner && !signal.aborted)
-        markLinerStreamFailed(`download: ${String(error)}`);
+      if (stream.fromGearMusic && !signal.aborted)
+        markGearMusicStreamFailed(`download: ${String(error)}`);
       throw error;
     }
     if (!bytes || signal.aborted) return null;
@@ -1292,7 +1292,7 @@ export class PlayerRuntime {
           ))
         )
           return;
-        await linerDb.putTrack(track);
+        await gearmusicDb.putTrack(track);
         log(
           "green",
           "playback",

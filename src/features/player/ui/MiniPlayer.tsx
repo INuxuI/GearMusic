@@ -478,7 +478,7 @@ function MiniPlayer({
     : "!bg-[#dfdfe1] dark:!bg-[#292929] !text-text-primary";
 
   const iconButtonClass =
-    "inline-flex h-[30px] w-[30px] items-center justify-center rounded-control text-text-secondary transition-colors duration-150 hover:bg-black/[0.05] dark:hover:bg-white/[0.09] hover:text-text-primary active:scale-[0.96] border-none bg-transparent cursor-pointer";
+    "inline-flex h-[30px] w-[30px] items-center justify-center rounded-[9px] text-text-secondary transition-[background-color,color,transform,box-shadow] duration-200 ease-out hover:bg-black/[0.05] dark:hover:bg-white/[0.09] hover:text-text-primary active:scale-[0.95] border-none bg-transparent cursor-pointer";
 
   const clearVolumeHoverTimer = useCallback(() => {
     if (volumeHoverCloseTimerRef.current) {
@@ -719,7 +719,7 @@ function MiniPlayer({
             ? "rounded-full border-[0.5px] border-border-tertiary"
             : embedded
               ? "rounded-item"
-              : "rounded-3xl border-[0.5px] border-border-tertiary"
+              : "rounded-[26px] border-[0.5px] border-border-tertiary"
         }`}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
@@ -955,7 +955,11 @@ function MiniPlayer({
             }`}
           >
             <div
-              className="ml-auto flex items-center gap-[2px] rounded-lg bg-bg-glass/80 p-[3px] pointer-events-auto prevent-seek cursor-default backdrop-blur-2xl backdrop-saturate-150"
+              className="ml-auto flex items-center gap-[1px] rounded-[11px] border border-border-alpha-14 bg-bg-glass/70 p-[3px] pointer-events-auto prevent-seek cursor-default backdrop-blur-xl backdrop-saturate-150"
+              style={{
+                boxShadow:
+                  "0 1px 2px rgba(0, 0, 0, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.05)",
+              }}
               onPointerDown={(e) => e.stopPropagation()}
             >
               <button
@@ -1179,7 +1183,7 @@ function MiniPlayer({
               type="button"
               aria-label={isPlaying ? "Pause" : "Play"}
               disabled={!roomPerms.playPause}
-              className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-full bg-btn-primary-bg text-btn-primary-text transition-all duration-150 ease-out hover:scale-105 active:scale-[0.96] border-none cursor-pointer shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
+              className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-full bg-btn-primary-bg text-btn-primary-text transition-[transform,box-shadow] duration-200 ease-out hover:scale-[1.04] active:scale-[0.97] border-none cursor-pointer shadow-[0_2px_8px_rgba(0,0,0,0.22)] disabled:opacity-40 disabled:cursor-not-allowed"
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() =>
                 roomControl("togglePlay", () => {

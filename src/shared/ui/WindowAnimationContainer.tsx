@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { create } from "zustand";
 
 export type WindowAnimationPhase = "idle" | "closing";
@@ -7,6 +7,7 @@ interface WindowAnimationStore {
   phase: WindowAnimationPhase;
   triggerMinimize: () => void;
   triggerClose: () => void;
+  reset: () => void;
 }
 
 export const useWindowAnimationStore = create<WindowAnimationStore>(
@@ -15,21 +16,22 @@ export const useWindowAnimationStore = create<WindowAnimationStore>(
     triggerMinimize: () => {
       // Native instant minimize: zero DOM opacity/scale manipulation.
       // Preserves the DWM taskbar preview thumbnail perfectly and restores with zero grey flash or lag.
-      void window.linerElectron?.minimize?.();
+      void window.gearmusicElectron?.minimize?.();
     },
     triggerClose: () => {
       if (get().phase !== "idle") return;
 
       if (process.env.NODE_ENV === "test") {
-        void window.linerElectron?.close?.();
+        void window.gearmusicElectron?.close?.();
         return;
       }
 
       set({ phase: "closing" });
       setTimeout(() => {
-        void window.linerElectron?.close?.();
+        void window.gearmusicElectron?.close?.();
       }, 120);
     },
+    reset: () => set({ phase: "idle" }),
   }),
 );
 
@@ -39,6 +41,27 @@ export function WindowAnimationContainer({
   children: ReactNode;
 }) {
   const phase = useWindowAnimationStore((s) => s.phase);
+
+  // Closing to the tray keeps the renderer alive. The close animation must be
+  // reset while hidden, otherwise the restored window stays faded/scaled out.
+  useEffect(() => {
+    const reset = () => {
+      if (useWindowAnimationStore.getState().phase !== "idle") {
+        useWindowAnimationStore.getState().reset();
+      }
+    };
+    const onVisibility = () => {
+      if (!document.hidden) reset();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", reset);
+    const offHidden = window.gearmusicElectron?.onWindowHidden?.(reset);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", reset);
+      offHidden?.();
+    };
+  }, []);
 
   let transform = "none";
   let opacity = 1;

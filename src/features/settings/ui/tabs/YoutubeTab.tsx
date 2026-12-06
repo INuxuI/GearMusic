@@ -20,9 +20,9 @@ export function YoutubeTab({ searchQuery }: { searchQuery?: string }) {
   const setPromptSignIn = useYoutubePreferences((s) => s.setPromptSignIn);
   const syncLibrary = useYoutubePreferences((s) => s.syncLibrary);
   const setSyncLibrary = useYoutubePreferences((s) => s.setSyncLibrary);
-  const signOutWithLiner = useYoutubePreferences((s) => s.signOutWithLiner);
-  const setSignOutWithLiner = useYoutubePreferences(
-    (s) => s.setSignOutWithLiner,
+  const signOutWithGearMusic = useYoutubePreferences((s) => s.signOutWithGearMusic);
+  const setSignOutWithGearMusic = useYoutubePreferences(
+    (s) => s.setSignOutWithGearMusic,
   );
   const youtubePlaylists = useYoutubeLibraryItems();
   const likeTarget = useYoutubeLikeMirrorStore((s) => s.targetPlaylistId);
@@ -112,21 +112,21 @@ export function YoutubeTab({ searchQuery }: { searchQuery?: string }) {
       >
         <SettingRow
           title={
-            t("settings.youtube.sign_out_with_liner.title") ||
+            t("settings.youtube.sign_out_with_gearmusic.title") ||
             "Sign out with GearMusic"
           }
           description={
-            t("settings.youtube.sign_out_with_liner.description") ||
+            t("settings.youtube.sign_out_with_gearmusic.description") ||
             "Also sign out of YouTube when you sign out of your GearMusic account."
           }
           icon={<ExitFill size={20} />}
-          titleKey="settings.youtube.sign_out_with_liner.title"
-          descKey="settings.youtube.sign_out_with_liner.description"
+          titleKey="settings.youtube.sign_out_with_gearmusic.title"
+          descKey="settings.youtube.sign_out_with_gearmusic.description"
           searchQuery={searchQuery}
           control={
             <ToggleSwitch
-              checked={signOutWithLiner}
-              onChange={setSignOutWithLiner}
+              checked={signOutWithGearMusic}
+              onChange={setSignOutWithGearMusic}
             />
           }
         />

@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use tauri::http::{header, Request, Response, StatusCode};
 use tauri::{AppHandle, Manager, Runtime};
 
-pub const SCHEME: &str = "liner-local";
+pub const SCHEME: &str = "gearmusic-local";
 
 fn parse_range(value: Option<&str>, size: u64) -> Option<(u64, u64)> {
     let spec = value?.strip_prefix("bytes=")?;

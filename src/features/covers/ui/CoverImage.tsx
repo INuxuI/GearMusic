@@ -33,9 +33,12 @@ export default function CoverImage({
     undefined,
   );
   const [retryCount, setRetryCount] = useState(0);
+  const [useOriginalSize, setUseOriginalSize] = useState(false);
   const [corsMode, setCorsMode] =
     useState<ImageProps["crossOrigin"]>(preferredCors);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const proxyAttemptedRef = useRef(false);
+  const resolveTokenRef = useRef(0);
 
   const viewportWidth =
     typeof window !== "undefined" ? window.innerWidth : 1280;
@@ -57,8 +60,11 @@ export default function CoverImage({
       : undefined;
 
   useEffect(() => {
+    resolveTokenRef.current += 1;
     setLocalFallback(undefined);
     setRetryCount(0);
+    setUseOriginalSize(false);
+    proxyAttemptedRef.current = false;
     setCorsMode(preferredCors);
     if (retryTimerRef.current) {
       clearTimeout(retryTimerRef.current);
@@ -76,38 +82,74 @@ export default function CoverImage({
 
   const registrySrc = localFallback || centralSrc || src;
   const effectiveSrc =
-    typeof displaySize === "number"
+    !useOriginalSize && typeof displaySize === "number"
       ? sizedCoverUrl(registrySrc, displaySize, dpr)
       : registrySrc;
+  // A failed size rewrite must not point the retry at the same URL again: the
+  // original variant is the one the CDN is known to serve.
+  const canBypassSize = !useOriginalSize && effectiveSrc !== registrySrc;
+
+  const scheduleRetry = () => {
+    if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+    retryTimerRef.current = setTimeout(() => {
+      setRetryCount((prev) => prev + 1);
+    }, 250);
+  };
 
   const handleError = () => {
-    // If CORS mode failed (e.g. file:// origin in Electron or CDN lacks CORS headers),
-    // immediately fallback to standard no-cors mode so artwork is never blank
+    // 1. If CORS mode failed (e.g. file:// origin in Electron or CDN lacks CORS
+    // headers), immediately fall back to standard no-cors mode so artwork is
+    // never blank.
     if (corsMode === "anonymous") {
       setCorsMode(undefined);
       return;
     }
 
-    void prepareCoverFallback(src, pixelSize).then((resolved) => {
-      if (resolved && resolved !== src) {
-        setLocalFallback(resolved);
-        return;
+    // 2. The fallback URL itself failed. Dropping it and reloading the original
+    // source guarantees progress; without this, re-resolving to the same proxy
+    // URL was a state no-op and the cover stayed blank until the track changed.
+    if (localFallback) {
+      setLocalFallback(undefined);
+      if (!useOriginalSize) {
+        setUseOriginalSize(true);
+        setRetryCount(0);
       }
-      // If direct CDN had a transient network abort (e.g. during rapid skipping),
-      // retry up to 2 times after brief debounce
-      if (retryCount < 2) {
-        if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
-        retryTimerRef.current = setTimeout(() => {
-          setRetryCount((prev) => prev + 1);
-        }, 250);
-      }
-    });
+      return;
+    }
+
+    // 3. Try the signed proxy fallback once per source.
+    if (!proxyAttemptedRef.current) {
+      proxyAttemptedRef.current = true;
+      const token = resolveTokenRef.current;
+      void prepareCoverFallback(src, pixelSize).then((resolved) => {
+        if (token !== resolveTokenRef.current) return;
+        if (resolved && resolved !== src) {
+          setLocalFallback(resolved);
+          return;
+        }
+        if (retryCount < 2) scheduleRetry();
+        else if (canBypassSize) setUseOriginalSize(true);
+      });
+      return;
+    }
+
+    // 4. Transient CDN abort (e.g. during rapid skipping): retry twice.
+    if (retryCount < 2) {
+      scheduleRetry();
+      return;
+    }
+
+    // 5. Last resort: bypass the size rewrite so the original CDN variant
+    // (e.g. SoundCloud t500x500) is requested instead of a missing one.
+    if (canBypassSize) {
+      setUseOriginalSize(true);
+    }
   };
 
   return (
     <AppImage
       {...rest}
-      key={`${effectiveSrc}-${corsMode ?? "nocors"}-${retryCount}`}
+      key={`${effectiveSrc}-${corsMode ?? "nocors"}-${retryCount}-${useOriginalSize ? "orig" : "sized"}`}
       src={effectiveSrc}
       crossOrigin={corsMode}
       onLoad={(event) => {
