@@ -4,14 +4,21 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createRoot, type Root } from "react-dom/client";
 import { useExternalItems } from "./useExternalItems";
 import { api } from "@/shared/api";
+import { useLocalFavoritesStore } from "../store/localFavoritesStore";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+const session = vi.hoisted(() => ({ owner: "owner-1" }));
 
 vi.mock("@/shared/api", () => ({
   api: { listSavedCollections: vi.fn() },
   mediaUrl: (url: string) => url,
   toMaxQualityAvatarUrl: (url: string) => url,
   getAuthSession: () => null,
+}));
+
+vi.mock("@/features/home/hooks/sessionAwareLoad", () => ({
+  useSessionOwner: () => session.owner,
 }));
 
 const artistsResponse = {
@@ -38,6 +45,7 @@ describe("useExternalItems", () => {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
+    useLocalFavoritesStore.setState({ items: [] });
     vi.mocked(api.listSavedCollections).mockResolvedValue(
       artistsResponse as any,
     );
@@ -67,5 +75,50 @@ describe("useExternalItems", () => {
     });
     expect(latest?.isLoading).toBe(false);
     expect(latest?.data.map((item) => item.title)).toEqual(["SZA"]);
+  });
+
+  it("merges device favorites with the server list and skips duplicates", async () => {
+    session.owner = "owner-merged";
+    useLocalFavoritesStore.getState().save({
+      id: "a1",
+      type: "artist",
+      title: "SZA (local)",
+      coverUrl: "sza-local.jpg",
+    });
+    useLocalFavoritesStore.getState().save({
+      id: "a2",
+      type: "artist",
+      title: "Tom D.",
+      coverUrl: "tom.jpg",
+    });
+
+    await act(async () => {
+      root.render(<Probe />);
+    });
+
+    // newest device favorite first, then the rest of the local list
+    expect(latest?.data.map((item) => item.title)).toEqual([
+      "Tom D.",
+      "SZA (local)",
+    ]);
+    expect(latest?.data.filter((item) => item.id === "a1")).toHaveLength(1);
+  });
+
+  it("keeps device favorites visible when the server list fails", async () => {
+    session.owner = "owner-offline";
+    vi.mocked(api.listSavedCollections).mockRejectedValue(new Error("404"));
+    useLocalFavoritesStore.getState().save({
+      id: "a3",
+      type: "artist",
+      title: "Offline Artist",
+      coverUrl: "offline.jpg",
+    });
+
+    await act(async () => {
+      root.render(<Probe />);
+    });
+
+    expect(latest?.isLoading).toBe(false);
+    expect(latest?.data.map((item) => item.title)).toEqual(["Offline Artist"]);
   });
 });

@@ -959,7 +959,7 @@ export const api = {
   listSavedCollections(
     type: "albums" | "artists" | "playlists",
   ): Promise<{ items: unknown[] }> {
-    return request<{ items: unknown[] }>(`/v1/me/library/${type}`);
+    return request<{ items: unknown[] }>(`/v1/me/saved/${type}`);
   },
 
   // the catalog lives on the client now, so the server can't look a collection up by
@@ -969,7 +969,7 @@ export const api = {
     id: string,
     snapshot?: Record<string, unknown>,
   ): Promise<void> {
-    return request<void>(`/v1/me/library/${type}/${encodeURIComponent(id)}`, {
+    return request<void>(`/v1/me/saved/${type}/${encodeURIComponent(id)}`, {
       method: "PUT",
       ...(snapshot ? { body: JSON.stringify({ snapshot }) } : {}),
     });
@@ -979,7 +979,7 @@ export const api = {
     type: "albums" | "artists" | "playlists",
     id: string,
   ): Promise<void> {
-    return request<void>(`/v1/me/library/${type}/${encodeURIComponent(id)}`, {
+    return request<void>(`/v1/me/saved/${type}/${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
   },

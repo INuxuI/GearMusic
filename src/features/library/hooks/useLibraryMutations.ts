@@ -8,6 +8,7 @@ import {
   useLocalPlaylistsStore,
   type LocalPlaylist,
 } from "../store/localPlaylistsStore";
+import { useLocalFavoritesStore } from "../store/localFavoritesStore";
 import { isProtectedPlaylist } from "../lib/playlistProtection";
 
 type Options = {
@@ -15,6 +16,18 @@ type Options = {
   onError?: (error: unknown) => void;
   onSettled?: () => void;
 };
+
+function snapshotText(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value : undefined;
+}
+
+function snapshotCoverUrl(
+  snapshot?: Record<string, unknown>,
+): string | undefined {
+  const cover = snapshot?.cover;
+  if (!cover || typeof cover !== "object") return undefined;
+  return snapshotText((cover as { url?: unknown }).url);
+}
 
 function useMutation<T, R = unknown>(action: (input: T) => Promise<R>) {
   const [isPending, setIsPending] = useState(false);
@@ -193,12 +206,35 @@ export function useSaveExternalItem() {
       type: "album" | "artist" | "playlist";
       id: string;
       snapshot?: Record<string, unknown>;
-    }) =>
-      api.saveCollection(
-        `${type}s` as "albums" | "artists" | "playlists",
+    }) => {
+      const title =
+        snapshotText(snapshot?.title) ?? snapshotText(snapshot?.name) ?? id;
+      const coverUrl = snapshotCoverUrl(snapshot);
+      const trackCount =
+        typeof snapshot?.trackCount === "number"
+          ? snapshot.trackCount
+          : undefined;
+
+      useLocalFavoritesStore.getState().save({
         id,
-        snapshot,
-      ),
+        type,
+        title,
+        ...(coverUrl ? { coverUrl } : {}),
+        ...(trackCount ? { trackCount } : {}),
+      });
+
+      // The server collection routes need a GearMusic account session, which
+      // the app does not create today. Keep the sync attempt best-effort so
+      // the local save always succeeds.
+      void api
+        .saveCollection(
+          `${type}s` as "albums" | "artists" | "playlists",
+          id,
+          snapshot,
+        )
+        .catch(() => {});
+      return Promise.resolve();
+    },
   );
 }
 
@@ -216,12 +252,18 @@ export function useRemoveExternalItem() {
       if (type === "playlist") {
         if (isProtectedPlaylist(id)) return;
         evictPlaylistFromCache(id);
-        if (id.startsWith("local:")) return;
+        if (id.startsWith("local:")) {
+          useLocalFavoritesStore.getState().remove("playlist", id);
+          return;
+        }
         if (isOwned === false) {
-          return api.removeCollection("playlists", id);
+          useLocalFavoritesStore.getState().remove("playlist", id);
+          await api.removeCollection("playlists", id).catch(() => {});
+          return;
         }
         try {
           const res = await api.deletePlaylist(id);
+          useLocalFavoritesStore.getState().remove("playlist", id);
           // purge any saved collection reference in case it was both created and saved
           await api.removeCollection("playlists", id).catch(() => {});
           return res;
@@ -229,11 +271,15 @@ export function useRemoveExternalItem() {
           if (isOwned === true) {
             throw err;
           }
+          useLocalFavoritesStore.getState().remove("playlist", id);
           // fall back to removing from saved collections if playlist was not owned
-          return api.removeCollection("playlists", id);
+          return api.removeCollection("playlists", id).catch(() => {});
         }
       }
-      return api.removeCollection(`${type}s` as "albums" | "artists", id);
+      useLocalFavoritesStore.getState().remove(type, id);
+      await api
+        .removeCollection(`${type}s` as "albums" | "artists", id)
+        .catch(() => {});
     },
   );
 }

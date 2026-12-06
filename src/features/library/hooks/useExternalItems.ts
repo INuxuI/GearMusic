@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { api, mediaUrl, toMaxQualityAvatarUrl } from "@/shared/api";
 import {
   freshFor,
@@ -7,11 +7,44 @@ import {
 } from "@/shared/cache/useCachedResource";
 import { useSessionOwner } from "@/features/home/hooks/sessionAwareLoad";
 import type { LibraryItemViewModel } from "../types";
+import {
+  useLocalFavoritesStore,
+  type LocalFavorite,
+} from "../store/localFavoritesStore";
 
 export type EntityType = "album" | "artist" | "playlist";
 
 const EMPTY_ITEMS: LibraryItemViewModel[] = [];
 const SAVED_ITEMS_POLICY = { isFresh: freshFor(5 * 60_000) };
+
+function favoriteToItem(item: LocalFavorite): LibraryItemViewModel {
+  const cover =
+    item.type === "artist"
+      ? toMaxQualityAvatarUrl(item.coverUrl)
+      : item.coverUrl;
+  const subtitle =
+    item.type === "artist"
+      ? "Artist"
+      : item.type === "playlist"
+        ? item.subtitle || "Playlist"
+        : item.subtitle || (item.trackCount ? `${item.trackCount} tracks` : "");
+  return {
+    id: item.id,
+    title: item.title,
+    subtitle,
+    imageUrl: cover,
+    kind: item.type,
+    href:
+      item.type === "artist"
+        ? `/artist?id=${encodeURIComponent(item.id)}`
+        : item.type === "playlist"
+          ? `/collection?type=playlist&id=${encodeURIComponent(item.id)}`
+          : `/collection?type=album&id=${encodeURIComponent(item.id)}`,
+    addedAt: item.savedAt,
+    ...(item.trackCount ? { trackCount: item.trackCount } : {}),
+    isOwned: false,
+  };
+}
 
 async function loadSavedItems(
   type: EntityType,
@@ -68,6 +101,7 @@ export function useExternalItems(type: EntityType) {
     () => loadSavedItems(type),
     SAVED_ITEMS_POLICY,
   );
+  const favorites = useLocalFavoritesStore((state) => state.items);
 
   useEffect(() => {
     const refresh = () =>
@@ -76,5 +110,18 @@ export function useExternalItems(type: EntityType) {
     return () => window.removeEventListener("library:changed", refresh);
   }, [key, type]);
 
-  return { data: data ?? EMPTY_ITEMS, isLoading };
+  const items = useMemo(() => {
+    const local = favorites
+      .filter((item) => item.type === type)
+      .map(favoriteToItem);
+    const localIds = new Set(local.map((item) => item.id));
+    const remote = (data ?? EMPTY_ITEMS).filter(
+      (item) => !localIds.has(item.id),
+    );
+    return [...local, ...remote];
+  }, [data, favorites, type]);
+
+  // A local favorite is usable immediately, so do not hold the tab on a
+  // skeleton while the unreachable server list is still being fetched.
+  return { data: items, isLoading: isLoading && items.length === 0 };
 }
