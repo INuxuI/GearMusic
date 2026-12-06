@@ -68,6 +68,13 @@ describe("OverlayPlayer animation loop", () => {
     return cover ? parseFloat(cover.style.width) : NaN;
   }
 
+  function progressWrapper() {
+    const fill = Array.from(
+      container.querySelectorAll<HTMLElement>("[style]"),
+    ).find((el) => el.style.width.endsWith("%"));
+    return fill?.parentElement ?? null;
+  }
+
   function cardRadius() {
     const card = container.querySelector<HTMLElement>(".group.relative.flex");
     return card ? parseFloat(getComputedStyle(card).borderRadius) : NaN;
@@ -198,5 +205,24 @@ describe("OverlayPlayer animation loop", () => {
     expect(cardRadius()).toBeGreaterThanOrEqual(14);
     expect(cardRadius()).toBeLessThanOrEqual(20);
     expect(container.textContent).toContain("Song");
+  });
+
+  it("washes the compact bar and keeps the thin line when expanded", async () => {
+    setViewport(320, 56);
+    await mount();
+
+    const compact = progressWrapper();
+    expect(compact?.className).toContain("inset-0");
+    expect(compact?.style.height).toBe("");
+    expect(compact?.firstElementChild?.className).toContain("h-full");
+
+    await act(async () => {
+      setViewport(360, 360);
+      window.dispatchEvent(new Event("resize"));
+    });
+
+    const expanded = progressWrapper();
+    expect(expanded?.className).not.toContain("inset-0");
+    expect(expanded?.style.height).toBe("3px");
   });
 });

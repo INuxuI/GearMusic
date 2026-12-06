@@ -55,8 +55,8 @@ function sampledPositionMs({
 const OVERLAY_CARD_TRANSITION =
   "opacity 80ms cubic-bezier(0.16, 1, 0.3, 1), transform 80ms cubic-bezier(0.16, 1, 0.3, 1)";
 
-// The overlay only shows a small progress bar. Cap its React updates at 60 Hz
-// so 144/240 Hz displays do not trigger a full overlay render every frame.
+// The overlay progress fill only needs 60 Hz; cap its React updates there so
+// 144/240 Hz displays do not trigger a full overlay render every frame.
 const OVERLAY_FRAME_MS = 1000 / 60;
 
 export function OverlayPlayer() {
@@ -196,12 +196,10 @@ export function OverlayPlayer() {
   const isNeonTheme = theme === "neon";
   const isGlassTheme = theme === "glass";
   const isMinimalTheme = theme === "minimal";
-  // Only the cover and neon themes consume artwork colours; skip the canvas
-  // extraction entirely for the three flat themes.
+  // Every theme now tints its compact-bar progress with the artwork colour,
+  // like the main player does, so keep the palette for all of them.
   const coverColors = useCoverFluidColors(
-    isCoverTheme || isNeonTheme
-      ? state.track?.coverUrl || state.track?.cover || undefined
-      : undefined,
+    state.track?.coverUrl || state.track?.cover || undefined,
   );
   const cardBackground = isCoverTheme
     ? `linear-gradient(112deg, ${coverColors.color1} 0%, rgba(20, 20, 23, 0.9) 56%, rgba(13, 13, 16, 0.96) 100%)`
@@ -233,6 +231,12 @@ export function OverlayPlayer() {
   const progressTrack = isGlassTheme
     ? "rgba(255, 255, 255, 0.16)"
     : "rgba(255, 255, 255, 0.1)";
+  // The compact bar fills the whole card with the artwork colour, matching
+  // the in-app mini player. The expanded card keeps the thinner bottom line.
+  const barProgressFill = withAlpha(
+    coverColors.color2,
+    isNeonTheme ? 0.24 : isCoverTheme ? 0.22 : 0.18,
+  );
   const titleColor =
     isCoverTheme || isNeonTheme ? coverColors.logoColor : "white";
 
@@ -455,10 +459,7 @@ export function OverlayPlayer() {
   const controlSize = Math.round(
     clamp(
       18,
-      Math.min(
-        contentH * 0.75,
-        (controlsAvail - (showTimes ? 68 : 0)) / 4.6,
-      ),
+      Math.min(contentH * 0.75, (controlsAvail - (showTimes ? 68 : 0)) / 4.6),
       38,
     ),
   );
@@ -725,17 +726,26 @@ export function OverlayPlayer() {
           onMouseEnter={() => setIsCardHovered(true)}
           onMouseLeave={() => setIsCardHovered(false)}
         >
-          {/* Bottom progress line, clipped by the card radius */}
+          {/* Compact bar: the progress washes the whole card like the
+              in-app mini player. Expanded card: thin bottom line. */}
           <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-[1]"
-            style={{ height: progressHeight, backgroundColor: progressTrack }}
+            className={`pointer-events-none absolute z-[1] ${
+              isBar ? "inset-0" : "inset-x-0 bottom-0"
+            }`}
+            style={
+              isBar
+                ? undefined
+                : { height: progressHeight, backgroundColor: progressTrack }
+            }
           >
             <div
               className="h-full origin-left"
               style={{
-                backgroundColor: progressColor,
+                backgroundColor: isBar ? barProgressFill : progressColor,
                 width: `${progressRatio * 100}%`,
-                transition: "width 200ms cubic-bezier(0.22, 1, 0.36, 1)",
+                transition: isBar
+                  ? undefined
+                  : "width 200ms cubic-bezier(0.22, 1, 0.36, 1)",
               }}
             />
           </div>
@@ -786,7 +796,6 @@ export function OverlayPlayer() {
               </div>
             </div>
           )}
-
         </div>
       </div>
 
