@@ -131,14 +131,24 @@ export function GlobalTooltip() {
     if (typeof window === "undefined" || typeof document === "undefined")
       return;
 
+    // Remember the labels written from a title so a later title change can
+    // refresh them instead of leaving a stale accessible name behind.
+    const ownedLabels = new WeakMap<HTMLElement, string>();
+
     // Helper to strip title attribute and store in data-tooltip
     const neutralizeElement = (el: HTMLElement) => {
       const raw = el.getAttribute("title");
       if (raw && raw.trim()) {
         const text = raw.trim();
         el.setAttribute("data-tooltip", text);
-        if (!el.getAttribute("aria-label")) {
+        const currentLabel = el.getAttribute("aria-label");
+        const ownedLabel = ownedLabels.get(el);
+        if (
+          !currentLabel ||
+          (ownedLabel !== undefined && currentLabel === ownedLabel)
+        ) {
           el.setAttribute("aria-label", text);
+          ownedLabels.set(el, text);
         }
         el.removeAttribute("title");
       }
