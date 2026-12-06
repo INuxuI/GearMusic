@@ -331,7 +331,7 @@ fn open_in_file_manager(path: &std::path::Path) -> Result<(), String> {
     }
 }
 
-fn open_url_in_browser(url: &str) -> Result<(), String> {
+pub(crate) fn open_url_in_browser(url: &str) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
         use windows::core::HSTRING;

@@ -135,7 +135,7 @@ fn authorize(client_id: &str) -> Result<SpotifySession, String> {
         encode_uri(&state),
         encode_uri(&challenge),
     );
-    open_browser(&authorize_url)?;
+    crate::open_url_in_browser(&authorize_url)?;
 
     let deadline = Instant::now() + SIGN_IN_TIMEOUT;
     let mut code: Option<String> = None;
@@ -332,31 +332,3 @@ fn decode_uri(value: &str) -> String {
     String::from_utf8_lossy(&decoded).to_string()
 }
 
-fn open_browser(url: &str) -> Result<(), String> {
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        std::process::Command::new("cmd")
-            .args(["/C", "start", "", url])
-            .creation_flags(0x08000000)
-            .spawn()
-            .map(|_| ())
-            .map_err(|err| err.to_string())
-    }
-    #[cfg(target_os = "macos")]
-    {
-        std::process::Command::new("open")
-            .arg(url)
-            .spawn()
-            .map(|_| ())
-            .map_err(|err| err.to_string())
-    }
-    #[cfg(all(unix, not(target_os = "macos")))]
-    {
-        std::process::Command::new("xdg-open")
-            .arg(url)
-            .spawn()
-            .map(|_| ())
-            .map_err(|err| err.to_string())
-    }
-}
