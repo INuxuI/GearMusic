@@ -429,6 +429,38 @@ fn download_blocking(app: &AppHandle, state: &UpdaterState) -> InstallResult {
     }
 }
 
+/// A silent NSIS update only replaces files if the running process can write to
+/// the install directory. Per-user installs are writable, but an install in
+/// `Program Files` (or any protected location) is not, so the installer has to
+/// be started elevated instead of failing silently.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn install_dir_is_writable(dir: &std::path::Path) -> bool {
+    let probe = dir.join(format!(".gearmusic-update-{}.tmp", std::process::id()));
+    let writable = fs::write(&probe, b"probe").is_ok();
+    let _ = fs::remove_file(&probe);
+    writable
+}
+
+#[cfg(windows)]
+fn run_installer_elevated(path: &std::path::Path) -> Result<(), String> {
+    use windows::core::HSTRING;
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    let operation = HSTRING::from("runas");
+    let file = HSTRING::from(path.to_string_lossy().as_ref());
+    // `/S` is silent and `/R` relaunches the app as the signed-in user once
+    // the update is installed.
+    let parameters = HSTRING::from("/S /R");
+    let result =
+        unsafe { ShellExecuteW(None, &operation, &file, &parameters, None, SW_SHOWNORMAL) };
+    if result.0 as isize <= 32 {
+        Err("Administrator permission is required to install this update.".into())
+    } else {
+        Ok(())
+    }
+}
+
 fn install(app: &AppHandle, state: &UpdaterState) -> bool {
     let path = state.inner.downloaded.lock().unwrap().clone();
     let Some(path) = path else {
@@ -438,11 +470,37 @@ fn install(app: &AppHandle, state: &UpdaterState) -> bool {
         return false;
     }
 
+    #[cfg(windows)]
+    {
+        let needs_elevation = std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(std::path::Path::to_path_buf))
+            .map(|dir| !install_dir_is_writable(&dir))
+            .unwrap_or(false);
+
+        if needs_elevation {
+            // ShellExecuteW blocks while the UAC prompt is open, so it must not
+            // run on the UI thread. Only quit the app after elevation starts.
+            let handle = app.clone();
+            std::thread::spawn(move || match run_installer_elevated(&path) {
+                Ok(()) => {
+                    std::thread::sleep(Duration::from_millis(400));
+                    handle.exit(0);
+                }
+                Err(message) => {
+                    let _ = handle.emit("updater:error", serde_json::json!({ "message": message }));
+                }
+            });
+            return true;
+        }
+    }
+
     let mut command = std::process::Command::new(&path);
     #[cfg(windows)]
     {
-        // NSIS silent install. The installer waits for this process to exit.
-        command.arg("/S");
+        // NSIS silent install. The installer waits for this process to exit and
+        // relaunches it afterwards (`/R`).
+        command.arg("/S").arg("/R");
     }
 
     match command.spawn() {
@@ -454,7 +512,13 @@ fn install(app: &AppHandle, state: &UpdaterState) -> bool {
             });
             true
         }
-        Err(_) => false,
+        Err(error) => {
+            let _ = app.emit(
+                "updater:error",
+                serde_json::json!({ "message": format!("Failed to start the installer: {error}") }),
+            );
+            false
+        }
     }
 }
 
@@ -536,6 +600,24 @@ mod tests {
     #[test]
     fn release_feed_targets_gear_music() {
         assert!(RELEASES_API.starts_with("https://api.github.com/repos/INuxuI/GearMusic/releases/"));
+    }
+
+    #[test]
+    fn writable_install_dir_does_not_need_elevation() {
+        let dir =
+            std::env::temp_dir().join(format!("gearmusic-update-probe-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("temp dir");
+        assert!(install_dir_is_writable(&dir));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn missing_install_dir_is_not_writable() {
+        let dir =
+            std::env::temp_dir().join(format!("gearmusic-update-missing-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        assert!(!install_dir_is_writable(&dir));
     }
 
     #[test]

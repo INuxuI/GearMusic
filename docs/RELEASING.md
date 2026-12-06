@@ -16,7 +16,10 @@ avec **Tauri 2** (le renderer React est embarqué dans l'exécutable).
    - `SHA256SUMS.txt`
 4. L'app installée interroge `https://api.github.com/repos/INuxuI/GearMusic/releases/latest`,
    compare le tag à sa version, télécharge l'installateur Tauri et le lance en
-   silencieux (`/S`).
+   silencieux (`/S /R`) : il remplace les fichiers puis relance GearMusic. Si le
+   dossier d'installation n'est pas inscriptible par l'utilisateur (par exemple
+   `Program Files`), le lanceur demande l'élévation administrateur avant
+   d'appliquer la mise à jour.
 5. Le vérificateur Rust **n'accepte que** les fichiers dont le nom contient
    `_x64-setup`, `_arm64-setup` ou `_x86-setup`. Un installateur Electron
    (`GearMusic-Setup-*.exe`) est ignoré volontairement.
@@ -53,8 +56,8 @@ l'archive contient bien `name = "gearmusic-signer"` avant de compiler.
 
 ## Règles de version
 
-- Le tag doit correspondre exactement à la version : version `0.1.5` → tag
-  `v0.1.5`.
+- Le tag doit correspondre exactement à la version : version `0.1.7` → tag
+  `v0.1.7`.
 - Le workflow échoue si `package.json`, `tauri.conf.json` et `Cargo.toml`
   divergent du tag.
 - L'app refuse les downgrades : une version plus ancienne n'est jamais
@@ -71,10 +74,10 @@ pnpm build
 
 # 2. Commit de release
 git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock
-git commit -m "chore: release 0.1.5"
+git commit -m "chore: release 0.1.7"
 
 # 3. Tag annoté et push
-git tag -a v0.1.5 -m "GearMusic 0.1.5"
+git tag -a v0.1.7 -m "GearMusic 0.1.7"
 git push origin main --follow-tags
 ```
 
