@@ -1,6 +1,6 @@
 [package]
 name = "gearmusic"
-version = "0.1.5"
+version = "0.1.6"
 description = "GearMusic Music Player"
 authors = ["hkamori"]
 edition = "2021"

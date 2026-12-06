@@ -1,6 +1,6 @@
 {
   "name": "@gearmusic/client",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "type": "module",
   "private": true,
   "packageManager": "pnpm@12.18.0",
