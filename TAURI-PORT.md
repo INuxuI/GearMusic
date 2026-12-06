@@ -956,3 +956,37 @@ setup `GearMusic_0.1.4_x64-setup.exe` 6 959 829 octets, SHA256
 `98F76FCA76FFE50D3AC9FF98EAD37EAA1C59C9575D3561DD59A04B0D476DFE1A`.
 Installation silencieuse exit 0. Aucun `git push`, release, upload ni benchmark
 effectué.
+
+## Release 0.1.5 du 06/12 : publication par GitHub Actions
+
+La version 0.1.5 est alignée dans `package.json`, `src-tauri/tauri.conf.json`,
+`src-tauri/Cargo.toml` et `src-tauri/Cargo.lock`. Le tag annoté `v0.1.5` a été
+poussé sur `main`.
+
+Le workflow `.github/workflows/release.yml` a publié la release :
+
+- crate `signer/` restauré depuis le secret `SIGNER_ARCHIVE_B64` (le crate reste
+  ignoré par Git) ;
+- `pnpm install --frozen-lockfile`, puis `pnpm tauri build` ;
+- contrôle du nom et de la `FileVersion` de l'installateur, écriture de
+  `SHA256SUMS.txt` ;
+- release stable `GearMusic v0.1.5` avec `make_latest`, installateur et sommes
+  vérifiés via l'API.
+
+Run Actions `47687976288` : succès en 8 min 53 s.
+
+- `GearMusic_0.1.5_x64-setup.exe` : 6 979 137 octets, SHA256
+  `2805938F161CE3044B78A2FF08E6AADC31F7F3D8534031ECB116722685C5D623`
+  (digest de l'API GitHub identique à `SHA256SUMS.txt`).
+- `SHA256SUMS.txt` : 97 octets.
+- `/releases/latest` renvoie `v0.1.5`.
+
+Build local de contrôle : `GearMusic.exe` 19 995 648 octets,
+`FileVersion`/`ProductVersion` 0.1.5 ; setup 6 964 882 octets, SHA256
+`7563915A5861F113CF2B4E64AF37C0E1927E5248A96FB81DC093FB739A6F347A`.
+Tests : 169 fichiers / 1 065 réussis (1 ignoré), exit 0. Aucun benchmark
+effectué.
+
+Les clients Electron 0.1.4 ne se mettent pas à jour seuls : la release ne
+contient ni `latest.yml` ni blockmap. Il faut installer la version Tauri une
+première fois à la main, ensuite le vérificateur Rust prend le relais.
