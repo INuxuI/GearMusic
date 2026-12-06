@@ -22,7 +22,7 @@ pnpm.cmd tauri build
 Sortie :
 
 - binaire portable : `src-tauri\target\release\GearMusic.exe`
-- installateur : `src-tauri\target\release\bundle\nsis\GearMusic_0.1.4_x64-setup.exe`
+- installateur : `src-tauri\target\release\bundle\nsis\GearMusic_0.1.5_x64-setup.exe`
 
 L'installateur est en mode « utilisateur courant » et enregistre le protocole
 `gearmusic://`. Il s'installe par défaut dans `%LOCALAPPDATA%\GearMusic` (la
@@ -136,7 +136,7 @@ Le dossier de données est `%APPDATA%\GearMusic`, le même que celui d'Electron 
 
 1. **Bundle OTA** : le système de mise à jour du renderer sans réinstallation
    n'est pas porté. Une mise à jour Tauri remplace l'application complète. L'écran
-   « À propos » affiche donc `Client 0.1.4 (native)` au lieu d'un bundle OTA.
+   « À propos » affiche donc `Client 0.1.5 (native)` au lieu d'un bundle OTA.
 2. **Touch Bar** : fonction macOS uniquement ; les méthodes du bridge existent
    mais ne font rien sur Windows.
 3. **Événements `onWindowRestored`, `onWindowMinimized`,
@@ -146,8 +146,8 @@ Le dossier de données est `%APPDATA%\GearMusic`, le même que celui d'Electron 
    Electron ; les images sont retéléchargées à la demande.
 5. **Mises à jour** : le vérificateur Rust interroge les releases GitHub
    `INuxuI/GearMusic` mais n'accepte que les installateurs Tauri
-   (`*_x64-setup.exe`). Le build local n'a pas de flux de publication ; la
-   vérification renvoie donc « à jour ».
+   (`*_x64-setup.exe`). Les releases sont publiées par le workflow
+   `.github/workflows/release.yml` sur un tag `v*` (voir `docs/RELEASING.md`).
 6. **Sécurité réseau** : `--disable-web-security` est conservé pour reproduire le
    comportement CORS d'Electron. L'IPC utilise `postMessage` avec la clé
    d'invocation Runtime au lieu du protocole custom (qui exige `Origin`).

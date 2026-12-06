@@ -32,51 +32,54 @@ A screen recording or a log line helps. A report that cannot be repeated is hard
 
 ## Set up
 
-You need Node.js 22 or newer, and pnpm or Bun. The lockfile is pnpm's.
+You need Node.js 22 or newer, pnpm, the Rust stable toolchain, and the WebView2
+runtime (included with Windows 10 and 11). The lockfile is pnpm's. Desktop
+builds also need the `signer/` crate next to `src-tauri/`; it is ignored by Git.
 
 ```bash
 git clone https://github.com/YOUR_NAME/GearMusic.git
 cd GearMusic
 git remote add upstream https://github.com/INuxuI/GearMusic.git
 pnpm install
-pnpm dev
+pnpm tauri:dev
 ```
 
-`pnpm dev` starts the Electron app with Vite. `pnpm test` runs Vitest. `pnpm exec tsc -b` typechecks without packaging.
+`pnpm tauri:dev` builds the Rust backend and opens the desktop app with Vite hot
+reload. `pnpm dev` only serves the renderer in a browser. `pnpm test` runs
+Vitest. `pnpm exec tsc -b` typechecks without packaging.
 
 ### Simulating outages
 
-Set `GEARMUSIC_SIMULATE` before `pnpm dev`, or put it in `.env.local`, to test how the app behaves when YouTube or GearMusic's servers fail. Packaged builds ignore it.
+The connectivity tests and the legacy Electron main process understand `GEARMUSIC_SIMULATE`. Set it before `pnpm dev`, or put it in `.env.local`; packaged builds ignore it.
 
-| Value             | Effect                                                                                                                 |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `youtube-timeout` | Requests to YouTube hosts (`youtube.com`, `googlevideo.com`, `ytimg.com`, `ggpht.com`) hang until the caller gives up. |
-| `youtube-blocked` | Requests to YouTube hosts fail at once, as with a regional or ISP block.                                               |
-| `youtube-refused` | YouTube answers, but every `googlevideo.com` stream returns HTTP 403, as when YouTube rejects a VPN or flagged IP.     |
-| `gearmusic-timeout`   | Requests to `*.tryliner.fun` and `VITE_API_URL` hang until the caller gives up.                                        |
-| `gearmusic-down`      | Requests to `*.tryliner.fun` and `VITE_API_URL` fail at once.                                                          |
+| Value               | Effect                                                                                                                 |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `youtube-timeout`   | Requests to YouTube hosts (`youtube.com`, `googlevideo.com`, `ytimg.com`, `ggpht.com`) hang until the caller gives up. |
+| `youtube-blocked`   | Requests to YouTube hosts fail at once, as with a regional or ISP block.                                               |
+| `youtube-refused`   | YouTube answers, but every `googlevideo.com` stream returns HTTP 403, as when YouTube rejects a VPN or flagged IP.     |
+| `gearmusic-timeout` | Requests to `*.tryliner.fun` and `VITE_API_URL` hang until the caller gives up.                                        |
+| `gearmusic-down`    | Requests to `*.tryliner.fun` and `VITE_API_URL` fail at once.                                                          |
 
-Combine values with commas, for example `GEARMUSIC_SIMULATE=gearmusic-down,youtube-blocked`. `GEARMUSIC_SIMULATE_COUNTRY=RU` makes the network probe report that country, which the "YouTube isn't available in â€¦" modal names. To test the device-offline modal, open DevTools (`Ctrl+Shift+I`), choose Network, then Offline, or turn off Wi-Fi. The switch lives in `electron/netsim/` and cancels matching requests in the default session, so renderer fetches, `<audio>` streams and main-process `net.fetch` calls all see the failure. Node `fetch` calls in the main process, such as the bundle updater, are not affected.
+Combine values with commas, for example `GEARMUSIC_SIMULATE=gearmusic-down,youtube-blocked`. `GEARMUSIC_SIMULATE_COUNTRY=RU` makes the network probe report that country, which the "YouTube isn't available in â€¦" modal names. To test the device-offline modal, open DevTools (`Ctrl+Shift+I`), choose Network, then Offline, or turn off Wi-Fi. The switch lives in `electron/netsim/` and is wired into the legacy Electron main process; the Tauri backend does not install the request filter yet, so use DevTools offline mode against the desktop build.
 
 Packaging is optional. You only need it when the change is in the installer or the packaged window:
 
 ```bash
-pnpm electron:build:win    # Windows installer
-pnpm electron:build:linux  # AppImage and deb
-pnpm electron:build:mac    # dmg and zip
+pnpm tauri build   # Windows NSIS installer, x64
 ```
 
-Installers land in `release/`. Do not commit that folder.
+The installer lands in `src-tauri/target/release/bundle/nsis/`. Do not commit that folder.
 
-The request signer is already compiled into `electron/signer.ts`. A normal UI or Electron change does not need a Wasm rebuild. `pnpm signer:build` points at a script outside this repository.
+The request signer is a Rust crate in `signer/`, ignored by Git. The Tauri backend links it directly, so the folder must exist next to `src-tauri/` for any desktop build. CI restores it from the `SIGNER_ARCHIVE_B64` Actions secret (see [RELEASING.md](./docs/RELEASING.md)). The WASM in `electron/signer.ts` is only used by the browser and mobile bridges.
 
 ## Where things live
 
 ```
-electron/     main process, preload, updater, signer glue
+src-tauri/    Rust backend: window, tray, overlay, updater, storage, protocols
 src/          React UI. Most work lands under src/features/
 src/shared/   API client, stores, and types used by more than one feature
-signer/       Rust source for the request signer
+electron/     legacy main-process modules kept for shared types and the browser signer
+signer/       Rust HMAC signer crate (ignored by Git; required for desktop builds)
 ```
 
 Match the style of the file you are editing. Do not add a new pattern for one call site.
@@ -93,7 +96,7 @@ Security problems go through [SECURITY.md](./SECURITY.md), not public issues.
 
 ## Tests
 
-If you change a function that already has a test, update that test. If you add logic in a store, a parser, or the Electron main process, add a test next to the ones already in that area. A copy change or a layout tweak does not need a test.
+If you change a function that already has a test, update that test. If you add logic in a store, a parser, or the Rust backend, add a test next to the ones already in that area. A copy change or a layout tweak does not need a test.
 
 Run `pnpm test` before you push. If the change is only in one file, running that file's test is enough, and say so in the pull request.
 

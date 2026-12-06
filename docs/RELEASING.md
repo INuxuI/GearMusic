@@ -31,7 +31,25 @@ avec **Tauri 2** (le renderer React est embarqué dans l'exécutable).
 - Dépôt public `https://github.com/INuxuI/GearMusic`.
 - GitHub Actions activé.
 - Aucun token GitHub dans le code ou dans l'app.
-- En local : Node 22, pnpm 12.18.0 et la toolchain Rust stable.
+- Secret Actions `SIGNER_ARCHIVE_B64` : le crate `signer/` (signature HMAC)
+  compressé en zip puis encodé en base64. Le crate reste ignoré par Git ; le
+  workflow le recrée avant de compiler. Sans ce secret, le job échoue avant
+  Rust avec un message explicite.
+- En local : Node 22, pnpm 12.18.0 et la toolchain Rust stable, avec le dossier
+  `signer/` présent à côté de `src-tauri/`.
+
+### Secret du signer
+
+Le crate `signer/` n'est pas dans le dépôt. Pour le créer ou le mettre à jour :
+
+```powershell
+Compress-Archive -Path signer\Cargo.toml, signer\src -DestinationPath "$env:TEMP\signer.zip" -Force
+$b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:TEMP\signer.zip"))
+gh secret set SIGNER_ARCHIVE_B64 --repo INuxuI/GearMusic --body $b64
+```
+
+GitHub chiffre le secret et ne l'expose qu'au runner. Le workflow vérifie que
+l'archive contient bien `name = "gearmusic-signer"` avant de compiler.
 
 ## Règles de version
 
@@ -41,8 +59,8 @@ avec **Tauri 2** (le renderer React est embarqué dans l'exécutable).
   divergent du tag.
 - L'app refuse les downgrades : une version plus ancienne n'est jamais
   proposée.
-- `Cargo.lock` doit être commité après le changement de version (le workflow
-  utilise `--locked` implicitement via le fichier présent).
+- `Cargo.lock` doit être commité après le changement de version pour que la CI
+  compile exactement les mêmes dépendances.
 
 ## Publier une release
 
@@ -55,9 +73,9 @@ pnpm build
 git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock
 git commit -m "chore: release 0.1.5"
 
-# 3. Tag et push
-git tag v0.1.5
-git push --follow-tags
+# 3. Tag annoté et push
+git tag -a v0.1.5 -m "GearMusic 0.1.5"
+git push origin main --follow-tags
 ```
 
 Le tag déclenche le workflow. La release est publiée automatiquement (ni
@@ -66,16 +84,17 @@ brouillon, ni prerelease).
 ### Ce que fait le workflow
 
 1. Vérifie que le tag et les trois versions concordent.
-2. Installe les dépendances avec `pnpm install --frozen-lockfile`.
-3. Compile le renderer puis l'application Rust (`pnpm tauri build`).
-4. Vérifie qu'un seul installateur NSIS existe et que sa `FileVersion`
+2. Recrée le crate `signer/` depuis le secret `SIGNER_ARCHIVE_B64`.
+3. Installe les dépendances avec `pnpm install --frozen-lockfile`.
+4. Compile le renderer puis l'application Rust (`pnpm tauri build`).
+5. Vérifie qu'un seul installateur NSIS existe et que sa `FileVersion`
    correspond au tag.
-5. Écrit `SHA256SUMS.txt`.
-6. Supprime une éventuelle release existante portant déjà ce tag (relance d'un
+6. Écrit `SHA256SUMS.txt`.
+7. Supprime une éventuelle release existante portant déjà ce tag (relance d'un
    run), crée la release stable avec les notes de version (commits depuis le
    tag précédent), puis envoie l'installateur et les sommes avec
    `gh release upload --clobber`.
-7. Vérifie via l'API que les deux assets sont bien présents.
+8. Vérifie via l'API que les deux assets sont bien présents.
 
 ## Vérifier le parcours de mise à jour
 

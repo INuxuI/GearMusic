@@ -97,7 +97,7 @@ If you sign in with your YouTube account (TV device-code sign-in):
 - The app asks for access to your YouTube and YouTube Music account and paid content.
 - Playback and the library sync run as your account, or as the brand channel you pick.
   Google can link what you play to your account.
-- The tokens are stored in `userData/auth/youtube-session.json`, encrypted with the OS
+- The tokens are stored in `%APPDATA%\GearMusic\auth\youtube-session.json`, encrypted with the OS
   keychain when it is available. If it is not, they are stored unencrypted, readable only
   by your user.
 - Your YouTube library is only read, to show it in GearMusic. It is not sent to the GearMusic
@@ -113,7 +113,7 @@ If you sign in with your YouTube account (TV device-code sign-in):
 | **Spotify, Apple Music, Deezer**                                                                                                        | The playlist link you paste, with an anonymous guest token                                                                             | Importing a playlist                                                                                                                            |
 | **Google Fonts**                                                                                                                        | Your IP and browser user agent                                                                                                         | At launch, to load the fonts                                                                                                                    |
 | **Image hosts** (YouTube, Google, SoundCloud, `covers.tryliner.fun`)                                                                    | Requests for cover images                                                                                                              | Showing covers                                                                                                                                  |
-| **GitHub releases**, `updates.tryliner.fun`                                                                                             | Your IP and user agent                                                                                                                 | Update checks: 4 seconds after launch, then every 15 minutes                                                                                    |
+| **GitHub releases** (`api.github.com`)                                                                                                  | Your IP and user agent                                                                                                                 | Update checks: 4 seconds after launch                                                                                                           |
 | **Connectivity checks** (`api`, `covers` and `link.tryliner.fun`, `google.com/generate_204`, Cloudflare trace, a traceroute to the API) | Your IP                                                                                                                                | When several requests fail in a row, or when you run the check. Results are shown only to you                                                   |
 
 ## Your own audio files
