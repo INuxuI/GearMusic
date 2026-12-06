@@ -121,4 +121,29 @@ describe("useExternalItems", () => {
     expect(latest?.isLoading).toBe(false);
     expect(latest?.data.map((item) => item.title)).toEqual(["Offline Artist"]);
   });
+
+  it("updates the list as soon as a favorite is saved on the mounted hook", async () => {
+    session.owner = "owner-live";
+
+    await act(async () => {
+      root.render(<Probe />);
+    });
+
+    await act(async () => {
+      useLocalFavoritesStore.getState().save({
+        id: "a4",
+        type: "artist",
+        title: "Live Artist",
+        coverUrl: "live.jpg",
+      });
+    });
+
+    expect(latest?.data.map((item) => item.title)).toContain("Live Artist");
+
+    await act(async () => {
+      useLocalFavoritesStore.getState().remove("artist", "a4");
+    });
+
+    expect(latest?.data.map((item) => item.title)).not.toContain("Live Artist");
+  });
 });
