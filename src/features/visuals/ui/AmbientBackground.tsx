@@ -1,10 +1,17 @@
+import { useState } from "react";
 import { cn } from "@/shared/lib";
+import { useWindowFocus } from "@/shared/hooks";
 import { rgbString, useCoverPalette } from "../lib/coverPalette";
 import {
   useBackgroundStyleStore,
   type BackgroundStyle,
 } from "../store/backgroundStyleStore";
 import styles from "./AmbientBackground.module.css";
+
+// The backdrop is always blurred and mostly covered; sampling a 256px CDN
+// variant yields the same gradients as the full artwork for a fraction of the
+// decode cost at every track change.
+const AMBIENT_SAMPLE_PX = 256;
 
 export interface AmbientBackgroundProps {
   variant: BackgroundStyle;
@@ -26,7 +33,19 @@ export function AmbientBackground({
   className,
   active = true,
 }: AmbientBackgroundProps) {
-  const { base, accent, highlight } = useCoverPalette(coverUrl);
+  const windowFocused = useWindowFocus();
+
+  // Freeze the artwork layer while another window owns focus. Swapping a
+  // full-screen image forces the compositor to re-rasterise the blur behind
+  // the whole UI, which is the expensive part of a track change in the
+  // background. The latest cover is adopted the moment focus returns.
+  const [shownCover, setShownCover] = useState(coverUrl);
+  if (windowFocused && shownCover !== coverUrl) setShownCover(coverUrl);
+
+  const { base, accent, highlight } = useCoverPalette(shownCover, {
+    enabled: windowFocused,
+    sourcePx: AMBIENT_SAMPLE_PX,
+  });
   const blur = useBackgroundStyleStore((state) => state.blur);
   const visibility = useBackgroundStyleStore((state) => state.visibility);
   const motion = useBackgroundStyleStore((state) => state.motion);
@@ -41,16 +60,21 @@ export function AmbientBackground({
   return (
     <div
       aria-hidden="true"
-      className={cn(styles.root, !active && styles.paused, className)}
+      className={cn(
+        styles.root,
+        !active && styles.paused,
+        !windowFocused && styles.sleeping,
+        className,
+      )}
       style={{ opacity }}
     >
       <div className={styles.base} style={baseStyle} />
 
-      {coverUrl ? (
+      {shownCover ? (
         <div
           className={cn(styles.cover, motion ? styles.motion : undefined)}
           style={{
-            backgroundImage: `url("${coverUrl.replace(/"/g, '\\"')}")`,
+            backgroundImage: `url("${shownCover.replace(/"/g, '\\"')}")`,
             filter: `blur(${blur}px) saturate(1.25)`,
             opacity: visibility / 100,
           }}

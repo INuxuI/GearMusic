@@ -1,7 +1,17 @@
-import { describe, expect, it, beforeEach, vi } from "vitest";
+import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 import { playerEngine, usePlayerStore } from "./playerEngine";
 import { playerRuntime } from "./playerRuntime";
 import type { Track } from "@/shared/types";
+
+// jsdom reports no OS focus; the engine now defers warm-up while unfocused,
+// so default to a focused window and let the deferred test override it.
+beforeEach(() => {
+  vi.spyOn(document, "hasFocus").mockReturnValue(true);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const mockTrack = (id: string, title: string, durationMs = 180000): Track => ({
   id,
@@ -518,6 +528,27 @@ describe("Player auto-skip on playback error", () => {
         expect.objectContaining({ id: "queue-4" }),
       );
 
+      preloadSpy.mockRestore();
+    });
+
+    it("defers preload work while another window owns focus and resumes on focus", async () => {
+      if (!playerRuntime) return;
+      const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+      const preloadSpy = vi.spyOn(playerRuntime, "preloadTrack");
+      const tracks = ["defer-1", "defer-2", "defer-3"].map((id) =>
+        mockTrack(id, `Song ${id}`),
+      );
+
+      await playerEngine.playTrack(tracks[0], tracks);
+      expect(preloadSpy).not.toHaveBeenCalled();
+
+      hasFocus.mockReturnValue(true);
+      window.dispatchEvent(new Event("focus"));
+      await Promise.resolve();
+
+      expect(preloadSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "defer-2" }),
+      );
       preloadSpy.mockRestore();
     });
   });

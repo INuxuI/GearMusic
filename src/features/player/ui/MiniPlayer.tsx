@@ -33,7 +33,7 @@ import { EqualizerPicker } from "./EqualizerPicker";
 import { isEqActive } from "../engine/equalizer";
 import { TimelineSlider } from "./TimelineSlider";
 import { useTheme } from "next-themes";
-import { CoverImage, loadCoverElement } from "@/features/covers";
+import { CoverImage, loadCoverElementSized } from "@/features/covers";
 import { useHasPageBackdrop } from "@/features/settings/store/customizationStore";
 import { ArtistAvatar, ArtistLink } from "@/features/artist";
 import { isLocalTrackId } from "@/shared/media/local";
@@ -325,7 +325,9 @@ function MiniPlayer({
       return;
     }
     let active = true;
-    void loadCoverElement(coverUrl).then((img) => {
+    // The tile is 38px; sample a 96px CDN variant instead of decoding the
+    // full-resolution artwork for two colours.
+    void loadCoverElementSized(coverUrl, 96).then((img) => {
       if (!active || !img) return;
       try {
         const canvas = document.createElement("canvas");

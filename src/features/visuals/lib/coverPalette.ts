@@ -1,5 +1,8 @@
 import { useMemo } from "react";
-import { useCoverFluidColors } from "@/features/home/hooks/useCoverFluidColors";
+import {
+  useCoverFluidColors,
+  type CoverFluidColorsOptions,
+} from "@/features/home/hooks/useCoverFluidColors";
 
 export type Rgb = [number, number, number];
 
@@ -30,8 +33,11 @@ export interface CoverPalette {
 }
 
 /** Colors extracted from the playing track's cover, with safe defaults. */
-export function useCoverPalette(imageUrl?: string): CoverPalette {
-  const colors = useCoverFluidColors(imageUrl);
+export function useCoverPalette(
+  imageUrl?: string,
+  options?: CoverFluidColorsOptions,
+): CoverPalette {
+  const colors = useCoverFluidColors(imageUrl, options);
   return useMemo(
     () => ({
       base: parseRgb(colors.color1),

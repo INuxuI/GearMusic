@@ -57,6 +57,7 @@ import { STREAMS_REFUSED_MESSAGE } from "@/shared/youtube/innertube/innertubeAud
 import { OFFLINE_UNAVAILABLE_MESSAGE } from "@/features/connectivity/store/offlineModeStore";
 import { noteYoutubeTrouble } from "@/features/connectivity/engine/offlineController";
 import { recordListening } from "@/features/stats";
+import { isWindowFocused } from "@/shared/hooks/useWindowFocus";
 
 const MAX_CONSECUTIVE_AUTO_SKIPS = 3;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -409,6 +410,12 @@ class PlayerEngine {
 
       window.addEventListener("beforeunload", () => {
         this.telemetry.flushCurrentTrack();
+      });
+
+      // Warm-up is skipped while another window owns focus (a game, usually).
+      // Replay it once the app is back in front so the queue catches up.
+      window.addEventListener("focus", () => {
+        this.preloadNextTrack(usePlayerStore.getState());
       });
 
       let prevTrackId: string | null =
@@ -1646,6 +1653,17 @@ class PlayerEngine {
     if (this.lastPreloadKey === preloadKey) {
       return;
     }
+
+    // Metadata mirroring is a single tiny IndexedDB write; keep it warm even
+    // in the background so queue persistence never depends on focus.
+    void gearmusicDb.putTrack(nextTrack);
+
+    // While another window owns focus, skip every warm-up that costs CPU,
+    // GPU or disk: artwork decode, avatars, lyrics, ambient scripts and the
+    // next audio blob. Playback still streams just-in-time, and the focus
+    // listener replays this once the app is back in front.
+    if (!isWindowFocused()) return;
+
     this.lastPreloadKey = preloadKey;
 
     if (nextTrack.coverUrl) {
@@ -1659,8 +1677,6 @@ class PlayerEngine {
       void this.prefetchLyrics(nextTrack.id, lyricsHint(nextTrack));
     }
     void loadAmbientScript(nextTrack.id);
-
-    void gearmusicDb.putTrack(nextTrack);
 
     if (playerRuntime) {
       void playerRuntime.preloadTrack(nextTrack);

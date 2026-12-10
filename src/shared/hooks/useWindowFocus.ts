@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
 
-function readFocus(): boolean {
+/** Snapshot for non-React callers (engine warm-up, one-off checks). */
+export function isWindowFocused(): boolean {
   if (typeof document === "undefined") return true;
   return typeof document.hasFocus === "function" ? document.hasFocus() : true;
+}
+
+function readFocus(): boolean {
+  return isWindowFocused();
 }
 
 /**

@@ -44,6 +44,21 @@
   animation-play-state: paused;
 }
 
+/* Sleeping while another window owns focus: no transition work and no
+   promoted compositor layers for effects that cannot be seen. */
+.sleeping .base,
+.sleeping .cover,
+.sleeping .blob,
+.sleeping .wave {
+  transition: none;
+}
+
+.sleeping .cover,
+.sleeping .blob,
+.sleeping .wave {
+  will-change: auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .motion {
     animation: none;

@@ -9,6 +9,7 @@ export {
   getCoverElement,
   getCoverCrossOrigin,
   loadCoverElement,
+  loadCoverElementSized,
   useCoverCrossOrigin,
   useCoverReady,
   useCoverSrc,

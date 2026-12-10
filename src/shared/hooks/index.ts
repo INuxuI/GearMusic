@@ -36,4 +36,8 @@ export {
 
 export { useDismissOnOutsideClick } from "./useDismissOnOutsideClick";
 
-export { useWindowFocus, default as useWindowFocusDefault } from "./useWindowFocus";
+export {
+  useWindowFocus,
+  isWindowFocused,
+  default as useWindowFocusDefault,
+} from "./useWindowFocus";
