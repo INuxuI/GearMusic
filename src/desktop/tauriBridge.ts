@@ -529,13 +529,14 @@ export function installTauriBridge(): void {
         available: boolean;
         version?: string;
         releaseNotes?: string;
+        build?: number;
         error?: string;
       }>("updater_check"),
     downloadUpdate: () =>
       call<{ success: boolean; error?: string }>("updater_download"),
     quitAndInstall: () => call<boolean>("updater_quit_and_install"),
     onUpdateAvailable: (callback) =>
-      subscribe<{ version: string; releaseNotes?: string }>(
+      subscribe<{ version: string; releaseNotes?: string; build?: number }>(
         "updater:update-available",
         callback,
       ),

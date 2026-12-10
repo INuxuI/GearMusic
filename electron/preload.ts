@@ -50,6 +50,8 @@ export interface UpdateInfo {
   version: string;
   releaseNotes?: string;
   releaseDate?: string;
+  /** Rebuild number for same-version updates, omitted when unknown. */
+  build?: number;
 }
 
 export interface UpdateDownloadProgress {
@@ -189,6 +191,7 @@ export interface GearMusicElectronApi {
     available: boolean;
     version?: string;
     releaseNotes?: string;
+    build?: number;
     error?: string;
   }>;
   downloadUpdate: () => Promise<{ success: boolean; error?: string }>;

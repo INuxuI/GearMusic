@@ -26,6 +26,11 @@ export interface UpdaterState {
 
 let testTimer: NodeJS.Timeout | null = null;
 
+/** Same-version rebuilds are dismissed independently from older builds. */
+function updateKey(info: Pick<UpdateInfo, "version" | "build">): string {
+  return info.build ? `${info.version}#${info.build}` : info.version;
+}
+
 export const useUpdaterStore = create<UpdaterState>((set, get) => ({
   status: "idle",
   updateInfo: null,
@@ -46,8 +51,9 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => ({
         const info: UpdateInfo = {
           version: res.version,
           releaseNotes: res.releaseNotes,
+          build: res.build,
         };
-        const isDismissed = get().dismissedVersion === res.version;
+        const isDismissed = get().dismissedVersion === updateKey(info);
         set({
           status: "available",
           updateInfo: info,
@@ -69,8 +75,11 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => ({
   },
 
   skipUpdate: () => {
-    const version = get().updateInfo?.version ?? null;
-    set({ isDialogOpen: false, dismissedVersion: version });
+    const info = get().updateInfo;
+    set({
+      isDialogOpen: false,
+      dismissedVersion: info ? updateKey(info) : null,
+    });
   },
 
   openDialog: () => {
@@ -177,7 +186,7 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => ({
     if (!electron) return () => {};
 
     const unsubAvailable = electron.onUpdateAvailable?.((info) => {
-      const isDismissed = get().dismissedVersion === info.version;
+      const isDismissed = get().dismissedVersion === updateKey(info);
       set({
         status: "available",
         updateInfo: info,

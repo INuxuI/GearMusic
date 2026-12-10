@@ -7,6 +7,10 @@
 //! Only Tauri installers (`*_x64-setup.exe`, `*_arm64-setup.exe`) are accepted.
 //! The upstream Electron feed publishes its own installer; that file must
 //! never be installed by the Rust port, so it is ignored on purpose.
+//!
+//! Rebuilds that keep the same version are offered through a hidden build
+//! number in the release body compared with the number embedded at compile
+//! time. The displayed app version is unchanged.
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -74,6 +78,8 @@ pub struct UpdateCheck {
     #[serde(skip_serializing_if = "Option::is_none")]
     release_notes: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    build: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<String>,
 }
 
@@ -100,6 +106,44 @@ fn version_parts(value: &str) -> [u64; 3] {
 
 fn compare_versions(left: &str, right: &str) -> std::cmp::Ordering {
     version_parts(left).cmp(&version_parts(right))
+}
+
+/// Rebuilds of the same app version are tracked with a build number. The
+/// release body carries it in an HTML comment so it stays invisible on GitHub
+/// and in the update dialog, which strips HTML tags.
+const BUILD_MARKER: &str = "<!-- build:";
+
+fn local_build_number() -> u32 {
+    include_str!("../build-number.txt")
+        .trim()
+        .parse()
+        .unwrap_or(0)
+}
+
+fn parse_build_marker(body: Option<&str>) -> Option<u32> {
+    let body = body?;
+    let start = body.find(BUILD_MARKER)? + BUILD_MARKER.len();
+    let rest = &body[start..];
+    let end = rest.find("-->")?;
+    rest[..end].trim().parse().ok()
+}
+
+fn update_is_available(
+    current: &str,
+    latest: &str,
+    local_build: u32,
+    remote_build: Option<u32>,
+) -> bool {
+    match compare_versions(latest, current) {
+        std::cmp::Ordering::Greater => true,
+        std::cmp::Ordering::Equal => {
+            // A published rebuild only counts when it is newer than the build
+            // embedded in this binary. `0` means the build number is missing,
+            // so never offer same-version updates in that case.
+            local_build > 0 && remote_build.is_some_and(|remote| remote > local_build)
+        }
+        std::cmp::Ordering::Less => false,
+    }
 }
 
 fn is_tauri_installer(name: &str) -> bool {
@@ -151,6 +195,7 @@ fn error_check(message: impl Into<String>) -> UpdateCheck {
         available: false,
         version: None,
         release_notes: None,
+        build: None,
         error: Some(message.into()),
     }
 }
@@ -191,6 +236,7 @@ fn check_blocking(app: &AppHandle, state: &UpdaterState) -> UpdateCheck {
             available: false,
             version: None,
             release_notes: None,
+            build: None,
             error: None,
         };
     }
@@ -204,11 +250,13 @@ fn check_blocking(app: &AppHandle, state: &UpdaterState) -> UpdateCheck {
 
     let latest = release.tag_name.trim_start_matches('v').to_string();
     let notes = release.body.clone();
-    if compare_versions(&latest, &current) != std::cmp::Ordering::Greater {
+    let remote_build = parse_build_marker(release.body.as_deref());
+    if !update_is_available(&current, &latest, local_build_number(), remote_build) {
         return UpdateCheck {
             available: false,
             version: Some(latest),
             release_notes: notes,
+            build: remote_build,
             error: None,
         };
     }
@@ -224,6 +272,7 @@ fn check_blocking(app: &AppHandle, state: &UpdaterState) -> UpdateCheck {
             available: false,
             version: Some(latest),
             release_notes: notes,
+            build: remote_build,
             error: None,
         };
     };
@@ -250,6 +299,7 @@ fn check_blocking(app: &AppHandle, state: &UpdaterState) -> UpdateCheck {
         serde_json::json!({
             "version": latest,
             "releaseNotes": notes,
+            "build": remote_build,
         }),
     );
 
@@ -257,6 +307,7 @@ fn check_blocking(app: &AppHandle, state: &UpdaterState) -> UpdateCheck {
         available: true,
         version: Some(latest),
         release_notes: notes,
+        build: remote_build,
         error: None,
     }
 }
@@ -586,6 +637,34 @@ mod tests {
             compare_versions("1.0.0-beta.2", "1.0.0"),
             std::cmp::Ordering::Equal
         );
+    }
+
+    #[test]
+    fn reads_build_marker_from_release_notes() {
+        assert_eq!(
+            parse_build_marker(Some("## Changes\n<!-- build:7 -->\n")),
+            Some(7)
+        );
+        assert_eq!(parse_build_marker(Some("<!-- build: 12 -->")), Some(12));
+        assert_eq!(parse_build_marker(Some("## Changes")), None);
+        assert_eq!(parse_build_marker(Some("<!-- build:abc -->")), None);
+        assert_eq!(parse_build_marker(None), None);
+    }
+
+    #[test]
+    fn same_version_updates_require_a_newer_build() {
+        // A higher version always wins, regardless of build numbers.
+        assert!(update_is_available("0.1.6", "0.1.7", 1, None));
+        // Older versions are never offered.
+        assert!(!update_is_available("0.1.6", "0.1.5", 1, Some(9)));
+        // Same version: only a strictly newer remote build is offered.
+        assert!(update_is_available("0.1.6", "0.1.6", 1, Some(2)));
+        assert!(!update_is_available("0.1.6", "0.1.6", 2, Some(2)));
+        assert!(!update_is_available("0.1.6", "0.1.6", 2, Some(1)));
+        // Without a local build number the app cannot tell builds apart.
+        assert!(!update_is_available("0.1.6", "0.1.6", 0, Some(2)));
+        // Without a remote marker there is nothing to compare.
+        assert!(!update_is_available("0.1.6", "0.1.6", 1, None));
     }
 
     #[test]

@@ -45,6 +45,27 @@ describe("updaterStore", () => {
     expect(useUpdaterStore.getState().isDialogOpen).toBe(false);
   });
 
+  it("treats a newer build of the same version as a new update", async () => {
+    window.gearmusicElectron = {
+      checkForUpdates: vi.fn().mockResolvedValue({
+        available: true,
+        version: "0.1.6",
+        build: 2,
+      }),
+    } as any;
+
+    useUpdaterStore.setState({ dismissedVersion: "0.1.6#1" });
+    await useUpdaterStore.getState().checkForUpdates();
+
+    const state = useUpdaterStore.getState();
+    expect(state.status).toBe("available");
+    expect(state.isDialogOpen).toBe(true);
+    expect(state.updateInfo?.build).toBe(2);
+
+    useUpdaterStore.getState().skipUpdate();
+    expect(useUpdaterStore.getState().dismissedVersion).toBe("0.1.6#2");
+  });
+
   it("initiates download and tracks status transitions", async () => {
     let resolveDownload!: (value: { success: boolean }) => void;
     const downloadMock = vi.fn().mockReturnValue(

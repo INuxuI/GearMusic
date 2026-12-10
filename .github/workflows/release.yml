@@ -116,7 +116,13 @@ jobs:
             $commits = @(git log $tag --pretty=format:"- %s") -join "`n"
           }
           if (-not $commits) { $commits = "- Initial release" }
-          $notes = "## Changes`n`n$commits`n"
+          $build = (Get-Content "src-tauri/build-number.txt" -Raw).Trim()
+          if ($build -notmatch '^\d+$') {
+            throw "src-tauri/build-number.txt must contain a build number, got '$build'"
+          }
+          # Hidden marker used by the in-app updater to offer rebuilds that keep
+          # the same version number.
+          $notes = "## Changes`n`n$commits`n`n<!-- build:$build -->`n"
           $notes | Out-File -FilePath release-notes.md -Encoding utf8
 
           # Delete an existing release for this tag so a re-run replaces it
