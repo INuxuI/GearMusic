@@ -1202,6 +1202,8 @@
   "updater": {
     "modal_title": "Nueva actualización disponible",
     "modal_desc": "Una nueva versión de GearMusic (v{version}) está lista para descargar.",
+    "maintenance_title": "Actualización de mantenimiento (v{version})",
+    "maintenance_desc": "Una actualización de mantenimiento de GearMusic (v{version}) está lista para descargar.",
     "view_changelog": "Registro de cambios",
     "skip_button": "Omitir",
     "update_button": "Actualizar",

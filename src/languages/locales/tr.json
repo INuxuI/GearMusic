@@ -953,6 +953,8 @@
   "updater": {
     "modal_title": "Yeni Güncelleme Var",
     "modal_desc": "GearMusic'ın yeni bir sürümü (v{version}) indirilmeye hazır.",
+    "maintenance_title": "Bakım güncellemesi (v{version})",
+    "maintenance_desc": "GearMusic (v{version}) için bakım güncellemesi indirilmeye hazır.",
     "view_changelog": "Değişiklikler",
     "skip_button": "Atla",
     "update_button": "Güncelle",

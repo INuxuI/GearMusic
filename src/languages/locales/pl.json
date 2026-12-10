@@ -957,6 +957,8 @@
   "updater": {
     "modal_title": "Dostępna aktualizacja",
     "modal_desc": "Nowa wersja GearMusic (v{version}) jest gotowa do pobrania.",
+    "maintenance_title": "Aktualizacja konserwacyjna (v{version})",
+    "maintenance_desc": "Aktualizacja konserwacyjna GearMusic (v{version}) jest gotowa do pobrania.",
     "view_changelog": "Lista zmian",
     "skip_button": "Pomiń",
     "update_button": "Aktualizuj",

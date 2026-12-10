@@ -1283,6 +1283,8 @@
   "updater": {
     "modal_title": "Доступно обновление",
     "modal_desc": "Доступна новая версия GearMusic (v{version}).",
+    "maintenance_title": "Обновление обслуживания (v{version})",
+    "maintenance_desc": "Обновление обслуживания GearMusic (v{version}) готово к загрузке.",
     "view_changelog": "Чейнджлог",
     "skip_button": "Пропустить",
     "update_button": "Обновить",

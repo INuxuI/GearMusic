@@ -897,6 +897,8 @@
   "updater": {
     "modal_title": "Neues Update verfügbar",
     "modal_desc": "Eine neue Version von GearMusic (v{version}) steht zum Download bereit.",
+    "maintenance_title": "Wartungsupdate (v{version})",
+    "maintenance_desc": "Ein Wartungsupdate für GearMusic (v{version}) steht zum Download bereit.",
     "view_changelog": "Änderungsprotokoll",
     "skip_button": "Überspringen",
     "update_button": "Aktualisieren",

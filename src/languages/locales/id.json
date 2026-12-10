@@ -1026,6 +1026,8 @@
   "updater": {
     "modal_title": "Pembaruan Baru Tersedia",
     "modal_desc": "GearMusic versi baru (v{version}) siap diunduh.",
+    "maintenance_title": "Pembaruan pemeliharaan (v{version})",
+    "maintenance_desc": "Pembaruan pemeliharaan GearMusic (v{version}) siap diunduh.",
     "view_changelog": "Catatan perubahan",
     "skip_button": "Lewati",
     "update_button": "Perbarui",

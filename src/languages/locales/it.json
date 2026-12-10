@@ -953,6 +953,8 @@
   "updater": {
     "modal_title": "Nuovo aggiornamento disponibile",
     "modal_desc": "Una nuova versione di GearMusic (v{version}) è pronta per il download.",
+    "maintenance_title": "Aggiornamento di manutenzione (v{version})",
+    "maintenance_desc": "Un aggiornamento di manutenzione di GearMusic (v{version}) è pronto per il download.",
     "view_changelog": "Novità",
     "skip_button": "Salta",
     "update_button": "Aggiorna",
