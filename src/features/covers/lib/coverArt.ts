@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { prepareCoverFallback } from "./coverSigner";
+import { bucketedCoverSize, sizedCoverUrl } from "./coverSize";
 
 type CoverStatus = "loading" | "loaded" | "error";
 
@@ -336,6 +337,53 @@ export function loadCoverElement(
   url: string | undefined,
 ): Promise<HTMLImageElement | undefined> {
   return preloadCoverArt(url).then(() => getCoverElement(url));
+}
+
+function loadTransientImage(
+  src: string,
+  cors: boolean,
+): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = createCoverImage(cors);
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+/**
+ * Load the smallest CDN variant that still covers `displayPx`, for consumers
+ * that only sample pixels (palette extraction). These elements are not added
+ * to the decoded-cover cache, so sampling a thumbnail never pins the
+ * full-resolution artwork in memory. Falls back to the regular loader — and
+ * its proxy fallback — when the CDN cannot serve the smaller variant.
+ */
+export async function loadCoverElementSized(
+  url: string | undefined,
+  displayPx: number,
+): Promise<HTMLImageElement | undefined> {
+  if (!url || typeof window === "undefined") return undefined;
+
+  const dpr = window.devicePixelRatio;
+  const sized = sizedCoverUrl(url, displayPx, dpr);
+  if (sized !== url) {
+    const element = await loadTransientImage(sized, true);
+    if (element) return element;
+
+    const fallback = await prepareCoverFallback(
+      url,
+      bucketedCoverSize(displayPx, dpr),
+    );
+    if (fallback) {
+      const proxied = await loadTransientImage(
+        sizedCoverUrl(fallback, displayPx, dpr),
+        true,
+      );
+      if (proxied) return proxied;
+    }
+  }
+
+  return loadCoverElement(url);
 }
 
 export function useCoverElement(

@@ -55,9 +55,9 @@ function sampledPositionMs({
 const OVERLAY_CARD_TRANSITION =
   "opacity 80ms cubic-bezier(0.16, 1, 0.3, 1), transform 80ms cubic-bezier(0.16, 1, 0.3, 1)";
 
-// The overlay progress fill only needs 60 Hz; cap its React updates there so
-// 144/240 Hz displays do not trigger a full overlay render every frame.
-const OVERLAY_FRAME_MS = 1000 / 60;
+// The overlay progress fill is a thin bar; 30 Hz halves the React renders and
+// GPU compositing it causes while remaining visually smooth at this size.
+const OVERLAY_FRAME_MS = 1000 / 30;
 
 export function OverlayPlayer() {
   useDisableButtonFocus();
@@ -196,49 +196,6 @@ export function OverlayPlayer() {
   const isNeonTheme = theme === "neon";
   const isGlassTheme = theme === "glass";
   const isMinimalTheme = theme === "minimal";
-  // Every theme now tints its compact-bar progress with the artwork colour,
-  // like the main player does, so keep the palette for all of them.
-  const coverColors = useCoverFluidColors(
-    state.track?.coverUrl || state.track?.cover || undefined,
-  );
-  const cardBackground = isCoverTheme
-    ? `linear-gradient(112deg, ${coverColors.color1} 0%, rgba(20, 20, 23, 0.9) 56%, rgba(13, 13, 16, 0.96) 100%)`
-    : isNeonTheme
-      ? `linear-gradient(100deg, ${withAlpha(coverColors.color2, 0.2)} 0%, rgba(10, 10, 14, 0.96) 70%)`
-      : isGlassTheme
-        ? "linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, rgba(28, 30, 38, 0.58) 42%, rgba(14, 15, 20, 0.76) 100%)"
-        : isMinimalTheme
-          ? "rgba(20, 20, 22, 0.9)"
-          : "rgba(18, 18, 20, 0.96)";
-  const cardBorder = isNeonTheme
-    ? coverColors.color2
-    : isGlassTheme
-      ? "rgba(255, 255, 255, 0.3)"
-      : isCoverTheme
-        ? withAlpha(coverColors.color2, 0.18)
-        : "rgba(255, 255, 255, 0.08)";
-  const cardGlow = isNeonTheme
-    ? `, inset 0 0 18px ${withAlpha(coverColors.color2, 0.32)}`
-    : isGlassTheme
-      ? ", inset 0 0 24px rgba(255, 255, 255, 0.12)"
-      : "";
-  const progressColor =
-    isCoverTheme || isNeonTheme
-      ? withAlpha(coverColors.color2, isNeonTheme ? 0.7 : 0.85)
-      : isGlassTheme
-        ? "rgba(255, 255, 255, 0.62)"
-        : "rgba(255, 255, 255, 0.55)";
-  const progressTrack = isGlassTheme
-    ? "rgba(255, 255, 255, 0.16)"
-    : "rgba(255, 255, 255, 0.1)";
-  // The compact bar fills the whole card with the artwork colour, matching
-  // the in-app mini player. The expanded card keeps the thinner bottom line.
-  const barProgressFill = withAlpha(
-    coverColors.color2,
-    isNeonTheme ? 0.24 : isCoverTheme ? 0.22 : 0.18,
-  );
-  const titleColor =
-    isCoverTheme || isNeonTheme ? coverColors.logoColor : "white";
 
   const isPlaying = state.status === "playing";
   const rate =
@@ -481,6 +438,53 @@ export function OverlayPlayer() {
   const title = state.track?.title || "No track playing";
   const artist = state.track?.artist || "";
   const album = state.track?.album || "";
+
+  // Every theme now tints its compact-bar progress with the artwork colour,
+  // like the main player does, so keep the palette for all of them. Palette
+  // work is deferred while the overlay window sleeps and samples a reduced
+  // CDN variant instead of decoding the full-resolution cover.
+  const coverColors = useCoverFluidColors(
+    state.track?.coverUrl || state.track?.cover || undefined,
+    { enabled: isShown && docVisible, sourcePx: coverSize },
+  );
+  const cardBackground = isCoverTheme
+    ? `linear-gradient(112deg, ${coverColors.color1} 0%, rgba(20, 20, 23, 0.9) 56%, rgba(13, 13, 16, 0.96) 100%)`
+    : isNeonTheme
+      ? `linear-gradient(100deg, ${withAlpha(coverColors.color2, 0.2)} 0%, rgba(10, 10, 14, 0.96) 70%)`
+      : isGlassTheme
+        ? "linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, rgba(28, 30, 38, 0.58) 42%, rgba(14, 15, 20, 0.76) 100%)"
+        : isMinimalTheme
+          ? "rgba(20, 20, 22, 0.9)"
+          : "rgba(18, 18, 20, 0.96)";
+  const cardBorder = isNeonTheme
+    ? coverColors.color2
+    : isGlassTheme
+      ? "rgba(255, 255, 255, 0.3)"
+      : isCoverTheme
+        ? withAlpha(coverColors.color2, 0.18)
+        : "rgba(255, 255, 255, 0.08)";
+  const cardGlow = isNeonTheme
+    ? `, inset 0 0 18px ${withAlpha(coverColors.color2, 0.32)}`
+    : isGlassTheme
+      ? ", inset 0 0 24px rgba(255, 255, 255, 0.12)"
+      : "";
+  const progressColor =
+    isCoverTheme || isNeonTheme
+      ? withAlpha(coverColors.color2, isNeonTheme ? 0.7 : 0.85)
+      : isGlassTheme
+        ? "rgba(255, 255, 255, 0.62)"
+        : "rgba(255, 255, 255, 0.55)";
+  const progressTrack = isGlassTheme
+    ? "rgba(255, 255, 255, 0.16)"
+    : "rgba(255, 255, 255, 0.1)";
+  // The compact bar fills the whole card with the artwork colour, matching
+  // the in-app mini player. The expanded card keeps the thinner bottom line.
+  const barProgressFill = withAlpha(
+    coverColors.color2,
+    isNeonTheme ? 0.24 : isCoverTheme ? 0.22 : 0.18,
+  );
+  const titleColor =
+    isCoverTheme || isNeonTheme ? coverColors.logoColor : "white";
 
   const cover = (
     <div

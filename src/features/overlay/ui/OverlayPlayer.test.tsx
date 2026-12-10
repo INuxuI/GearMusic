@@ -93,6 +93,9 @@ describe("OverlayPlayer animation loop", () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
+    // Drive rAF timestamps from the fake clock so the frame throttle is
+    // deterministic instead of depending on real elapsed time.
+    vi.spyOn(performance, "now").mockImplementation(() => Date.now());
     rafCalls = 0;
     visibility = null;
     pushState = null;
@@ -100,7 +103,10 @@ describe("OverlayPlayer animation loop", () => {
     startResizeCalls = 0;
     vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
       rafCalls += 1;
-      return setTimeout(() => cb(performance.now()), 16) as unknown as number;
+      return setTimeout(
+        () => cb(performance.now()),
+        1000 / 60,
+      ) as unknown as number;
     });
     vi.stubGlobal("cancelAnimationFrame", (id: number) => clearTimeout(id));
     container = document.createElement("div");
@@ -114,6 +120,7 @@ describe("OverlayPlayer animation loop", () => {
     delete window.gearmusicElectron;
     setViewport(1024, 768);
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -224,5 +231,74 @@ describe("OverlayPlayer animation loop", () => {
     const expanded = progressWrapper();
     expect(expanded?.className).not.toContain("inset-0");
     expect(expanded?.style.height).toBe("3px");
+  });
+
+  it("repaints the progress bar at 30 Hz while shown", async () => {
+    await mount();
+    await act(async () => visibility?.(true));
+    await advance(100);
+
+    const fill = progressWrapper()?.firstElementChild;
+    expect(fill).not.toBeNull();
+
+    let repaints = 0;
+    const observer = new MutationObserver((records) => {
+      // jsdom batches mutations per microtask checkpoint; each style write is
+      // still one record, so sum the records rather than the callbacks.
+      repaints += records.length;
+    });
+    observer.observe(fill as Element, {
+      attributes: true,
+      attributeFilter: ["style"],
+    });
+
+    for (let tick = 0; tick < 60; tick += 1) {
+      await advance(1000 / 60);
+    }
+    observer.disconnect();
+
+    // With 60 Hz ticks, the 30 Hz cap commits roughly every third tick (~20)
+    // instead of every tick (~60).
+    expect(repaints).toBeGreaterThan(15);
+    expect(repaints).toBeLessThan(35);
+  });
+
+  it("defers cover palette extraction until the overlay is shown", async () => {
+    const created: Array<{ src: string }> = [];
+    const NativeImage = window.Image;
+    class RecordingImage {
+      crossOrigin: string | null = null;
+      decoding = "";
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      src = "";
+      constructor() {
+        created.push(this);
+      }
+    }
+    window.Image = RecordingImage as unknown as typeof Image;
+
+    initialState = {
+      ...playingState,
+      track: {
+        ...playingState.track,
+        coverUrl: "https://i.ytimg.com/vi/abc/sddefault.jpg",
+      },
+    };
+
+    try {
+      await mount();
+      await advance(500);
+      expect(created).toHaveLength(0);
+
+      await act(async () => visibility?.(true));
+      await advance(500);
+
+      expect(created).toHaveLength(1);
+      // Sampling uses a reduced CDN variant, never the full-resolution cover.
+      expect(created[0]?.src).toContain("hqdefault.jpg");
+    } finally {
+      window.Image = NativeImage;
+    }
   });
 });
