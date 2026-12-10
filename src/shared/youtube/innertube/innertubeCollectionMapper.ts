@@ -4,7 +4,12 @@ import type {
   Track,
   TrackArtist,
 } from "@/shared/contracts";
-import { findFirst, type JsonRecord, walkRecords } from "@/shared/utils/json";
+import {
+  findFirst,
+  stringValue,
+  type JsonRecord,
+  walkRecords,
+} from "@/shared/utils/json";
 import {
   getRuns,
   getText,
@@ -156,5 +161,40 @@ export function mapInnertubePlaylistDetails(
     ...(cover ? { cover } : {}),
     ...(trackCount ? { trackCount } : {}),
     tracks: mapInnertubeBrowseTracks(body),
+  };
+}
+
+/**
+ * Maps an album page as a playlist. Album pages can expose their artist as
+ * plain text without a browse link, so unlike the album mapper this does not
+ * require linked artists to build a result.
+ */
+export function mapInnertubeAlbumPlaylistDetails(
+  id: string,
+  albumId: string,
+  body: unknown,
+): CatalogPlaylistDetails | null {
+  const header = findFirst(body, "musicResponsiveHeaderRenderer");
+  const microformat = findFirst(body, "microformatDataRenderer");
+  const title =
+    getText(header?.title) ?? stringValue(microformat?.title) ?? undefined;
+  if (!title) return null;
+  const cover = coverFromThumbnail(header?.thumbnail) ?? microformatCover(body);
+  const year = yearFromRuns(header?.subtitle);
+  const trackCount = trackCountFrom(header?.secondSubtitle);
+  const tracks = mapInnertubeBrowseTracks(body, [], true).map((track) => ({
+    ...track,
+    cover: cover ?? track.cover,
+    album: track.album ?? { id: albumId, title },
+  }));
+  return {
+    type: "playlist",
+    id,
+    title,
+    ...playlistMetadata(header),
+    ...(year ? { year } : {}),
+    ...(cover ? { cover } : {}),
+    ...(trackCount ? { trackCount } : {}),
+    tracks,
   };
 }

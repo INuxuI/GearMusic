@@ -10,6 +10,7 @@ vi.mock("../session/visitorSession", () => ({
 }));
 
 import { innertubeCatalog } from "./innertubeCatalog";
+import { isAlbumPlaylistId } from "./innertubeCollections";
 
 const artistLink = (browseId: string) => ({
   browseEndpoint: {
@@ -88,6 +89,47 @@ function songRow(videoId: string, title: string) {
       ],
     },
   };
+}
+
+function albumResponse(title: string, rows: unknown[], linkedArtist = true) {
+  const artistRun = {
+    text: "Various Artists",
+    ...(linkedArtist ? { navigationEndpoint: artistLink("UCva") } : {}),
+  };
+  return {
+    header: {
+      musicResponsiveHeaderRenderer: {
+        title: { runs: [{ text: title }] },
+        straplineTextOne: {
+          runs: [artistRun],
+        },
+        subtitle: { runs: [{ text: "1952" }] },
+        secondSubtitle: { runs: [{ text: "2 tracks" }] },
+      },
+    },
+    contents: { rows },
+  };
+}
+
+function mockAlbumPlaylistBrowse(linkedArtist = true) {
+  return vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async (_url, init) => {
+      const body = JSON.parse(String(init?.body)) as { browseId?: string };
+      if (body.browseId === "VLOLAK5uy_abc") {
+        return json({ browseId: "MPREb_album1" });
+      }
+      if (body.browseId === "MPREb_album1") {
+        return json(
+          albumResponse(
+            "Singin' in the Rain (Deluxe)",
+            [songRow("aaaaaaaaaaa", "One"), songRow("bbbbbbbbbbb", "Two")],
+            linkedArtist,
+          ),
+        );
+      }
+      return json({});
+    });
 }
 
 function searchResponse(rows: unknown[]) {
@@ -337,5 +379,78 @@ describe("innertubeCatalog", () => {
       title: "Mix",
       tracks: [{ id: "aaaaaaaaaaa" }],
     });
+  });
+
+  it("loads album playlists through their album page", async () => {
+    const fetchSpy = mockAlbumPlaylistBrowse();
+    const playlist = await innertubeCatalog.getPlaylist("OLAK5uy_abc");
+
+    expect(fetchSpy.mock.calls.map((call) => bodyOf(call).browseId)).toEqual([
+      "VLOLAK5uy_abc",
+      "MPREb_album1",
+    ]);
+    expect(playlist).toMatchObject({
+      type: "playlist",
+      id: "OLAK5uy_abc",
+      title: "Singin' in the Rain (Deluxe)",
+      author: "Various Artists",
+      year: 1952,
+      trackCount: 2,
+      tracks: [{ id: "aaaaaaaaaaa" }, { id: "bbbbbbbbbbb" }],
+    });
+  });
+
+  it("loads album playlists when the artist line is plain text", async () => {
+    const fetchSpy = mockAlbumPlaylistBrowse(false);
+    const playlist = await innertubeCatalog.getPlaylist("OLAK5uy_abc");
+
+    expect(fetchSpy.mock.calls.map((call) => bodyOf(call).browseId)).toEqual([
+      "VLOLAK5uy_abc",
+      "MPREb_album1",
+    ]);
+    expect(playlist).toMatchObject({
+      type: "playlist",
+      title: "Singin' in the Rain (Deluxe)",
+      author: "Various Artists",
+      year: 1952,
+      trackCount: 2,
+      tracks: [{ id: "aaaaaaaaaaa" }, { id: "bbbbbbbbbbb" }],
+    });
+  });
+
+  it("normalises the PL wrapper of album playlists", async () => {
+    const fetchSpy = mockAlbumPlaylistBrowse();
+    const playlist = await innertubeCatalog.getPlaylist("PLOLAK5uy_abc");
+
+    expect(fetchSpy.mock.calls.map((call) => bodyOf(call).browseId)).toEqual([
+      "VLOLAK5uy_abc",
+      "MPREb_album1",
+    ]);
+    expect(playlist).toMatchObject({
+      type: "playlist",
+      id: "PLOLAK5uy_abc",
+      title: "Singin' in the Rain (Deluxe)",
+    });
+  });
+
+  it("loads PL-wrapped album playlist ids as albums", async () => {
+    const fetchSpy = mockAlbumPlaylistBrowse();
+    const album = await innertubeCatalog.getAlbum("PLOLAK5uy_abc");
+
+    expect(fetchSpy.mock.calls.map((call) => bodyOf(call).browseId)).toEqual([
+      "VLOLAK5uy_abc",
+      "MPREb_album1",
+    ]);
+    expect(album).toMatchObject({
+      type: "album",
+      id: "MPREb_album1",
+      title: "Singin' in the Rain (Deluxe)",
+    });
+  });
+
+  it("detects album playlists with and without the PL wrapper", () => {
+    expect(isAlbumPlaylistId("OLAK5uy_abc")).toBe(true);
+    expect(isAlbumPlaylistId("PLOLAK5uy_abc")).toBe(true);
+    expect(isAlbumPlaylistId("PLabc")).toBe(false);
   });
 });
