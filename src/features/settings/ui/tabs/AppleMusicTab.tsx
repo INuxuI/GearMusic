@@ -72,7 +72,7 @@ export function AppleMusicTab({ searchQuery }: { searchQuery?: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-[28px]">
+    <div className="flex flex-col gap-[20px]">
       <SettingSection
         label={
           t("settings.apple_music.section_account") || "Apple Music account"
@@ -132,14 +132,14 @@ export function AppleMusicTab({ searchQuery }: { searchQuery?: string }) {
           />
         ) : null}
         {!searchQuery?.trim() ? (
-          <p className="m-0 px-[16px] pb-[14px] text-caption leading-[18px] text-text-tertiary">
+          <p className="m-0 px-[12px] pb-[12px] text-[11.5px] leading-[16px] text-text-tertiary">
             {available
               ? t("settings.apple_music.connection_note")
               : t("settings.apple_music.desktop_only")}
           </p>
         ) : null}
         {progress || error ? (
-          <p className="m-0 px-[16px] pb-[14px] text-caption text-accent-secondary">
+          <p className="m-0 px-[12px] pb-[12px] text-caption text-accent-secondary">
             {error || progress}
           </p>
         ) : null}

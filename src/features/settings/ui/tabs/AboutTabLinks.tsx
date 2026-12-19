@@ -35,7 +35,7 @@ export function AboutTabLinks() {
           key={link.id}
           type="button"
           onClick={() => openExternalUrl(link.url)}
-          className="flex h-[38px] items-center gap-[8px] rounded-item border-0 bg-fill px-[14px] text-label font-[500] text-text-primary transition-colors hover:bg-fill-hover"
+          className="flex h-[32px] items-center gap-[7px] rounded-full border border-border-alpha-14 bg-fill px-[12px] text-[11.5px] font-medium text-text-secondary backdrop-blur-[18px] transition-colors hover:bg-fill-hover hover:text-text-primary"
         >
           {link.icon}
           {link.label}

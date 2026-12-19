@@ -37,8 +37,8 @@ export function PlaybackTab({ searchQuery }: { searchQuery?: string }) {
   }, []);
 
   return (
-    <>
-      <SettingSection>
+    <div className="flex flex-col gap-[20px]">
+      <SettingSection label={t("settings.playback.section_behavior")}>
         <SettingRow
           title={t("settings.autoplay_similar.title")}
           description={t("settings.autoplay_similar.description")}
@@ -129,10 +129,13 @@ export function PlaybackTab({ searchQuery }: { searchQuery?: string }) {
 
       {typeof window !== "undefined" &&
       typeof window.gearmusicElectron?.getLaunchAtLogin === "function" ? (
-        <SettingSection label="General">
+        <SettingSection label={t("settings.playback.section_startup")}>
           <SettingRow
-            title="Open GearMusic at startup"
-            description="Start GearMusic automatically when Windows starts."
+            title={t("settings.launch_at_login.title")}
+            description={t("settings.launch_at_login.description")}
+            titleKey="settings.launch_at_login.title"
+            descKey="settings.launch_at_login.description"
+            searchQuery={searchQuery}
             control={
               <ToggleSwitch
                 checked={launchAtLogin.enabled}
@@ -142,6 +145,6 @@ export function PlaybackTab({ searchQuery }: { searchQuery?: string }) {
           />
         </SettingSection>
       ) : null}
-    </>
+    </div>
   );
 }

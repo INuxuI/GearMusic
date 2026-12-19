@@ -37,15 +37,15 @@ export function SettingsSidebar<T extends string>({
   const { attach, onScroll, style } = useScrollFade<HTMLElement>();
 
   return (
-    <aside className="flex min-h-0 w-[240px] shrink-0 flex-col font-sans">
-      <div className="px-[12px] pt-[12px] pb-[12px]">
+    <aside className="flex min-h-0 w-[236px] shrink-0 flex-col border-r border-border-alpha-14 bg-fill-subtle font-sans">
+      <div className="shrink-0 px-[12px] pt-[22px] pb-[10px]">
         <TextInput
           size="sm"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder={t("settings.search_placeholder")}
           aria-label={t("settings.search_placeholder")}
-          className="!gap-[8px] !rounded-item !border-transparent !bg-fill"
+          className="!h-[36px] !gap-[8px] !rounded-full !border-border-alpha-14 !bg-fill !px-[12px] !text-[12px] backdrop-blur-[18px]"
           icon={<Search2Line size={14} className="text-text-tertiary" />}
           rightSlot={
             searchQuery ? (
@@ -67,19 +67,24 @@ export function SettingsSidebar<T extends string>({
         style={style}
         role="tablist"
         aria-label={t("settings.title")}
-        className="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto px-[10px] pt-[4px] pb-[12px]"
+        className="flex min-h-0 flex-1 flex-col gap-[16px] overflow-y-auto px-[10px] pt-[6px] pb-[12px]"
       >
         {groups.length === 0 ? (
-          <p className="m-0 px-[8px] text-caption text-text-tertiary">
+          <p className="m-0 px-[10px] py-[6px] text-[12px] text-text-tertiary">
             {t("search.no_results")}
           </p>
         ) : (
           groups.map((group) => (
-            <div key={group.ids.join("|")} className="flex flex-col gap-[1px]">
+            <div
+              key={group.labelKey}
+              data-settings-group={group.labelKey}
+              className="flex flex-col gap-[2px]"
+            >
               <GroupLabel>{t(`settings.groups.${group.labelKey}`)}</GroupLabel>
               {group.ids.map((id) => (
                 <NavItem
                   key={id}
+                  itemId={id}
                   role="tab"
                   icon={icons[id]}
                   label={labels[id]}

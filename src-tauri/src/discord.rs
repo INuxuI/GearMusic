@@ -549,7 +549,10 @@ impl DiscordManager {
     }
 
     pub fn status(&self) -> DiscordStatus {
-        self.status.lock().unwrap().clone()
+        self.status
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
     }
 }
 

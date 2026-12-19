@@ -59,11 +59,7 @@ fn write_session(root: &Path, path: &Path, next: Option<&Value>) -> Result<(), S
         return Ok(());
     }
     let plain = serde_json::to_string(next.unwrap()).map_err(|err| err.to_string())?;
-    let sealed = safe_storage::encrypt(root, &plain)?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|err| err.to_string())?;
-    }
-    std::fs::write(path, sealed).map_err(|err| err.to_string())
+    safe_storage::write_encrypted_file(root, path, &plain)
 }
 
 impl AppleMusicState {
@@ -84,13 +80,19 @@ impl AppleMusicState {
     }
 
     fn get(&self) -> Option<Value> {
-        self.session.lock().unwrap().clone()
+        self.session
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
     }
 
     fn commit(&self, next: Option<Value>) -> Result<Option<Value>, String> {
         let valid = next.filter(|value| is_session(value));
         write_session(&self.root, &self.path, valid.as_ref())?;
-        *self.session.lock().unwrap() = valid.clone();
+        *self
+            .session
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = valid.clone();
         Ok(valid)
     }
 }
@@ -244,4 +246,47 @@ pub async fn apple_music_sign_out(
     }
     let _ = app.emit("gearmusic://apple-music-changed", Value::Null);
     Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_root(name: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!(
+            "gearmusic-apple-{name}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("temp root");
+        root
+    }
+
+    #[test]
+    fn session_file_is_encrypted_and_roundtrips() {
+        let root = temp_root("roundtrip");
+        let path = root.join("auth").join("apple-music-session.json");
+        let session = json!({ "mediaUserToken": "apple-secret", "connectedAt": 1_700_000_000_000u64 });
+        write_session(&root, &path, Some(&session)).expect("write");
+        let raw = std::fs::read(&path).expect("raw file");
+        assert!(!String::from_utf8_lossy(&raw).contains("apple-secret"));
+        let stored = read_session(&root, &path).expect("stored");
+        assert_eq!(stored["mediaUserToken"], "apple-secret");
+        write_session(&root, &path, None).expect("clear");
+        assert!(!path.exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn rejects_incomplete_sessions() {
+        let root = temp_root("invalid");
+        let path = root.join("auth").join("apple-music-session.json");
+        let invalid = json!({ "mediaUserToken": "", "connectedAt": 1 });
+        write_session(&root, &path, Some(&invalid)).expect("write");
+        assert!(read_session(&root, &path).is_none());
+        let missing_connected = json!({ "mediaUserToken": "token" });
+        write_session(&root, &path, Some(&missing_connected)).expect("write");
+        assert!(read_session(&root, &path).is_none());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

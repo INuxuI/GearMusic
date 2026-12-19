@@ -57,7 +57,13 @@
       "home": "Startseite",
       "search": "Suche",
       "library": "Mediathek",
-      "settings": "Einstellungen"
+      "settings": "Einstellungen",
+      "playlists": "Deine Playlists",
+      "new_playlist": "Neue Playlist",
+      "collapse": "Seitenleiste einklappen",
+      "expand": "Seitenleiste anheften",
+      "local_session": "Lokale Sitzung",
+      "navigation": "Navigation"
     },
     "minimize": "Minimieren",
     "exitFullscreen": "Vollbild beenden",
@@ -200,7 +206,18 @@
     "remove_from_cache": "Aus dem Cache entfernen",
     "removed_from_cache": "Aus dem Cache entfernt",
     "removed_from_queue": "Aus der Warteschlange entfernt",
-    "undo": "Rückgängig"
+    "undo": "Rückgängig",
+    "play": "Abspielen",
+    "pause": "Pause",
+    "see_all": "Alle anzeigen",
+    "manage": "Verwalten",
+    "playlist_kind": "Playlist",
+    "plays_one": "{count} Wiedergabe",
+    "plays_few": "{count} Wiedergaben",
+    "plays_many": "{count} Wiedergaben",
+    "plays_other": "{count} Wiedergaben",
+    "plays_plural": "{count} Wiedergaben",
+    "search_placeholder": "Titel suchen…"
   },
   "home": {
     "speedDial": "Schnellzugriff",
@@ -218,7 +235,24 @@
     "popularArtists": "Künstler im Trend",
     "popularPlaylists": "Beliebte Playlists",
     "dailyMixes": "Daily Mixes",
-    "dailyMixesSubtitle": "Frische Playlists rund um deine Lieblingskünstler und Lieblingsgenres"
+    "dailyMixesSubtitle": "Frische Playlists rund um deine Lieblingskünstler und Lieblingsgenres",
+    "dashboardSubtitle": "Dein Sound für den Moment.",
+    "nowPlaying": "Läuft gerade",
+    "resume": "Fortsetzen",
+    "upNext": "Als Nächstes",
+    "open_queue": "Warteschlange öffnen",
+    "recentlyListened": "Zuletzt gehört",
+    "yourTopTracks": "Deine Top-Titel",
+    "period_7d": "7 Tage",
+    "period_30d": "30 Tage",
+    "period_all": "Alle",
+    "top_empty_7d": "Keine Wiedergaben in den letzten 7 Tagen",
+    "top_empty_30d": "Keine Wiedergaben in den letzten 30 Tagen",
+    "top_empty_all": "Noch keine Wiedergaben aufgezeichnet",
+    "yourPlaylists": "Deine Playlists",
+    "stat_listening_time": "{value} Hörzeit",
+    "seek_position": "Wiedergabeposition",
+    "no_playlists": "Noch keine Playlists"
   },
   "library": {
     "title": "Mediathek",
@@ -995,6 +1029,7 @@
     "previous": "Previous",
     "nowPlaying": "Listening: {title}",
     "noPermission": "No permission",
-    "action": "Action"
+    "action": "Action",
+    "sidebarSubtitle": "Live geteilter Raum"
   }
 }

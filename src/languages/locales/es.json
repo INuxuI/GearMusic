@@ -57,7 +57,13 @@
       "home": "Inicio",
       "search": "Buscar",
       "library": "Biblioteca",
-      "settings": "Ajustes"
+      "settings": "Ajustes",
+      "playlists": "Tus playlists",
+      "new_playlist": "Nueva playlist",
+      "collapse": "Contraer barra lateral",
+      "expand": "Fijar barra lateral",
+      "local_session": "Sesión local",
+      "navigation": "Navegación"
     },
     "minimize": "Minimizar",
     "exitFullscreen": "Salir de pantalla completa",
@@ -206,7 +212,18 @@
     "songs_one": "{count} canción",
     "tracks_one": "{count} canción",
     "tracks_other": "{count} canciones",
-    "songs_other": "{count} canciones"
+    "songs_other": "{count} canciones",
+    "play": "Reproducir",
+    "pause": "Pausa",
+    "see_all": "Ver todo",
+    "manage": "Gestionar",
+    "playlist_kind": "Playlist",
+    "plays_one": "{count} reproducción",
+    "plays_few": "{count} reproducciones",
+    "plays_many": "{count} reproducciones",
+    "plays_other": "{count} reproducciones",
+    "plays_plural": "{count} reproducciones",
+    "search_placeholder": "Buscar un título…"
   },
   "home": {
     "speedDial": "Acceso rápido",
@@ -225,7 +242,24 @@
     "popularPlaylists": "Listas populares",
     "dailyMixes": "Mixes diarios",
     "dailyMixesSubtitle": "Listas frescas personalizadas según tus artistas y géneros favoritos",
-    "load_failed": "No se pudo cargar el feed de inicio"
+    "load_failed": "No se pudo cargar el feed de inicio",
+    "dashboardSubtitle": "Tu sonido del momento.",
+    "nowPlaying": "Reproduciendo",
+    "resume": "Reanudar",
+    "upNext": "A continuación",
+    "open_queue": "Abrir cola",
+    "recentlyListened": "Escuchado recientemente",
+    "yourTopTracks": "Tus más escuchados",
+    "period_7d": "7 días",
+    "period_30d": "30 días",
+    "period_all": "Todo",
+    "top_empty_7d": "Sin reproducciones en los últimos 7 días",
+    "top_empty_30d": "Sin reproducciones en los últimos 30 días",
+    "top_empty_all": "Aún no hay reproducciones registradas",
+    "yourPlaylists": "Tus playlists",
+    "stat_listening_time": "{value} escuchado",
+    "seek_position": "Posición de reproducción",
+    "no_playlists": "Aún no hay playlists"
   },
   "library": {
     "title": "Biblioteca",
@@ -1358,6 +1392,7 @@
     "previous": "Previous",
     "nowPlaying": "Listening: {title}",
     "noPermission": "No permission",
-    "action": "Action"
+    "action": "Action",
+    "sidebarSubtitle": "Sala compartida en directo"
   }
 }

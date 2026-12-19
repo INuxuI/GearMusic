@@ -5,6 +5,7 @@ import { debouncedStorage } from "@/shared/utils/storage";
 import { scopedStorage, getAccountId } from "@/features/social/accountScope";
 import { resolvePlaylistDisplay } from "../lib/resolvePlaylist";
 import type { PinnedItem } from "@/features/social/types";
+import type { Track } from "@/shared/types";
 
 export interface ListeningEvent {
   trackId: string;
@@ -12,6 +13,7 @@ export interface ListeningEvent {
   artist: string;
   coverUrl: string;
   listenedMs: number;
+  durationMs?: number;
   context?: { type: string; id?: string };
   completed?: boolean;
 }
@@ -32,7 +34,16 @@ export interface TrackListeningStat {
   coverUrl: string;
   listenedMs: number;
   plays: number;
+  durationMs?: number;
   lastPlayedAt?: number;
+}
+
+export interface TrackTouch {
+  id: string;
+  title: string;
+  artist: string;
+  coverUrl?: string;
+  durationMs?: number;
 }
 
 export interface ListeningStatsState {
@@ -42,6 +53,8 @@ export interface ListeningStatsState {
   totalPlays: number;
   playlists: Record<string, PlaylistListeningStat>;
   tracks: Record<string, TrackListeningStat>;
+  /** Plays per track id per local day key (`YYYY-MM-DD`). */
+  trackDaily: Record<string, Record<string, number>>;
   daily: Record<string, number>;
   pinned: PinnedItem[];
   firstListenedAt: number | null;
@@ -49,6 +62,8 @@ export interface ListeningStatsState {
   setEnabled: (enabled: boolean) => void;
   setPinned: (pinned: PinnedItem[]) => void;
   record: (accountId: string, event: ListeningEvent) => void;
+  /** Marks a track as the most recently played without touching its counters. */
+  touchTrack: (accountId: string, track: TrackTouch) => void;
   clear: () => void;
   replaceRemote: (data: {
     tracks: Record<string, TrackListeningStat>;
@@ -56,6 +71,7 @@ export interface ListeningStatsState {
     totalMs: number;
     totalPlays: number;
     daily: Record<string, number>;
+    trackDaily?: Record<string, Record<string, number>>;
     pinned?: PinnedItem[] | PinnedItem | null;
   }) => void;
 }
@@ -88,6 +104,7 @@ const EMPTY = {
   totalPlays: 0,
   playlists: {} as Record<string, PlaylistListeningStat>,
   tracks: {} as Record<string, TrackListeningStat>,
+  trackDaily: {} as Record<string, Record<string, number>>,
   daily: {} as Record<string, number>,
   pinned: [] as PinnedItem[],
   firstListenedAt: null as number | null,
@@ -125,6 +142,8 @@ export const useListeningStatsStore = create<ListeningStatsState>()(
 
           const prevPlaylist = state.playlists[playlistId];
           const prevTrack = state.tracks[event.trackId];
+          const today = dayKey(new Date(now));
+          const prevTrackDays = state.trackDaily?.[event.trackId];
 
           return {
             accountId,
@@ -134,8 +153,14 @@ export const useListeningStatsStore = create<ListeningStatsState>()(
             lastListenedAt: now,
             daily: {
               ...state.daily,
-              [dayKey(new Date(now))]:
-                (state.daily[dayKey(new Date(now))] ?? 0) + event.listenedMs,
+              [today]: (state.daily[today] ?? 0) + event.listenedMs,
+            },
+            trackDaily: {
+              ...state.trackDaily,
+              [event.trackId]: {
+                ...prevTrackDays,
+                [today]: (prevTrackDays?.[today] ?? 0) + 1,
+              },
             },
             playlists: {
               ...state.playlists,
@@ -157,7 +182,34 @@ export const useListeningStatsStore = create<ListeningStatsState>()(
                 coverUrl: event.coverUrl || prevTrack?.coverUrl || "",
                 listenedMs: (prevTrack?.listenedMs ?? 0) + event.listenedMs,
                 plays: (prevTrack?.plays ?? 0) + 1,
+                durationMs: event.durationMs ?? prevTrack?.durationMs,
                 lastPlayedAt: now,
+              },
+            },
+          };
+        }),
+      touchTrack: (accountId, track) =>
+        set((state) => {
+          if (!state.enabled) return state;
+          if (state.accountId && state.accountId !== accountId) return state;
+          const prev = state.tracks[track.id];
+          let latest = 0;
+          for (const stat of Object.values(state.tracks)) {
+            if ((stat.lastPlayedAt ?? 0) > latest) latest = stat.lastPlayedAt ?? 0;
+          }
+          return {
+            accountId,
+            tracks: {
+              ...state.tracks,
+              [track.id]: {
+                id: track.id,
+                title: track.title,
+                artist: track.artist,
+                coverUrl: track.coverUrl || prev?.coverUrl || "",
+                listenedMs: prev?.listenedMs ?? 0,
+                plays: prev?.plays ?? 0,
+                durationMs: track.durationMs ?? prev?.durationMs,
+                lastPlayedAt: Math.max(Date.now(), latest + 1),
               },
             },
           };
@@ -166,6 +218,7 @@ export const useListeningStatsStore = create<ListeningStatsState>()(
       replaceRemote: (data) =>
         set({
           ...data,
+          trackDaily: data.trackDaily ?? {},
           pinned: normalizePinned(data.pinned),
           accountId: getAccountId(),
           firstListenedAt: null,
@@ -182,6 +235,7 @@ export const useListeningStatsStore = create<ListeningStatsState>()(
         totalPlays: state.totalPlays,
         playlists: state.playlists,
         tracks: state.tracks,
+        trackDaily: state.trackDaily,
         daily: state.daily,
         pinned: state.pinned,
         firstListenedAt: state.firstListenedAt,
@@ -192,6 +246,7 @@ export const useListeningStatsStore = create<ListeningStatsState>()(
         return {
           ...current,
           ...state,
+          trackDaily: state.trackDaily ?? {},
           pinned: normalizePinned(state.pinned),
         };
       },
@@ -203,6 +258,20 @@ export const useListeningStatsStore = create<ListeningStatsState>()(
 export function recordListening(event: ListeningEvent) {
   if (!useListeningStatsStore.getState().enabled) return;
   useListeningStatsStore.getState().record(getAccountId(), event);
+}
+
+/** Promotes a track as soon as playback starts so Recently listened stays in sync. */
+export function markTrackRecent(track: Track) {
+  const artist = track.artistList?.length
+    ? track.artistList.map((entry) => entry.name).join(", ")
+    : track.artists;
+  useListeningStatsStore.getState().touchTrack(getAccountId(), {
+    id: track.id,
+    title: track.title,
+    artist,
+    coverUrl: track.coverUrl,
+    durationMs: track.durationMs,
+  });
 }
 
 if (typeof window !== "undefined") {

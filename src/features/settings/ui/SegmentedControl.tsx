@@ -22,7 +22,7 @@ export function SegmentedControl<T extends string>({
       role={ariaLabel ? "group" : undefined}
       aria-label={ariaLabel}
       className={cn(
-        "inline-flex h-[34px] w-fit shrink-0 items-center rounded-item bg-fill p-[3px]",
+        "inline-flex w-fit shrink-0 items-center gap-[2px] rounded-[9px] border border-border-alpha-14 bg-fill p-[2px] backdrop-blur-[18px]",
         disabled && "pointer-events-none cursor-not-allowed opacity-50",
       )}
     >
@@ -36,18 +36,17 @@ export function SegmentedControl<T extends string>({
             onClick={() => !disabled && onChange(opt.value)}
             aria-pressed={isActive}
             className={cn(
-              "relative inline-flex h-full cursor-pointer items-center whitespace-nowrap rounded-control border-0 bg-transparent px-[12px] text-body leading-none transition-colors",
+              "relative inline-flex h-[24px] cursor-pointer items-center whitespace-nowrap rounded-[7px] border-0 bg-transparent px-[10px] text-[11.5px] font-medium leading-none transition-colors",
               isActive
                 ? "text-text-primary"
-                : "text-text-secondary hover:text-text-primary",
+                : "text-text-tertiary hover:text-text-primary",
             )}
-            style={{ fontWeight: 500 }}
           >
             {isActive ? (
               <motion.span
                 layoutId={pillId}
                 transition={{ type: "spring", stiffness: 500, damping: 38 }}
-                className="absolute inset-0 rounded-control bg-fill-hover"
+                className="absolute inset-0 rounded-[7px] bg-fill-strong shadow-[0_1px_0_rgba(255,255,255,0.08)_inset]"
               />
             ) : null}
             <span className="relative">{opt.label}</span>

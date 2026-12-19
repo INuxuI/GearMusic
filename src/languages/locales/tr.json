@@ -57,7 +57,13 @@
       "home": "Ana sayfa",
       "search": "Ara",
       "library": "Kitaplık",
-      "settings": "Ayarlar"
+      "settings": "Ayarlar",
+      "playlists": "Çalma listelerin",
+      "new_playlist": "Yeni çalma listesi",
+      "collapse": "Kenar çubuğunu daralt",
+      "expand": "Kenar çubuğunu sabitle",
+      "local_session": "Yerel oturum",
+      "navigation": "Gezinme"
     },
     "loading": "Yükleniyor",
     "signed_in": "Giriş yapıldı",
@@ -200,7 +206,18 @@
     "songs_other": "{count} şarkı",
     "songs_plural": "{count} şarkı",
     "env_warning": "Uygulama Electron içinde çalışmalı: derin bağlantılar, çevrimdışı kontroller ve paylaşım masaüstü köprüsünü gerektirir.",
-    "env_skip": "Atla"
+    "env_skip": "Atla",
+    "play": "Çal",
+    "pause": "Duraklat",
+    "see_all": "Tümünü gör",
+    "manage": "Yönet",
+    "playlist_kind": "Çalma listesi",
+    "plays_one": "{count} dinleme",
+    "plays_few": "{count} dinleme",
+    "plays_many": "{count} dinleme",
+    "plays_other": "{count} dinleme",
+    "plays_plural": "{count} dinleme",
+    "search_placeholder": "Şarkı ara…"
   },
   "home": {
     "speedDial": "Hızlı erişim",
@@ -218,7 +235,24 @@
     "popularArtists": "Trend Sanatçılar",
     "popularPlaylists": "Popüler Çalma Listeleri",
     "dailyMixes": "Günlük Mixler",
-    "dailyMixesSubtitle": "Sevdiğin sanatçılar ve türler etrafında hazırlanan taze çalma listeleri"
+    "dailyMixesSubtitle": "Sevdiğin sanatçılar ve türler etrafında hazırlanan taze çalma listeleri",
+    "dashboardSubtitle": "Anın sesi.",
+    "nowPlaying": "Şimdi çalıyor",
+    "resume": "Devam et",
+    "upNext": "Sırada",
+    "open_queue": "Kuyruğu aç",
+    "recentlyListened": "Son dinlenenler",
+    "yourTopTracks": "En çok dinlediklerin",
+    "period_7d": "7 gün",
+    "period_30d": "30 gün",
+    "period_all": "Tümü",
+    "top_empty_7d": "Son 7 günde dinleme yok",
+    "top_empty_30d": "Son 30 günde dinleme yok",
+    "top_empty_all": "Henüz dinleme kaydedilmedi",
+    "yourPlaylists": "Çalma listelerin",
+    "stat_listening_time": "{value} dinleme",
+    "seek_position": "Oynatma konumu",
+    "no_playlists": "Henüz çalma listesi yok"
   },
   "library": {
     "title": "Kitaplık",
@@ -1051,6 +1085,7 @@
     "previous": "Previous",
     "nowPlaying": "Listening: {title}",
     "noPermission": "No permission",
-    "action": "Action"
+    "action": "Action",
+    "sidebarSubtitle": "Canlı paylaşılan oda"
   }
 }

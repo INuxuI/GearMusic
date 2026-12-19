@@ -70,7 +70,13 @@
       "search": "Rechercher",
       "library": "Bibliothèque",
       "friends": "Amis",
-      "settings": "Paramètres"
+      "settings": "Paramètres",
+      "playlists": "Tes playlists",
+      "new_playlist": "Nouvelle playlist",
+      "collapse": "Réduire la barre latérale",
+      "expand": "Épingler la barre latérale",
+      "local_session": "Session locale",
+      "navigation": "Navigation"
     },
     "loading": "Chargement",
     "signed_in": "Connecté",
@@ -226,7 +232,18 @@
     "maximize": "Agrandir",
     "add_to_library_desc": "Cet élément sera ajouté à ta bibliothèque.",
     "failed_to_remove_library": "Impossible de retirer de la bibliothèque",
-    "forward": "Suivant"
+    "forward": "Suivant",
+    "play": "Lire",
+    "pause": "Pause",
+    "see_all": "Tout voir",
+    "manage": "Gérer",
+    "playlist_kind": "Playlist",
+    "plays_one": "{count} écoute",
+    "plays_few": "{count} écoutes",
+    "plays_many": "{count} écoutes",
+    "plays_other": "{count} écoutes",
+    "plays_plural": "{count} écoutes",
+    "search_placeholder": "Rechercher un titre…"
   },
   "home": {
     "speedDial": "Accès rapide",
@@ -248,7 +265,23 @@
     "popularPlaylists": "Playlists populaires",
     "dailyMixes": "Mix quotidiens",
     "dailyMixesSubtitle": "Des playlists fraîches composées autour de tes artistes et genres préférés",
-    "load_failed": "Impossible de charger ton flux d'accueil"
+    "load_failed": "Impossible de charger ton flux d'accueil",
+    "dashboardSubtitle": "Ton son du moment.",
+    "nowPlaying": "En cours de lecture",
+    "resume": "Reprendre",
+    "upNext": "À suivre",
+    "open_queue": "Ouvrir la file",
+    "recentlyListened": "Récemment écoutés",
+    "yourTopTracks": "Tes plus écoutés",
+    "period_7d": "7 jours",
+    "period_30d": "30 jours",
+    "period_all": "Tout",
+    "top_empty_7d": "Aucune écoute ces 7 derniers jours",
+    "top_empty_30d": "Aucune écoute ces 30 derniers jours",
+    "top_empty_all": "Aucune écoute enregistrée pour l'instant",
+    "yourPlaylists": "Tes playlists",
+    "stat_listening_time": "{value} d'écoute",
+    "seek_position": "Position de lecture"
   },
   "library": {
     "title": "Bibliothèque",
@@ -462,18 +495,6 @@
     "youtube_local_section": "Ajoutés sur cet appareil",
     "youtube_local_badge": "Local",
     "true_fullscreen": "Plein écran (masquer les boutons de fenêtre)",
-    "change_version": "Changer de version…",
-    "change_version_title": "Choisir une version",
-    "change_version_desc": "GearMusic associe les titres par titre et artiste. Choisis l'upload exact que tu veux écouter.",
-    "version_current": "Actuelle",
-    "version_use": "Utiliser",
-    "version_search_again": "Rechercher",
-    "version_reset": "Réinitialiser",
-    "version_search_failed": "Recherche échouée",
-    "version_none": "Aucune version trouvée",
-    "version_unknown_channel": "Chaîne inconnue",
-    "version_pasted": "Lien YouTube",
-    "version_applied": "Version mise à jour",
     "mute": "Couper le son",
     "unmute": "Rétablir le son",
     "decrease": "Diminuer",
@@ -682,10 +703,17 @@
       "youtube": "YouTube",
       "spotify": "Spotify",
       "apple_music": "Apple Music",
-      "listening": "Statistiques d'?coute"
+      "listening": "Statistiques d'?coute",
+      "connections": "Connexions"
+    },
+    "connections": {
+      "description": "Comptes YouTube, Spotify, Apple Music et Discord.",
+      "service_label": "Service"
     },
     "playback": {
-      "description": "Comportement de la file d'attente, actions au clic et sortie audio."
+      "description": "Comportement de la file d'attente, actions au clic et sortie audio.",
+      "section_behavior": "Comportement",
+      "section_startup": "D?marrage"
     },
     "shortcuts": {
       "description": "Personnalise les raccourcis clavier globaux et ceux du lecteur.",
@@ -1223,9 +1251,7 @@
       "blur_title": "Flou de la pochette",
       "blur_description": "Plus la valeur est basse, plus la pochette est nette.",
       "visibility_title": "Visibilité de la pochette",
-      "visibility_description": "Quantité de la pochette visible en fond.",
-      "motion_title": "Animer la pochette",
-      "motion_description": "Fait tourner et zoome lentement la pochette en arrière-plan."
+      "visibility_description": "Quantité de la pochette visible en fond."
     },
     "listening": {
       "description": "Temps d'écoute, nombre de lectures, playlists et titres les plus écoutés, enregistrés localement.",
@@ -1247,6 +1273,15 @@
       "clear_desc": "Supprime toutes les statistiques d'écoute stockées sur cet appareil.",
       "clear_action": "Effacer",
       "clear_confirm": "Confirmer"
+    },
+    "launch_at_login": {
+      "title": "Ouvrir au d?marrage",
+      "description": "Lance GearMusic automatiquement au d?marrage de Windows."
+    },
+    "appearance": {
+      "section_look": "Th?me et arri?re-plan",
+      "section_window": "Fen?tre",
+      "section_language": "Langue"
     }
   },
   "toast": {
@@ -1587,6 +1622,7 @@
     "previous": "Précédent",
     "nowPlaying": "Écoute : {title}",
     "noPermission": "Pas de permission",
-    "action": "Action"
+    "action": "Action",
+    "sidebarSubtitle": "Salon partagé en direct"
   }
 }

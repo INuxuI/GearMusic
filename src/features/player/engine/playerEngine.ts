@@ -56,7 +56,7 @@ import { loadAmbientScript } from "@/shared/media/ambient";
 import { STREAMS_REFUSED_MESSAGE } from "@/shared/youtube/innertube/innertubeAudio";
 import { OFFLINE_UNAVAILABLE_MESSAGE } from "@/features/connectivity/store/offlineModeStore";
 import { noteYoutubeTrouble } from "@/features/connectivity/engine/offlineController";
-import { recordListening } from "@/features/stats";
+import { markTrackRecent, recordListening } from "@/features/stats";
 import { isWindowFocused } from "@/shared/hooks/useWindowFocus";
 
 const MAX_CONSECUTIVE_AUTO_SKIPS = 3;
@@ -283,6 +283,7 @@ class PlaybackTelemetryTracker {
           : snap?.artists || "Unknown Artist",
         coverUrl: snap?.coverUrl || "",
         listenedMs,
+        durationMs: snap?.durationMs || this.trackDurationMs || undefined,
         context: this.context,
         completed: this.completed,
       });
@@ -433,6 +434,7 @@ class PlayerEngine {
               state.currentTrack,
               state.playbackContext,
             );
+            markTrackRecent(state.currentTrack);
           } else {
             this.telemetry.flushCurrentTrack();
           }
@@ -625,7 +627,9 @@ class PlayerEngine {
     store.setQueue(finalQueue);
 
     const selectedTrack = finalQueue[finalIndex] ?? track;
+    const wasCurrent = store.currentTrack?.id === selectedTrack.id;
     store.setCurrentTrack(selectedTrack, finalIndex);
+    if (wasCurrent) markTrackRecent(selectedTrack);
     store.setPosition(0);
     store.setDuration(selectedTrack.durationMs ?? 0);
     store.setStatus("loading", null);

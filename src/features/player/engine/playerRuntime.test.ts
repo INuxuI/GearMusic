@@ -115,6 +115,51 @@ describe("PlayerRuntime — status must always match the real audio state", () =
   });
 });
 
+describe("PlayerRuntime — a cancelled load must not resume", () => {
+  beforeEach(() => {
+    usePlayerStore.setState({
+      status: "idle",
+      currentTrack: track,
+      queue: [track],
+      currentIndex: 0,
+      positionMs: 0,
+      durationMs: track.durationMs,
+      volume: 1,
+      error: null,
+    });
+    (playerRuntime as any).preloadingTrackId = null;
+    (playerRuntime as any).preloadingPromise = null;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    (playerRuntime as any).preloadingTrackId = null;
+    (playerRuntime as any).preloadingPromise = null;
+  });
+
+  it("does not set the store to loading when the load was cancelled while awaiting preload", async () => {
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+    let resolvePreload: () => void = () => {};
+    const preloading = new Promise<void>((resolve) => {
+      resolvePreload = resolve;
+    });
+    (playerRuntime as any).preloadingTrackId = track.id;
+    (playerRuntime as any).preloadingPromise = preloading;
+
+    const load = playerRuntime!.loadAndPlay(track);
+    await Promise.resolve();
+
+    playerRuntime!.cancelPendingLoad();
+    expect(usePlayerStore.getState().status).toBe("paused");
+
+    resolvePreload();
+    await load;
+
+    expect(usePlayerStore.getState().status).toBe("paused");
+    expect((playerRuntime as any).currentTrackId).toBeNull();
+  });
+});
+
 describe("PlayerRuntime — buffering hiccups don't flash the loading state", () => {
   beforeEach(() => {
     vi.useFakeTimers();

@@ -12,7 +12,6 @@ import { randomUuid } from "@/shared/utils/randomId";
 import { clientCatalog } from "./clientCatalog";
 import { getLocalImportHandler } from "./localImports";
 import type { Track } from "@/shared/contracts";
-import { telemetry } from "@/shared/telemetry";
 import type {
   PublicUser,
   UpdateProfileInput,
@@ -329,7 +328,6 @@ async function executeRequest<T>(
       throw err;
     }
     const durationMs = Math.round(performance.now() - startTime);
-    telemetry.trackNetwork(method, path, 0, durationMs, requestId);
     if (isConnectivityFailure(err) && !isPlaybackPath(path)) {
       recordConnectivityFailure({
         method,
@@ -369,8 +367,6 @@ async function executeRequest<T>(
     }
 
     if (!nextToken) {
-      const durationMs = Math.round(performance.now() - startTime);
-      telemetry.trackNetwork(method, path, res.status, durationMs, requestId);
       const body = (await res.json().catch(() => ({}))) as Record<
         string,
         unknown
@@ -408,7 +404,6 @@ async function executeRequest<T>(
       }
     } catch (err) {
       const durationMs = Math.round(performance.now() - startTime);
-      telemetry.trackNetwork(method, path, 0, durationMs, requestId);
       if (isConnectivityFailure(err) && !isPlaybackPath(path)) {
         recordConnectivityFailure({
           method,
@@ -433,8 +428,6 @@ async function executeRequest<T>(
     );
   }
 
-  const durationMs = Math.round(performance.now() - startTime);
-  telemetry.trackNetwork(method, path, res.status, durationMs, requestId);
   onResponse?.(res);
   if (res.status === 304) return undefined as unknown as T;
 
@@ -471,7 +464,7 @@ async function executeRequest<T>(
         path: stripQuery(path),
         status: res.status,
         ...(apiErr.code ? { code: apiErr.code } : {}),
-        latencyMs: durationMs,
+        latencyMs: Math.round(performance.now() - startTime),
       });
     }
     throw apiErr;

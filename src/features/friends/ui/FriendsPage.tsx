@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Music2Fill,
@@ -31,10 +31,16 @@ type PlayTrack = (title: string, artist: string, coverUrl?: string) => void;
 type OpenPinned = (item: PinnedItem) => void;
 
 const DOT_CLASS: Record<Presence, string> = {
-  playing: "bg-emerald-400",
+  playing: "bg-[#41e08b] shadow-[0_0_0_3px_rgba(65,224,139,0.16)]",
   paused: "bg-amber-400",
   offline: "bg-zinc-500/60",
 };
+
+const GLASS_HERO =
+  "relative overflow-hidden rounded-panel border border-border-alpha-14 bg-bg-glass shadow-[0_1px_0_rgba(255,255,255,0.08)_inset,0_22px_54px_rgba(0,0,0,0.4)] backdrop-blur-[26px] backdrop-saturate-[1.35]";
+
+const GLASS_PANEL =
+  "rounded-[18px] border border-border-alpha-14 bg-bg-glass shadow-[0_1px_0_rgba(255,255,255,0.05)_inset] backdrop-blur-[26px] backdrop-saturate-[1.35]";
 
 function presenceOf(status?: ListeningStatus): Presence {
   if (!status) return "offline";
@@ -64,26 +70,14 @@ function Cover({
   );
 }
 
-function LiveChip({ status, t }: { status?: ListeningStatus; t: Translate }) {
-  if (!status) {
-    return (
-      <span className="shrink-0 rounded-full bg-fill px-[9px] py-[4px] text-[10px] text-text-tertiary">
-        {t("friends.offline")}
-      </span>
-    );
-  }
-  if (status.is_playing) {
-    return (
-      <span className="flex shrink-0 items-center gap-[5px] rounded-full bg-emerald-500/15 px-[9px] py-[4px] text-[10px] font-[600] text-emerald-400">
-        <span className="h-[5px] w-[5px] animate-pulse rounded-full bg-emerald-400" />
-        {t("friends.listening")}
-      </span>
-    );
-  }
+function SectionHead({ title, icon }: { title: string; icon?: ReactNode }) {
   return (
-    <span className="shrink-0 rounded-full bg-fill px-[9px] py-[4px] text-[10px] text-text-tertiary">
-      {t("social.paused")}
-    </span>
+    <div className="flex h-[28px] shrink-0 items-center justify-between gap-[12px] px-[2px]">
+      <h3 className="m-0 flex items-center gap-[6px] text-[17px] font-semibold tracking-[-0.015em] text-text-primary">
+        {icon}
+        {title}
+      </h3>
+    </div>
   );
 }
 
@@ -98,9 +92,9 @@ function PinnedGrid({
 }) {
   if (pinned.length === 0) {
     return (
-      <div className="flex h-[140px] flex-col items-center justify-center gap-[5px] rounded-[12px] border border-dashed border-border-primary bg-fill/30 text-text-tertiary">
+      <div className="flex h-[96px] flex-col items-center justify-center gap-[5px] rounded-[12px] border border-dashed border-border-alpha-14 bg-fill/25 text-text-tertiary">
         <PinFill size={16} />
-        <span className="text-[10px]">{t("social.pinEmpty")}</span>
+        <span className="text-[11.5px]">{t("social.pinEmpty")}</span>
       </div>
     );
   }
@@ -114,7 +108,7 @@ function PinnedGrid({
           type="button"
           onClick={() => onOpen(item)}
           aria-label={item.title}
-          className="group relative h-[150px] cursor-pointer overflow-hidden rounded-[12px] border-0 bg-fill-hover p-0 text-left"
+          className="group relative h-[140px] cursor-pointer overflow-hidden rounded-[12px] border-0 bg-fill-hover p-0 text-left shadow-[0_10px_24px_rgba(0,0,0,0.34),0_0_0_1px_rgba(255,255,255,0.06)]"
         >
           {item.coverUrl ? (
             <img
@@ -127,16 +121,16 @@ function PinnedGrid({
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 p-[10px]">
-            <p className="m-0 truncate text-[12px] font-[700] text-white">
+            <p className="m-0 truncate text-[13px] font-semibold text-white">
               {item.title}
             </p>
             {item.subtitle ? (
-              <p className="m-0 truncate text-[10px] text-white/70">
+              <p className="m-0 truncate text-[11px] text-white/70">
                 {item.subtitle}
               </p>
             ) : null}
           </div>
-          <span className="absolute right-[8px] top-[8px] flex h-[26px] w-[26px] items-center justify-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100">
+          <span className="absolute right-[8px] top-[8px] flex h-[28px] w-[28px] items-center justify-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100">
             <PlayIcon />
           </span>
         </button>
@@ -162,17 +156,22 @@ function PlayIcon({ size = 12 }: { size?: number }) {
 function FriendDetail({
   friend,
   status,
+  backdropUrl,
   onPlayTrack,
   onOpenPinned,
   t,
 }: {
   friend: FriendOverview;
   status?: ListeningStatus;
+  backdropUrl?: string;
   onPlayTrack: PlayTrack;
   onOpenPinned: OpenPinned;
   t: Translate;
 }) {
   const { profile, stats } = friend;
+  const presence = presenceOf(status);
+  const displayName = profile.display_name || profile.username;
+  const initial = (displayName || "?").slice(0, 1).toUpperCase();
   const tracks = useMemo(
     () =>
       Object.values(stats?.tracks ?? {})
@@ -193,154 +192,197 @@ function FriendDetail({
   const maxArtistPlays = artists[0]?.[1] ?? 1;
 
   return (
-    <article className="flex flex-col gap-[16px] rounded-panel bg-fill p-[18px] backdrop-blur-md">
-      <header className="flex items-center gap-[12px]">
-        <div className="flex h-[54px] w-[54px] shrink-0 items-center justify-center overflow-hidden rounded-[14px] bg-fill-hover text-[18px] font-[700] text-text-secondary">
-          {profile.avatar_url ? (
-            <img
-              src={profile.avatar_url}
-              alt=""
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            (profile.display_name || profile.username || "?")
-              .slice(0, 1)
-              .toUpperCase()
-          )}
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="m-0 truncate text-[17px] font-[700] text-text-primary">
-            {profile.display_name || profile.username}
-          </p>
-          <p className="m-0 truncate text-[11px] text-text-tertiary">
-            @{profile.username}
-          </p>
-        </div>
-        <LiveChip status={status} t={t} />
-      </header>
-
-      {status?.track_title ? (
-        <button
-          type="button"
-          onClick={() =>
-            onPlayTrack(
-              status.track_title,
-              status.track_artist,
-              status.track_cover,
-            )
-          }
-          className="flex w-full cursor-pointer items-center gap-[10px] rounded-[12px] border-0 bg-fill px-[10px] py-[8px] text-left transition-colors hover:bg-fill-hover"
-        >
-          <Cover src={status.track_cover} size={40} />
-          <div className="min-w-0 flex-1">
-            <p className="m-0 truncate text-[12px] font-[600] text-text-primary">
-              {status.track_title}
-            </p>
-            <p className="m-0 truncate text-[10px] text-text-tertiary">
-              {status.track_artist}
-            </p>
+    <article className="flex min-w-0 flex-col gap-[14px]">
+      <section data-friend-hero className={`shrink-0 ${GLASS_HERO}`}>
+        {backdropUrl ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 scale-[1.08] bg-cover bg-center opacity-55 blur-[6px] saturate-[1.35]"
+            style={{
+              backgroundImage: `url("${backdropUrl.replace(/"/g, '\\"')}")`,
+              WebkitMaskImage:
+                "linear-gradient(to left, black 10%, rgba(0, 0, 0, 0.35) 62%, transparent 96%)",
+              maskImage:
+                "linear-gradient(to left, black 10%, rgba(0, 0, 0, 0.35) 62%, transparent 96%)",
+            }}
+          />
+        ) : null}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-bg-surface via-bg-surface/55 to-transparent"
+        />
+        <div className="relative z-[1] flex min-h-[136px] items-center gap-[18px] p-[12px] sm:px-[16px]">
+          <div className="relative flex h-[104px] w-[104px] shrink-0 items-center justify-center overflow-hidden rounded-[14px] bg-fill text-[34px] font-[650] text-text-secondary shadow-[0_16px_34px_rgba(0,0,0,0.5),0_0_0_1px_rgba(255,255,255,0.08)] sm:h-[124px] sm:w-[124px]">
+            {profile.avatar_url ? (
+              <img
+                src={profile.avatar_url}
+                alt=""
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              initial
+            )}
           </div>
-          {!status.is_playing ? (
-            <span className="shrink-0 rounded-full bg-fill-hover px-[8px] py-[3px] text-[9px] text-text-tertiary">
-              {t("social.paused")}
-            </span>
-          ) : null}
-        </button>
-      ) : null}
+          <div className="flex min-w-0 flex-1 flex-col">
+            <div className="flex items-center gap-[7px] text-[10.5px] font-semibold uppercase tracking-[0.1em] text-text-secondary">
+              <span
+                className={`h-[6px] w-[6px] shrink-0 rounded-full ${DOT_CLASS[presence]}`}
+              />
+              <span className="truncate">
+                {presence === "playing"
+                  ? t("friends.listening")
+                  : presence === "paused"
+                    ? t("social.paused")
+                    : t("friends.offline")}
+              </span>
+            </div>
+            <h2 className="m-0 mt-[6px] truncate text-[27px] font-[650] leading-[30px] tracking-[-0.025em] text-text-primary">
+              {displayName}
+            </h2>
+            <div className="mt-[3px] truncate text-[13px] text-text-secondary">
+              @{profile.username}
+            </div>
+          </div>
+        </div>
 
-      <section>
-        <p className="m-0 mb-[8px] flex items-center gap-[5px] text-[10px] font-[600] uppercase tracking-[0.08em] text-text-tertiary">
-          <PinFill size={11} />
-          {t("social.pinned")}
-        </p>
-        <PinnedGrid pinned={stats?.pinned ?? []} onOpen={onOpenPinned} t={t} />
+        {status?.track_title ? (
+          <div className="relative z-[1] px-[12px] pb-[12px] sm:px-[16px]">
+            <button
+              type="button"
+              onClick={() =>
+                onPlayTrack(
+                  status.track_title,
+                  status.track_artist,
+                  status.track_cover,
+                )
+              }
+              className="flex h-[48px] w-full cursor-pointer items-center gap-[10px] rounded-[12px] border border-border-alpha-14 bg-fill/70 px-[10px] text-left backdrop-blur-[18px] transition-colors duration-150 hover:bg-fill-hover"
+            >
+              <Cover src={status.track_cover} size={34} />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-[12.5px] font-medium text-text-primary">
+                  {status.track_title}
+                </span>
+                <span className="truncate text-[11px] text-text-tertiary">
+                  {status.track_artist}
+                </span>
+              </span>
+              {status.is_playing ? (
+                <span
+                  aria-hidden="true"
+                  className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-btn-primary-bg text-btn-primary-text shadow-[0_8px_18px_rgba(0,0,0,0.42)]"
+                >
+                  <PlayIcon size={11} />
+                </span>
+              ) : (
+                <span className="shrink-0 rounded-full border border-border-alpha-14 bg-fill px-[9px] py-[3px] text-[10px] font-medium text-text-tertiary">
+                  {t("social.paused")}
+                </span>
+              )}
+            </button>
+          </div>
+        ) : null}
       </section>
 
-      <div className="grid gap-[20px] md:grid-cols-2">
-        <section>
-          <p className="m-0 mb-[6px] text-[10px] font-[600] uppercase tracking-[0.08em] text-text-tertiary">
-            {t("social.topTracks")}
-          </p>
-          {tracks.length === 0 ? (
-            <p className="m-0 py-[8px] text-[11px] text-text-tertiary">
-              {t("social.noData")}
-            </p>
-          ) : (
-            <div className="flex flex-col">
-              {tracks.map((track, index) => (
-                <button
-                  key={track.title + track.artist}
-                  type="button"
-                  onClick={() =>
-                    onPlayTrack(track.title, track.artist, track.coverUrl)
-                  }
-                  className="group flex w-full cursor-pointer items-center gap-[9px] rounded-[8px] border-0 bg-transparent py-[4px] pl-[4px] pr-[6px] text-left transition-colors hover:bg-fill"
-                >
-                  <span className="w-[12px] shrink-0 text-[10px] text-text-tertiary group-hover:hidden">
-                    {index + 1}
-                  </span>
-                  <span className="hidden w-[12px] shrink-0 text-text-primary group-hover:block">
-                    <PlayIcon size={10} />
-                  </span>
-                  <Cover
-                    src={track.coverUrl}
-                    size={32}
-                    className="rounded-[7px]"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="m-0 truncate text-[11px] font-[500] text-text-primary">
-                      {track.title}
-                    </p>
-                    <p className="m-0 truncate text-[10px] text-text-tertiary">
-                      {track.artist}
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-[10px] text-text-tertiary">
-                    {track.plays}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
+      <section className="flex min-w-0 flex-col">
+        <SectionHead
+          title={t("social.pinned")}
+          icon={<PinFill size={14} className="text-text-tertiary" />}
+        />
+        <div className={`mt-[9px] p-[7px] ${GLASS_PANEL}`}>
+          <PinnedGrid
+            pinned={stats?.pinned ?? []}
+            onOpen={onOpenPinned}
+            t={t}
+          />
+        </div>
+      </section>
 
-        <section>
-          <p className="m-0 mb-[6px] text-[10px] font-[600] uppercase tracking-[0.08em] text-text-tertiary">
-            {t("social.topArtists")}
-          </p>
-          {artists.length === 0 ? (
-            <p className="m-0 py-[8px] text-[11px] text-text-tertiary">
-              {t("social.noData")}
-            </p>
-          ) : (
-            <div className="flex flex-col">
-              {artists.map(([name, plays], index) => (
-                <div
-                  key={name}
-                  className="relative flex items-center gap-[9px] overflow-hidden rounded-[6px] px-[6px] py-[5px]"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-y-[2px] left-0 rounded-[6px] bg-fill"
-                    style={{
-                      width: `${Math.max(12, (plays / maxArtistPlays) * 100)}%`,
-                    }}
-                  />
-                  <span className="relative w-[12px] shrink-0 text-[10px] text-text-tertiary">
-                    {index + 1}
-                  </span>
-                  <span className="relative min-w-0 flex-1 truncate text-[11px] font-[500] text-text-primary">
-                    {name}
-                  </span>
-                  <span className="relative shrink-0 text-[10px] text-text-tertiary">
-                    {plays}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
+      <section className="grid grid-cols-1 gap-[16px] xl:grid-cols-[1.52fr_1fr]">
+        <div className="flex min-w-0 flex-col">
+          <SectionHead title={t("social.topTracks")} />
+          <div className={`mt-[9px] flex-1 p-[7px] ${GLASS_PANEL}`}>
+            {tracks.length === 0 ? (
+              <p className="m-0 flex min-h-[132px] items-center justify-center px-[12px] text-center text-[12.5px] text-text-tertiary">
+                {t("social.noData")}
+              </p>
+            ) : (
+              <div className="flex flex-col">
+                {tracks.map((track, index) => (
+                  <button
+                    key={track.title + track.artist}
+                    type="button"
+                    onClick={() =>
+                      onPlayTrack(track.title, track.artist, track.coverUrl)
+                    }
+                    className="group flex h-[44px] w-full cursor-pointer items-center gap-[11px] rounded-[12px] border-0 bg-transparent pl-[8px] pr-[10px] text-left transition-colors duration-150 hover:bg-fill"
+                  >
+                    <span className="w-[20px] shrink-0 text-center text-[12px] font-semibold tabular-nums text-text-tertiary group-hover:hidden">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <span className="hidden w-[20px] shrink-0 items-center justify-center text-text-primary group-hover:flex">
+                      <PlayIcon size={11} />
+                    </span>
+                    <Cover
+                      src={track.coverUrl}
+                      size={36}
+                      className="shadow-[0_3px_10px_rgba(0,0,0,0.35)]"
+                    />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-[13px] font-medium text-text-primary">
+                        {track.title}
+                      </span>
+                      <span className="truncate text-[11.5px] text-text-tertiary">
+                        {track.artist}
+                      </span>
+                    </span>
+                    <span className="shrink-0 whitespace-nowrap text-[11.5px] tabular-nums text-text-tertiary">
+                      {t("common.plays", { count: track.plays })}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="flex min-w-0 flex-col">
+          <SectionHead title={t("social.topArtists")} />
+          <div className={`mt-[9px] flex-1 p-[7px] ${GLASS_PANEL}`}>
+            {artists.length === 0 ? (
+              <p className="m-0 flex min-h-[132px] items-center justify-center px-[12px] text-center text-[12.5px] text-text-tertiary">
+                {t("social.noData")}
+              </p>
+            ) : (
+              <div className="flex flex-col">
+                {artists.map(([name, plays], index) => (
+                  <div
+                    key={name}
+                    className="relative flex h-[44px] items-center gap-[11px] overflow-hidden rounded-[12px] px-[10px]"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-y-[6px] left-0 rounded-[8px] bg-fill"
+                      style={{
+                        width: `${Math.max(12, (plays / maxArtistPlays) * 100)}%`,
+                      }}
+                    />
+                    <span className="relative w-[20px] shrink-0 text-center text-[12px] font-semibold tabular-nums text-text-tertiary">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <span className="relative min-w-0 flex-1 truncate text-[13px] font-medium text-text-primary">
+                      {name}
+                    </span>
+                    <span className="relative shrink-0 whitespace-nowrap text-[11.5px] tabular-nums text-text-tertiary">
+                      {t("common.plays", { count: plays })}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
     </article>
   );
 }
@@ -362,43 +404,49 @@ function FriendsRail({
 }) {
   return (
     <aside className="order-first lg:order-none lg:sticky lg:top-[10px]">
-      <div className="flex flex-col gap-[4px] rounded-panel bg-fill p-[8px] backdrop-blur-md">
-        <div className="flex items-center justify-between gap-[6px] px-[6px] py-[4px]">
+      <div
+        className={`flex flex-col gap-[2px] p-[7px] ${GLASS_PANEL} shadow-[0_1px_0_rgba(255,255,255,0.05)_inset,0_18px_44px_rgba(0,0,0,0.32)]`}
+      >
+        <div className="flex h-[34px] items-center justify-between gap-[6px] px-[8px]">
           <div className="flex min-w-0 items-center gap-[6px]">
-            <p className="m-0 truncate text-[10px] font-[600] uppercase tracking-[0.08em] text-text-tertiary">
+            <span className="truncate text-[10.5px] font-semibold uppercase tracking-[0.09em] text-text-tertiary">
               {t("friends.listTitle")}
-            </p>
-            <span className="shrink-0 rounded-full bg-fill-hover px-[7px] py-[1px] text-[9px] text-text-secondary">
+            </span>
+            <span className="shrink-0 rounded-full border border-border-alpha-14 bg-fill px-[7px] py-[1px] text-[10px] font-medium tabular-nums text-text-secondary">
               {friends.length}
             </span>
           </div>
           <button
             type="button"
             onClick={onOpenSettings}
-            aria-label={t("friends.manage")}
-            title={t("friends.manage")}
-            className="flex h-[22px] w-[22px] shrink-0 cursor-pointer items-center justify-center rounded-[7px] border-0 bg-transparent p-0 text-text-tertiary transition-colors hover:bg-fill-hover hover:text-text-primary"
+            aria-label={t("social.addFriend")}
+            title={t("social.addFriend")}
+            className="flex h-[24px] w-[24px] shrink-0 cursor-pointer items-center justify-center rounded-[8px] border-0 bg-transparent p-0 text-text-tertiary transition-colors hover:bg-fill-hover hover:text-text-primary"
           >
-            <Settings4Line size={13} />
+            <UserAddLine size={14} />
           </button>
         </div>
-        <div className="flex max-h-[calc(100vh-260px)] flex-col gap-[2px] overflow-y-auto">
+        <div className="flex max-h-[calc(100vh-260px)] flex-col overflow-y-auto">
           {friends.map((friend) => {
             const status = statuses.find(
               (entry) => entry.user_id === friend.profile.id,
             );
             const presence = presenceOf(status);
             const selected = friend.profile.id === selectedId;
+            const name =
+              friend.profile.display_name || friend.profile.username;
             return (
               <button
                 key={friend.profile.id}
                 type="button"
                 onClick={() => onSelect(friend.profile.id)}
-                className={`flex cursor-pointer items-center gap-[9px] rounded-[10px] border-0 px-[6px] py-[6px] text-left transition-colors ${
-                  selected ? "bg-fill-strong" : "bg-transparent hover:bg-fill"
+                className={`flex h-[44px] cursor-pointer items-center gap-[10px] rounded-[12px] border-0 px-[8px] text-left transition-colors duration-150 ${
+                  selected
+                    ? "bg-fill-strong shadow-[0_1px_0_rgba(255,255,255,0.08)_inset]"
+                    : "bg-transparent hover:bg-fill"
                 }`}
               >
-                <div className="flex h-[34px] w-[34px] shrink-0 items-center justify-center overflow-hidden rounded-[9px] bg-fill-hover text-[12px] font-[700] text-text-secondary">
+                <div className="flex h-[34px] w-[34px] shrink-0 items-center justify-center overflow-hidden rounded-[9px] bg-fill-hover text-[12px] font-[650] text-text-secondary">
                   {friend.profile.avatar_url ? (
                     <img
                       src={friend.profile.avatar_url}
@@ -406,27 +454,21 @@ function FriendsRail({
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    (
-                      friend.profile.display_name ||
-                      friend.profile.username ||
-                      "?"
-                    )
-                      .slice(0, 1)
-                      .toUpperCase()
+                    (name || "?").slice(0, 1).toUpperCase()
                   )}
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="m-0 flex items-center gap-[5px] truncate text-[11px] font-[600] text-text-primary">
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="flex items-center gap-[6px] truncate text-[13px] font-medium text-text-primary">
                     <span
                       aria-hidden="true"
                       className={`h-[6px] w-[6px] shrink-0 rounded-full ${DOT_CLASS[presence]}`}
                     />
-                    {friend.profile.display_name || friend.profile.username}
-                  </p>
-                  <p className="m-0 flex items-center gap-[3px] truncate text-[9px] text-text-tertiary">
+                    <span className="truncate">{name}</span>
+                  </span>
+                  <span className="flex items-center gap-[4px] truncate text-[11px] text-text-tertiary">
                     {status?.track_title ? (
                       <>
-                        <Music2Fill size={8} className="shrink-0" />
+                        <Music2Fill size={9} className="shrink-0" />
                         <span className="truncate">{status.track_title}</span>
                       </>
                     ) : presence === "offline" ? (
@@ -434,8 +476,8 @@ function FriendsRail({
                     ) : (
                       t("friends.online")
                     )}
-                  </p>
-                </div>
+                  </span>
+                </span>
               </button>
             );
           })}
@@ -454,6 +496,9 @@ export default function FriendsPage() {
   const { toast } = useToast();
   const navigate = useNavigate();
   const [selectedId, setSelectedId] = useState<string>();
+  const isMobile =
+    typeof document !== "undefined" &&
+    document.documentElement.classList.contains("mobile-mode");
 
   const playTrack = useCallback<PlayTrack>(
     (title, artist, coverUrl) => {
@@ -519,82 +564,117 @@ export default function FriendsPage() {
     selected?.stats?.pinned[0]?.coverUrl ??
     selectedStatus?.track_cover;
   usePageBackdrop(backdrop, { blur: 56, dim: 0.22 });
+  const listeningCount = statuses.filter((status) => status.is_playing).length;
 
   return (
-    <div className="relative h-full w-full overflow-y-auto overflow-x-hidden bg-transparent pt-[10px] pb-(--page-inset-bottom)">
-      <div className="flex flex-wrap items-end justify-between gap-[10px] px-[24px] pt-[14px]">
-        <div>
-          <h1 className="m-0 flex items-center gap-[8px] text-title font-[700] text-text-primary">
-            <Group2Fill size={20} className="text-text-secondary" />
-            {t("friends.title")}
-          </h1>
-          <p className="m-0 mt-[3px] text-body text-text-secondary">
-            {friends.length > 0
-              ? t(
-                  friends.length === 1
-                    ? "friends.countOne"
-                    : "friends.countMany",
-                  { n: friends.length },
-                )
-              : t("friends.subtitle")}
-          </p>
+    <div
+      data-friends-page
+      className={`relative h-full w-full overflow-x-hidden overflow-y-auto bg-transparent pb-(--page-inset-bottom) ${
+        isMobile ? "pt-[10px]" : "pt-[50px]"
+      }`}
+    >
+      <div className="relative z-1 flex w-full flex-col px-[12px] pb-[22px] sm:px-[26px]">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-[16px]">
+          <div className="min-w-0">
+            <h1 className="m-0 text-[29px] font-[650] leading-[34px] tracking-[-0.028em] text-text-primary">
+              {t("friends.title")}
+            </h1>
+            <p className="m-0 mt-[2px] text-[13px] text-text-tertiary">
+              {friends.length > 0
+                ? t(
+                    friends.length === 1
+                      ? "friends.countOne"
+                      : "friends.countMany",
+                    { n: friends.length },
+                  )
+                : t("friends.subtitle")}
+            </p>
+          </div>
+          {user && friends.length > 0 ? (
+            <div className="flex shrink-0 items-center gap-[8px]">
+              {listeningCount > 0 ? (
+                <span className="inline-flex h-[30px] items-center gap-[7px] whitespace-nowrap rounded-full border border-border-alpha-14 bg-fill px-[11px] text-[11.5px] font-medium text-text-secondary backdrop-blur-[18px]">
+                  <span className="h-[6px] w-[6px] shrink-0 rounded-full bg-[#41e08b] shadow-[0_0_0_3px_rgba(65,224,139,0.16)]" />
+                  <span>
+                    {listeningCount} {t("friends.listening")}
+                  </span>
+                </span>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => openSettings("Social")}
+                className="inline-flex h-[30px] cursor-pointer items-center gap-[6px] whitespace-nowrap rounded-full border border-border-alpha-14 bg-fill px-[11px] text-[11.5px] font-medium text-text-secondary backdrop-blur-[18px] transition-colors duration-150 hover:bg-fill-hover hover:text-text-primary"
+              >
+                <Settings4Line size={13} className="shrink-0 opacity-75" />
+                <span>{t("friends.manage")}</span>
+              </button>
+            </div>
+          ) : null}
         </div>
-      </div>
 
-      <div className="px-[24px] pt-[16px]">
-        {!user ? (
-          <div className="flex min-h-[40vh] flex-col items-center justify-center gap-[6px] text-center">
-            <Group2Fill size={26} className="text-text-tertiary" />
-            <p className="m-0 text-[13px] font-[600] text-text-primary">
-              {t("friends.localTitle")}
-            </p>
-            <p className="m-0 max-w-[340px] text-[11px] text-text-tertiary">
-              {t("friends.localHint")}
-            </p>
-          </div>
-        ) : loading ? (
-          <div className="grid items-start gap-[14px] lg:grid-cols-[minmax(0,1fr)_248px]">
-            <div className="h-[520px] animate-pulse rounded-panel bg-fill-subtle" />
-            <div className="h-[220px] animate-pulse rounded-panel bg-fill-subtle" />
-          </div>
-        ) : friends.length === 0 ? (
-          <div className="flex min-h-[40vh] flex-col items-center justify-center gap-[6px] text-center">
-            <UserAddLine size={26} className="text-text-tertiary" />
-            <p className="m-0 text-[13px] font-[600] text-text-primary">
-              {t("friends.empty")}
-            </p>
-            <p className="m-0 max-w-[340px] text-[11px] text-text-tertiary">
-              {t("friends.emptyHint")}
-            </p>
-            <button
-              type="button"
-              onClick={() => openSettings("Social")}
-              className="mt-[6px] h-[28px] cursor-pointer rounded-[8px] border-0 bg-fill-hover px-[12px] text-[11px] text-text-secondary hover:text-text-primary"
+        <div className="mt-[10px]">
+          {!user ? (
+            <div
+              className={`flex min-h-[280px] flex-col items-center justify-center gap-[6px] p-[24px] text-center ${GLASS_HERO}`}
             >
-              {t("friends.openSocial")}
-            </button>
-          </div>
-        ) : (
-          <div className="grid items-start gap-[14px] lg:grid-cols-[minmax(0,1fr)_248px]">
-            {selected ? (
-              <FriendDetail
-                friend={selected}
-                status={selectedStatus}
-                onPlayTrack={playTrack}
-                onOpenPinned={openPinned}
+              <Group2Fill size={26} className="text-text-tertiary" />
+              <p className="m-0 text-[14px] font-semibold text-text-primary">
+                {t("friends.localTitle")}
+              </p>
+              <p className="m-0 max-w-[360px] text-[12px] text-text-tertiary">
+                {t("friends.localHint")}
+              </p>
+            </div>
+          ) : loading ? (
+            <div className="grid items-start gap-[16px] lg:grid-cols-[minmax(0,1fr)_248px]">
+              <div className="flex flex-col gap-[14px]">
+                <div className="h-[210px] animate-pulse rounded-panel border border-border-alpha-14 bg-bg-glass" />
+                <div className="h-[180px] animate-pulse rounded-[18px] border border-border-alpha-14 bg-bg-glass" />
+              </div>
+              <div className="order-first h-[280px] animate-pulse rounded-panel border border-border-alpha-14 bg-bg-glass lg:order-none" />
+            </div>
+          ) : friends.length === 0 ? (
+            <div
+              className={`flex min-h-[280px] flex-col items-center justify-center gap-[6px] p-[24px] text-center ${GLASS_HERO}`}
+            >
+              <UserAddLine size={26} className="text-text-tertiary" />
+              <p className="m-0 text-[14px] font-semibold text-text-primary">
+                {t("friends.empty")}
+              </p>
+              <p className="m-0 max-w-[360px] text-[12px] text-text-tertiary">
+                {t("friends.emptyHint")}
+              </p>
+              <button
+                type="button"
+                onClick={() => openSettings("Social")}
+                className="mt-[6px] inline-flex h-[34px] cursor-pointer items-center rounded-full border-0 bg-btn-primary-bg px-[15px] text-[12.5px] font-semibold text-btn-primary-text shadow-[0_8px_22px_rgba(0,0,0,0.32)] transition-transform duration-150 hover:-translate-y-px active:scale-[0.97]"
+              >
+                {t("friends.openSocial")}
+              </button>
+            </div>
+          ) : (
+            <div className="grid items-start gap-[16px] lg:grid-cols-[minmax(0,1fr)_248px]">
+              {selected ? (
+                <FriendDetail
+                  friend={selected}
+                  status={selectedStatus}
+                  backdropUrl={backdrop}
+                  onPlayTrack={playTrack}
+                  onOpenPinned={openPinned}
+                  t={t}
+                />
+              ) : null}
+              <FriendsRail
+                friends={friends}
+                statuses={statuses}
+                selectedId={selected?.profile.id}
+                onSelect={setSelectedId}
+                onOpenSettings={() => openSettings("Social")}
                 t={t}
               />
-            ) : null}
-            <FriendsRail
-              friends={friends}
-              statuses={statuses}
-              selectedId={selected?.profile.id}
-              onSelect={setSelectedId}
-              onOpenSettings={() => openSettings("Social")}
-              t={t}
-            />
-          </div>
-        )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

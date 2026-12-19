@@ -49,4 +49,14 @@ Get the latest Windows installer from [GitHub Releases](https://github.com/INuxu
 - [Privacy](./docs/PRIVACY.md) — what the app sends off your device.
 - [Storage](./docs/STORAGE.md) — where your data lives and what clearing the cache removes.
 
+## Building from source
+
+Requirements: Node 22, pnpm 12.18.0 and a stable Rust toolchain on Windows.
+
+The `signer/` crate (request signing) is intentionally not published in this
+repository. A public checkout therefore cannot build `src-tauri/` until that
+crate is present next to `src-tauri/`; CI injects it from the
+`SIGNER_ARCHIVE_B64` repository secret. See [RELEASING.md](./docs/RELEASING.md)
+for the archive format and the known limits of the embedded signing key.
+
 ---

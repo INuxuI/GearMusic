@@ -1,7 +1,7 @@
 import {
-  isWindowVisible,
-  onWindowVisibilityChange,
-} from "@/shared/utils/windowVisibility";
+  isWindowFocused,
+  onWindowFocusChange,
+} from "@/shared/hooks/useWindowFocus";
 
 export type FrameDemand = "animate" | "poll" | "idle";
 export type FrameTick = (now: number, elapsedMs: number) => FrameDemand;
@@ -12,12 +12,20 @@ export class FrameLoop {
   private rafId: number | null = null;
   private pollId: number | null = null;
   private lastFrame = 0;
-  private readonly stopWatchingVisibility: () => void;
+  private readonly stopWatchingFocus: () => void;
 
   constructor(private readonly tick: FrameTick) {
-    this.stopWatchingVisibility = onWindowVisibilityChange((visible) => {
-      if (visible) this.poke();
+    this.stopWatchingFocus = onWindowFocusChange((focused) => {
+      if (focused) this.poke();
+      else this.cancel();
     });
+  }
+
+  private cancel() {
+    if (this.rafId !== null) cancelAnimationFrame(this.rafId);
+    if (this.pollId !== null) window.clearTimeout(this.pollId);
+    this.rafId = null;
+    this.pollId = null;
   }
 
   poke() {
@@ -30,16 +38,14 @@ export class FrameLoop {
   }
 
   dispose() {
-    if (this.rafId !== null) cancelAnimationFrame(this.rafId);
-    if (this.pollId !== null) window.clearTimeout(this.pollId);
-    this.rafId = null;
-    this.pollId = null;
-    this.stopWatchingVisibility();
+    this.cancel();
+    this.stopWatchingFocus();
   }
 
   private readonly onFrame = (now: number) => {
     this.rafId = null;
-    if (!isWindowVisible()) return;
+    // Focus is rechecked here because poke() callers can run while inactive.
+    if (!isWindowFocused()) return;
     const elapsed =
       this.lastFrame === 0 ? 16 : Math.min(100, now - this.lastFrame);
     this.lastFrame = now;

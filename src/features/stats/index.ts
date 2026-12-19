@@ -1,6 +1,7 @@
 export {
   useListeningStatsStore,
   recordListening,
+  markTrackRecent,
   type ListeningEvent,
   type PlaylistListeningStat,
   type TrackListeningStat,

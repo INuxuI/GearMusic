@@ -7,6 +7,7 @@ import { playerRuntime } from "@/features/player/engine/playerRuntime";
 import { usePlayerStore } from "@/features/player/store/playerStore";
 import { useLocalProfile } from "@/features/profile/store/localProfileStore";
 import { connectToRoom, disconnectFromRoom, publishToRoom } from "./roomClient";
+import { activeListeners, hostTimedOut, upsertListener } from "./presence";
 import { getRoomState, useListenTogetherStore } from "./store";
 import type { RoomStateMessage } from "./types";
 
@@ -18,6 +19,8 @@ export function useRoomSync(): void {
   const permissions = useListenTogetherStore((state) => state.permissions);
   const applying = useRef(false);
   const lastHostTrackId = useRef<string | null>(null);
+  const listenerSeen = useRef(new Map<string, number>());
+  const listenerSeenCode = useRef("");
 
   // Windows taskbar thumbnail controls must reflect guest permissions.
   useEffect(() => {
@@ -45,9 +48,14 @@ export function useRoomSync(): void {
 
     const room = getRoomState();
     const clientId = room.clientId;
+    if (listenerSeenCode.current !== code) {
+      listenerSeen.current = new Map();
+      listenerSeenCode.current = code;
+    }
 
     const hello = () =>
       publishToRoom(code, { type: "hello", from: clientId, name });
+    let lastHostStateAt: number | null = null;
 
     connectToRoom(code, clientId, async (message) => {
       const current = getRoomState();
@@ -56,22 +64,31 @@ export function useRoomSync(): void {
       if (message.type === "hello") {
         if (message.from === clientId) return;
         if (current.role === "host") {
-          const exists = current.listeners.some((l) => l.id === message.from);
-          if (!exists)
-            current.setListeners([
-              ...current.listeners,
-              { id: message.from, name: message.name || "Invité" },
-            ]);
+          listenerSeen.current.set(message.from, Date.now());
+          const listenerName =
+            typeof message.name === "string" && message.name.trim()
+              ? message.name.trim()
+              : "Invité";
+          const next = upsertListener(current.listeners, {
+            id: message.from,
+            name: listenerName,
+          });
+          if (next !== current.listeners) current.setListeners(next);
         }
         return;
       }
 
       if (message.type === "state") {
         if (current.role !== "guest" || message.from === clientId) return;
+        lastHostStateAt = Date.now();
         applying.current = true;
+        const hostTrack =
+          message.track && typeof message.track.id === "string"
+            ? message.track
+            : null;
 
         try {
-          const hostTrackId = message.track?.id ?? null;
+          const hostTrackId = hostTrack?.id ?? null;
           // Only load when the HOST changes track. Comparing with the local
           // track caused a reload every 2 s on canonicalised / versioned IDs.
           if (hostTrackId === null) {
@@ -82,15 +99,15 @@ export function useRoomSync(): void {
             if (local.currentTrack || local.queue.length > 0) {
               await playerEngine.stopAndClear();
             }
-          } else if (message.track && hostTrackId !== lastHostTrackId.current) {
+          } else if (hostTrack && hostTrackId !== lastHostTrackId.current) {
             lastHostTrackId.current = hostTrackId;
             setRoomSyncPlayback(true);
             try {
               await playerEngine.playTrack(
-                message.track,
-                [message.track],
+                hostTrack,
+                [hostTrack],
                 "Listen together",
-                message.track.coverUrl,
+                hostTrack.coverUrl,
               );
             } finally {
               setRoomSyncPlayback(false);
@@ -131,15 +148,15 @@ export function useRoomSync(): void {
 
           // Keep the highlighted row aligned with the host's queue without
           // forcing a reload when the guest already has the right track.
-          if (message.track) {
-            const anchorId = now.currentTrack?.id ?? message.track.id;
+          if (hostTrack) {
+            const anchorId = now.currentTrack?.id ?? hostTrack.id;
             const index = now.queue.findIndex((track) => track.id === anchorId);
             if (index >= 0 && index !== now.currentIndex) {
               now.setCurrentTrack(now.currentTrack, index);
             }
           }
 
-          if (!message.track || now.status === "loading") return;
+          if (!hostTrack || now.status === "loading") return;
 
           const rate = now.playbackRate > 0 ? now.playbackRate : 1;
           const target =
@@ -166,17 +183,22 @@ export function useRoomSync(): void {
           applying.current = false;
         }
 
-        current.setPermissions(message.permissions);
-        current.setListeners(message.listeners);
+        if (message.permissions && typeof message.permissions === "object") {
+          current.setPermissions(message.permissions);
+        }
+        if (Array.isArray(message.listeners)) {
+          current.setListeners(message.listeners);
+        }
         current.setConnected(true);
-        current.setActivity(
-          message.track ? `Écoute : ${message.track.title}` : null,
-        );
+        current.setActivity(hostTrack ? `Écoute : ${hostTrack.title}` : null);
         return;
       }
 
       if (message.type === "action") {
         if (current.role !== "host" || message.from === clientId) return;
+        // Room membership is the trust boundary: actions from an id that
+        // never announced itself are ignored.
+        if (!current.listeners.some((l) => l.id === message.from)) return;
         const permissionKey =
           message.action === "togglePlay"
             ? "playPause"
@@ -219,16 +241,26 @@ export function useRoomSync(): void {
           );
         }
       }
-    }, hello);
+    }, hello, { host: role === "host" });
 
     hello();
     const helloTimer = window.setTimeout(hello, 800);
+    const helloInterval =
+      role === "guest" ? window.setInterval(hello, 10_000) : undefined;
 
     let publishTimer: number | undefined;
     const publishState = () => {
       const current = getRoomState();
       if (current.role !== "host") return;
       const player = usePlayerStore.getState();
+      const listeners = activeListeners(
+        current.listeners,
+        listenerSeen.current,
+        Date.now(),
+      );
+      if (listeners.length !== current.listeners.length) {
+        current.setListeners(listeners);
+      }
       const message: RoomStateMessage = {
         type: "state",
         from: current.clientId,
@@ -241,7 +273,7 @@ export function useRoomSync(): void {
         positionMs: player.positionMs,
         positionAt: Date.now(),
         permissions: current.permissions,
-        listeners: current.listeners,
+        listeners,
       };
       publishToRoom(code, message);
     };
@@ -267,14 +299,33 @@ export function useRoomSync(): void {
       publishState();
     }
 
-    const interval = window.setInterval(publishState, 2000);
-    const markConnected = window.setTimeout(
-      () => getRoomState().setConnected(true),
-      500,
+    const checkHost = () => {
+      if (!hostTimedOut(lastHostStateAt, Date.now())) return;
+      // The host left or crashed: do not keep playing as if the room were
+      // alive. A returning host resends its state and resyncs everything.
+      lastHostStateAt = null;
+      lastHostTrackId.current = null;
+      const current = getRoomState();
+      current.setConnected(false);
+      current.setActivity(null);
+      const local = usePlayerStore.getState();
+      if (local.currentTrack || local.queue.length > 0) {
+        void playerEngine.stopAndClear();
+      }
+    };
+
+    const interval = window.setInterval(
+      role === "guest" ? checkHost : publishState,
+      2000,
     );
+    const markConnected =
+      role === "host"
+        ? window.setTimeout(() => getRoomState().setConnected(true), 500)
+        : undefined;
 
     return () => {
       window.clearTimeout(helloTimer);
+      if (helloInterval !== undefined) window.clearInterval(helloInterval);
       window.clearTimeout(markConnected);
       window.clearInterval(interval);
       if (publishTimer) window.clearTimeout(publishTimer);

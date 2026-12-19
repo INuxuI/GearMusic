@@ -1,4 +1,4 @@
-import { sidebarNavItems } from "@/features/navigation/data/navigation";
+import { Settings4Line } from "@mingcute/react";
 import { useTranslation } from "@/languages";
 import { useModalStore } from "@/features/library/store/modalStore";
 import { Tooltip } from "@/shared/ui";
@@ -8,28 +8,21 @@ export function SidebarSettingsButton() {
   const { t } = useTranslation();
   const settingsOpen = useModalStore((state) => state.settingsOpen);
   const toggleSettings = useModalStore((state) => state.toggleSettings);
-
-  const settingsItem = sidebarNavItems.find((item) => item.id === "settings");
-  if (!settingsItem) return null;
-
-  const Icon = settingsItem.Icon;
-  const tooltipLabel = t("common.sidebar.settings") || settingsItem.label;
+  const label = t("common.sidebar.settings");
 
   return (
-    <Tooltip content={tooltipLabel} side="right" sideOffset={12}>
+    <Tooltip content={label} side="right" sideOffset={12}>
       <button
         type="button"
+        aria-label={label}
         aria-pressed={settingsOpen}
         onClick={toggleSettings}
-        className="group relative inline-flex items-center justify-center bg-transparent border-0 p-0 cursor-pointer active:scale-[0.96] transition-transform duration-100"
+        className={cn(
+          "gm-hide-rail grid h-[32px] w-[32px] shrink-0 cursor-pointer place-items-center rounded-[9px] border-0 bg-transparent p-0 transition-[background-color,color,transform] duration-150 active:scale-95 hover:bg-fill hover:text-text-primary",
+          settingsOpen ? "text-text-primary" : "text-text-tertiary",
+        )}
       >
-        <Icon
-          size={26}
-          className={cn(
-            "relative z-10 text-text-primary transition-opacity duration-150 ease-out",
-            settingsOpen ? "opacity-100" : "opacity-55 group-hover:opacity-90",
-          )}
-        />
+        <Settings4Line size={17} />
       </button>
     </Tooltip>
   );

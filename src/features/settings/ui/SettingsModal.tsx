@@ -2,9 +2,8 @@ import { useState, useMemo, useEffect } from "react";
 import { motion } from "framer-motion";
 import {
   CloseLine,
-  DiscordFill,
   KeyboardFill,
-  YoutubeFill,
+  LinkLine,
   ChartBarLine,
 } from "@mingcute/react";
 import {
@@ -14,9 +13,7 @@ import {
   Database,
   Widget5,
 } from "@solar-icons/react";
-import { SiApplemusic, SiSpotify } from "react-icons/si";
 import Dialog from "@/shared/ui/Dialog";
-import { DialogHeader } from "@/shared/ui";
 import { useScrollFade } from "@/shared/hooks";
 import {
   useTranslation,
@@ -31,11 +28,9 @@ import {
   StorageTab,
   AboutTab,
   OverlayTab,
-  DiscordTab,
-  YoutubeTab,
+  ConnectionsTab,
+  type ConnectionService,
   ListeningTab,
-  SpotifyTab,
-  AppleMusicTab,
 } from "./tabs";
 import { SettingsSidebar, type SettingsNavIconProps } from "./SettingsSidebar";
 import { SocialPanel } from "@/features/social";
@@ -46,10 +41,7 @@ type TabId =
   | "Playback"
   | "Shortcuts"
   | "Overlay"
-  | "Discord"
-  | "Youtube"
-  | "Spotify"
-  | "AppleMusic"
+  | "Connections"
   | "Appearance"
   | "Storage"
   | "Listening"
@@ -60,31 +52,59 @@ const TAB_ICONS: Record<TabId, React.ComponentType<SettingsNavIconProps>> = {
   Playback: Play,
   Shortcuts: KeyboardFill,
   Overlay: Widget5,
-  Discord: DiscordFill,
-  Youtube: YoutubeFill,
-  Spotify: SiSpotify,
-  AppleMusic: SiApplemusic,
+  Connections: LinkLine,
   Appearance: Palette,
   Storage: Database,
   Listening: ChartBarLine,
   About: InfoCircle,
 };
 
+// Older deep links target the per-service tabs that now live inside Connections.
+const LEGACY_INTEGRATION_TABS: Record<string, ConnectionService> = {
+  Discord: "Discord",
+  Youtube: "Youtube",
+  Spotify: "Spotify",
+  AppleMusic: "AppleMusic",
+};
+
+const CONNECTION_SERVICES: ConnectionService[] = [
+  "Youtube",
+  "Spotify",
+  "AppleMusic",
+  "Discord",
+];
+
+const CONNECTION_SEARCH_KEYS: Record<ConnectionService, string[]> = {
+  Youtube: ["settings.tabs.youtube", "settings.youtube.description"],
+  Spotify: ["settings.tabs.spotify", "settings.spotify.description"],
+  AppleMusic: ["settings.tabs.apple_music", "settings.apple_music.description"],
+  Discord: ["settings.tabs.discord", "settings.discord.description"],
+};
+
 type TabGroupKey = "player" | "interface" | "integrations" | "application";
 
 const TAB_GROUPS: { labelKey: TabGroupKey; ids: TabId[] }[] = [
-  { labelKey: "interface", ids: ["Social"] },
   { labelKey: "player", ids: ["Playback", "Shortcuts"] },
   { labelKey: "interface", ids: ["Appearance", "Overlay"] },
+  { labelKey: "integrations", ids: ["Connections"] },
   {
-    labelKey: "integrations",
-    ids: ["Youtube", "Spotify", "AppleMusic", "Discord"],
+    labelKey: "application",
+    ids: ["Social", "Storage", "Listening", "About"],
   },
-  { labelKey: "application", ids: ["Storage", "Listening", "About"] },
 ];
 
-const SETTING_ITEMS: { tabId: TabId; titleKey: string; descKey?: string }[] = [
+const SETTING_ITEMS: {
+  tabId: TabId;
+  titleKey: string;
+  descKey?: string;
+  service?: ConnectionService;
+}[] = [
   // Playback
+  {
+    tabId: "Playback",
+    titleKey: "settings.launch_at_login.title",
+    descKey: "settings.launch_at_login.description",
+  },
   {
     tabId: "Playback",
     titleKey: "settings.autoplay_similar.title",
@@ -177,86 +197,102 @@ const SETTING_ITEMS: { tabId: TabId; titleKey: string; descKey?: string }[] = [
 
   // Discord
   {
-    tabId: "Discord",
+    tabId: "Connections",
+    service: "Discord",
     titleKey: "settings.discord.enable.title",
     descKey: "settings.discord.enable.description",
   },
   {
-    tabId: "Discord",
+    tabId: "Connections",
+    service: "Discord",
     titleKey: "settings.discord.show_timeline.title",
     descKey: "settings.discord.show_timeline.description",
   },
   {
-    tabId: "Discord",
+    tabId: "Connections",
+    service: "Discord",
     titleKey: "settings.discord.show_artwork.title",
     descKey: "settings.discord.show_artwork.description",
   },
   {
-    tabId: "Discord",
+    tabId: "Connections",
+    service: "Discord",
     titleKey: "settings.discord.show_artist_image.title",
     descKey: "settings.discord.show_artist_image.description",
   },
   {
-    tabId: "Discord",
+    tabId: "Connections",
+    service: "Discord",
     titleKey: "settings.discord.show_paused.title",
     descKey: "settings.discord.show_paused.description",
   },
   {
-    tabId: "Discord",
+    tabId: "Connections",
+    service: "Discord",
     titleKey: "settings.discord.show_button.title",
     descKey: "settings.discord.show_button.description",
   },
   {
-    tabId: "Discord",
+    tabId: "Connections",
+    service: "Discord",
     titleKey: "settings.discord.show_download_button.title",
     descKey: "settings.discord.show_download_button.description",
   },
   {
-    tabId: "Youtube",
+    tabId: "Connections",
+    service: "Youtube",
     titleKey: "settings.youtube.account_playback.title",
     descKey: "settings.youtube.account_playback.description",
   },
   {
-    tabId: "Youtube",
+    tabId: "Connections",
+    service: "Youtube",
     titleKey: "settings.youtube.prompt_sign_in.title",
     descKey: "settings.youtube.prompt_sign_in.description",
   },
   {
-    tabId: "Youtube",
+    tabId: "Connections",
+    service: "Youtube",
     titleKey: "settings.youtube.sync_library.title",
     descKey: "settings.youtube.sync_library.description",
   },
   {
-    tabId: "Youtube",
+    tabId: "Connections",
+    service: "Youtube",
     titleKey: "settings.youtube.sign_out_with_gearmusic.title",
     descKey: "settings.youtube.sign_out_with_gearmusic.description",
   },
 
   // Spotify
   {
-    tabId: "Spotify",
+    tabId: "Connections",
+    service: "Spotify",
     titleKey: "settings.spotify.account_title",
     descKey: "settings.spotify.status_disconnected",
   },
   {
-    tabId: "Spotify",
+    tabId: "Connections",
+    service: "Spotify",
     titleKey: "settings.spotify.client_id_title",
     descKey: "settings.spotify.client_id_desc",
   },
   {
-    tabId: "Spotify",
+    tabId: "Connections",
+    service: "Spotify",
     titleKey: "settings.spotify.redirect_title",
     descKey: "settings.spotify.redirect_desc",
   },
 
   // Apple Music
   {
-    tabId: "AppleMusic",
+    tabId: "Connections",
+    service: "AppleMusic",
     titleKey: "settings.apple_music.account_title",
     descKey: "settings.apple_music.status_disconnected",
   },
   {
-    tabId: "AppleMusic",
+    tabId: "Connections",
+    service: "AppleMusic",
     titleKey: "settings.apple_music.import_title",
     descKey: "settings.apple_music.import_desc",
   },
@@ -334,6 +370,8 @@ export default function SettingsModal() {
   const close = useModalStore((state) => state.closeSettings);
 
   const [activeTab, setActiveTab] = useState<TabId>("Playback");
+  const [connectionService, setConnectionService] =
+    useState<ConnectionService>("Youtube");
   const [searchQuery, setSearchQuery] = useState("");
   const [localesReady, setLocalesReady] = useState(false);
 
@@ -355,6 +393,12 @@ export default function SettingsModal() {
 
   useEffect(() => {
     if (!open || !requestedTab) return;
+    const legacyService = LEGACY_INTEGRATION_TABS[requestedTab];
+    if (legacyService) {
+      setConnectionService(legacyService);
+      setActiveTab("Connections");
+      return;
+    }
     if (requestedTab in TAB_ICONS) {
       setActiveTab(requestedTab as TabId);
     }
@@ -379,10 +423,7 @@ export default function SettingsModal() {
     Playback: t("settings.tabs.playback"),
     Shortcuts: t("settings.tabs.shortcuts") || "Shortcuts",
     Overlay: t("settings.tabs.overlay") || "Overlay",
-    Discord: t("settings.tabs.discord") || "Discord RPC",
-    Youtube: t("settings.tabs.youtube") || "YouTube",
-    Spotify: t("settings.tabs.spotify") || "Spotify",
-    AppleMusic: t("settings.tabs.apple_music") || "Apple Music",
+    Connections: t("settings.tabs.connections") || "Connections",
     Appearance: t("settings.tabs.appearance"),
     Storage: t("settings.tabs.storage"),
     Listening: t("settings.tabs.listening"),
@@ -398,18 +439,9 @@ export default function SettingsModal() {
     Overlay:
       t("settings.overlay.description") ||
       "Desktop overlay behavior, position and lyrics display.",
-    Discord:
-      t("settings.discord.description") ||
-      "Show what you're listening to on Discord with artwork, artist badge and progress bar.",
-    Youtube:
-      t("settings.youtube.description") ||
-      "Sign in to your YouTube account to prevent playback errors.",
-    Spotify:
-      t("settings.spotify.description") ||
-      "Connect your Spotify account to see your playlists in the library.",
-    AppleMusic:
-      t("settings.apple_music.description") ||
-      "Connect your Apple Music account to see your playlists in the library.",
+    Connections:
+      t("settings.connections.description") ||
+      "YouTube, Spotify, Apple Music and Discord accounts.",
     Appearance: t("settings.theme.description"),
     Storage: t("settings.storage.description"),
     Listening: t("settings.listening.description"),
@@ -426,10 +458,7 @@ export default function SettingsModal() {
       Playback: "settings.tabs.playback",
       Shortcuts: "settings.tabs.shortcuts",
       Overlay: "settings.tabs.overlay",
-      Discord: "settings.tabs.discord",
-      Youtube: "settings.tabs.youtube",
-      Spotify: "settings.tabs.spotify",
-      AppleMusic: "settings.tabs.apple_music",
+      Connections: "settings.tabs.connections",
       Appearance: "settings.theme.title",
       Storage: "settings.tabs.storage",
       Listening: "settings.tabs.listening",
@@ -441,10 +470,7 @@ export default function SettingsModal() {
       Playback: "settings.playback.description",
       Shortcuts: "settings.shortcuts.description",
       Overlay: "settings.overlay.description",
-      Discord: "settings.discord.description",
-      Youtube: "settings.youtube.description",
-      Spotify: "settings.spotify.description",
-      AppleMusic: "settings.apple_music.description",
+      Connections: "settings.connections.description",
       Appearance: "settings.theme.description",
       Storage: "settings.storage.description",
       Listening: "settings.listening.description",
@@ -458,6 +484,15 @@ export default function SettingsModal() {
       ];
       if (texts.some((txt) => txt.toLowerCase().includes(query))) {
         set.add(tabId);
+      }
+    });
+
+    CONNECTION_SERVICES.forEach((service) => {
+      const texts = CONNECTION_SEARCH_KEYS[service].flatMap((key) =>
+        getTranslationsForAllLocales(key),
+      );
+      if (texts.some((txt) => txt.toLowerCase().includes(query))) {
+        set.add("Connections");
       }
     });
 
@@ -485,6 +520,34 @@ export default function SettingsModal() {
       return { ...group, ids };
     }).filter((group) => group.ids.length > 0);
   }, [matchingTabIds]);
+
+  // Typing a service name (or one of its settings) in the search opens
+  // Connections directly on that service.
+  const matchedConnectionService = useMemo<ConnectionService | null>(() => {
+    const query = searchQuery.toLowerCase().trim();
+    if (!query) return null;
+    const matches = (key: string) =>
+      getTranslationsForAllLocales(key).some((txt) =>
+        txt.toLowerCase().includes(query),
+      );
+    for (const service of CONNECTION_SERVICES) {
+      const tabHit = CONNECTION_SEARCH_KEYS[service].some(matches);
+      const itemHit = SETTING_ITEMS.some(
+        (item) =>
+          item.service === service &&
+          [item.titleKey, ...(item.descKey ? [item.descKey] : [])].some(matches),
+      );
+      if (tabHit || itemHit) return service;
+    }
+    return null;
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery, localesReady]);
+
+  useEffect(() => {
+    if (matchedConnectionService) {
+      setConnectionService(matchedConnectionService);
+    }
+  }, [matchedConnectionService]);
 
   useEffect(() => {
     if (!searchQuery.trim()) return;
@@ -524,16 +587,16 @@ export default function SettingsModal() {
       }
     >
       {isMobile ? (
-        <div className="flex shrink-0 gap-[6px] overflow-x-auto border-b border-border-primary px-[10px] py-[8px]">
+        <div className="flex shrink-0 gap-[6px] overflow-x-auto border-b border-border-alpha-14 px-[12px] py-[10px]">
           {TAB_GROUPS.flatMap((group) => group.ids).map((id) => (
             <button
               key={id}
               type="button"
               onClick={() => setActiveTab(id)}
-              className={`shrink-0 cursor-pointer whitespace-nowrap rounded-control border-0 px-[12px] py-[7px] text-[13px] font-[500] ${
+              className={`h-[30px] shrink-0 cursor-pointer whitespace-nowrap rounded-full border px-[11px] text-[11.5px] font-medium backdrop-blur-[18px] ${
                 activeTab === id
-                  ? "bg-fill-strong text-text-primary"
-                  : "bg-transparent text-text-tertiary"
+                  ? "border-border-alpha-14 bg-fill-strong text-text-primary"
+                  : "border-transparent bg-fill text-text-secondary"
               }`}
             >
               {tabLabels[id]}
@@ -554,21 +617,30 @@ export default function SettingsModal() {
       )}
 
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <DialogHeader
-          className="shrink-0 px-[20px] pt-[20px] pb-[16px]"
-          title={tabLabels[activeTab]}
-          description={tabDescriptions[activeTab]}
-          trailing={
-            <button
-              type="button"
-              aria-label={t("common.close") || "Close"}
-              onClick={handleClose}
-              className="-mt-[2px] -mr-[6px] inline-flex h-[30px] w-[30px] cursor-pointer items-center justify-center rounded-control border-0 bg-transparent p-0 text-text-tertiary transition-colors hover:bg-fill hover:text-text-primary"
-            >
-              <CloseLine size={17} />
-            </button>
-          }
-        />
+        <div
+          data-settings-header
+          className="flex shrink-0 items-start justify-between gap-[16px] px-[22px] pt-[20px] pb-[14px]"
+        >
+          <div className="flex min-w-0 flex-col gap-[3px]">
+            <p className="m-0 text-[10.5px] font-semibold uppercase leading-[14px] tracking-[0.09em] text-text-tertiary">
+              {t("settings.title") || "Settings"}
+            </p>
+            <h1 className="m-0 text-[29px] font-[650] leading-[34px] tracking-[-0.028em] text-text-primary">
+              {tabLabels[activeTab]}
+            </h1>
+            <p className="m-0 text-[13px] leading-[18px] text-text-tertiary">
+              {tabDescriptions[activeTab]}
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label={t("common.close") || "Close"}
+            onClick={handleClose}
+            className="mt-[2px] flex h-[36px] w-[36px] shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-alpha-14 bg-fill p-0 text-text-secondary backdrop-blur-[18px] transition-colors hover:bg-fill-hover hover:text-text-primary"
+          >
+            <CloseLine size={16} />
+          </button>
+        </div>
 
         <div
           ref={attachContentFade}
@@ -576,7 +648,7 @@ export default function SettingsModal() {
           style={contentFadeStyle}
           className="min-h-0 flex-1 overflow-y-auto"
         >
-          <div className="flex min-h-full w-full flex-col px-[20px] pt-[2px] pb-[20px] font-sans">
+          <div className="flex min-h-full w-full flex-col px-[22px] pt-[4px] pb-[22px] font-sans">
             <motion.div
               key={activeTab}
               initial={{ opacity: 0, y: 6 }}
@@ -593,17 +665,12 @@ export default function SettingsModal() {
               {activeTab === "Overlay" && (
                 <OverlayTab searchQuery={searchQuery} />
               )}
-              {activeTab === "Discord" && (
-                <DiscordTab searchQuery={searchQuery} />
-              )}
-              {activeTab === "Youtube" && (
-                <YoutubeTab searchQuery={searchQuery} />
-              )}
-              {activeTab === "Spotify" && (
-                <SpotifyTab searchQuery={searchQuery} />
-              )}
-              {activeTab === "AppleMusic" && (
-                <AppleMusicTab searchQuery={searchQuery} />
+              {activeTab === "Connections" && (
+                <ConnectionsTab
+                  searchQuery={searchQuery}
+                  service={connectionService}
+                  onServiceChange={setConnectionService}
+                />
               )}
               {activeTab === "Appearance" && (
                 <AppearanceTab searchQuery={searchQuery} />

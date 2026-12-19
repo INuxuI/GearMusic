@@ -297,7 +297,7 @@ export function OverlayTab({ searchQuery }: { searchQuery?: string }) {
                           .getState()
                           .setGlobalShortcut("toggleOverlay", DEFAULT_SHORTCUT);
                       }}
-                      className="h-[28px] w-[28px] rounded-control border-0 outline-none flex items-center justify-center bg-border-alpha-14 hover:bg-border-alpha-20 text-text-secondary hover:text-text-primary transition-colors cursor-pointer select-none active:scale-[0.95]"
+                      className="h-[30px] w-[30px] rounded-full border border-border-alpha-14 bg-fill outline-none flex items-center justify-center hover:bg-fill-hover text-text-secondary hover:text-text-primary backdrop-blur-[18px] transition-colors cursor-pointer select-none active:scale-[0.95]"
                     >
                       <Refresh1Line size={15} />
                     </motion.button>
@@ -317,14 +317,14 @@ export function OverlayTab({ searchQuery }: { searchQuery?: string }) {
                     );
                   }
                 }}
-                className={`h-[28px] px-3 rounded-control text-caption font-medium transition-colors flex items-center justify-center border-0 outline-none select-none ${
+                className={`h-[30px] px-3 rounded-full border text-[11.5px] font-medium transition-colors flex items-center justify-center outline-none select-none backdrop-blur-[18px] ${
                   !enabled
-                    ? "bg-border-alpha-10 text-text-tertiary cursor-not-allowed opacity-50"
+                    ? "border-border-alpha-14 bg-fill text-text-tertiary cursor-not-allowed opacity-50"
                     : recordingTarget === "toggle"
                       ? heldModifiers.length > 0
-                        ? "bg-border-alpha-20 text-text-primary cursor-pointer"
-                        : "bg-border-alpha-20 text-text-secondary cursor-pointer"
-                      : "bg-border-alpha-14 hover:bg-border-alpha-20 text-text-primary cursor-pointer active:scale-[0.99]"
+                        ? "border-border-alpha-14 bg-fill-strong text-text-primary cursor-pointer"
+                        : "border-border-alpha-14 bg-fill-strong text-text-secondary cursor-pointer"
+                      : "border-border-alpha-14 bg-fill hover:bg-fill-hover text-text-primary cursor-pointer active:scale-[0.99]"
                 }`}
               >
                 <AnimatePresence mode="wait" initial={false}>
@@ -411,12 +411,12 @@ export function OverlayTab({ searchQuery }: { searchQuery?: string }) {
                     );
                   }
                 }}
-                className={`h-[28px] px-3 rounded-control text-caption font-medium transition-colors flex items-center justify-center border-0 outline-none select-none ${
+                className={`h-[30px] px-3 rounded-full border text-[11.5px] font-medium transition-colors flex items-center justify-center outline-none select-none backdrop-blur-[18px] ${
                   !enabled
-                    ? "bg-border-alpha-10 text-text-tertiary cursor-not-allowed opacity-50"
+                    ? "border-border-alpha-14 bg-fill text-text-tertiary cursor-not-allowed opacity-50"
                     : recordingTarget === "lock"
-                      ? "bg-border-alpha-20 text-text-secondary cursor-pointer"
-                      : "bg-border-alpha-14 hover:bg-border-alpha-20 text-text-primary cursor-pointer active:scale-[0.99]"
+                      ? "border-border-alpha-14 bg-fill-strong text-text-secondary cursor-pointer"
+                      : "border-border-alpha-14 bg-fill hover:bg-fill-hover text-text-primary cursor-pointer active:scale-[0.99]"
                 }`}
               >
                 {recordingTarget === "lock"

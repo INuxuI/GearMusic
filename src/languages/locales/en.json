@@ -70,7 +70,13 @@
       "search": "Search",
       "library": "Library",
       "friends": "Friends",
-      "settings": "Settings"
+      "settings": "Settings",
+      "playlists": "Your playlists",
+      "new_playlist": "New playlist",
+      "collapse": "Collapse sidebar",
+      "expand": "Pin sidebar",
+      "local_session": "Local session",
+      "navigation": "Navigation"
     },
     "minimize": "Minimize",
     "exitFullscreen": "Exit fullscreen",
@@ -221,7 +227,18 @@
     "songs_plural": "{count} songs",
     "env_warning": "App should run inside Electron — deeplinks, offline checks and sharing need the desktop bridge.",
     "env_skip": "Skip",
-    "songs_one": "{count} song"
+    "songs_one": "{count} song",
+    "play": "Play",
+    "pause": "Pause",
+    "see_all": "See all",
+    "manage": "Manage",
+    "playlist_kind": "Playlist",
+    "plays_one": "{count} play",
+    "plays_few": "{count} plays",
+    "plays_many": "{count} plays",
+    "plays_other": "{count} plays",
+    "plays_plural": "{count} plays",
+    "search_placeholder": "Search for a track…"
   },
   "home": {
     "speedDial": "Speed dial",
@@ -243,7 +260,23 @@
     "popularPlaylists": "Popular Playlists",
     "dailyMixes": "Your Mixes",
     "dailyMixesSubtitle": "Fresh playlists curated around your favorite artists and genres",
-    "load_failed": "Couldn't load your home feed"
+    "load_failed": "Couldn't load your home feed",
+    "dashboardSubtitle": "Your sound of the moment.",
+    "nowPlaying": "Now playing",
+    "resume": "Resume",
+    "upNext": "Up next",
+    "open_queue": "Open queue",
+    "recentlyListened": "Recently listened",
+    "yourTopTracks": "Your top tracks",
+    "period_7d": "7 days",
+    "period_30d": "30 days",
+    "period_all": "All",
+    "top_empty_7d": "No plays in the last 7 days",
+    "top_empty_30d": "No plays in the last 30 days",
+    "top_empty_all": "No plays recorded yet",
+    "yourPlaylists": "Your playlists",
+    "stat_listening_time": "{value} listened",
+    "seek_position": "Playback position"
   },
   "library": {
     "title": "Library",
@@ -453,18 +486,6 @@
     "youtube_local_section": "Added on this device",
     "youtube_local_badge": "Local",
     "true_fullscreen": "Full screen (hide window controls)",
-    "change_version": "Change version…",
-    "change_version_title": "Choose a version",
-    "change_version_desc": "GearMusic matches tracks by title and artist. Pick the exact upload you want.",
-    "version_current": "Current",
-    "version_use": "Use",
-    "version_search_again": "Search again",
-    "version_reset": "Reset to automatic",
-    "version_search_failed": "Search failed",
-    "version_none": "No versions found",
-    "version_unknown_channel": "Unknown channel",
-    "version_pasted": "YouTube link",
-    "version_applied": "Version updated",
     "repeat_off": "Repeat: off",
     "repeat_all": "Repeat: all",
     "repeat_one": "Repeat: track",
@@ -673,10 +694,17 @@
       "spotify": "Spotify",
       "apple_music": "Apple Music",
       "privacy": "Privacy",
-      "listening": "Listening stats"
+      "listening": "Listening stats",
+      "connections": "Connections"
+    },
+    "connections": {
+      "description": "YouTube, Spotify, Apple Music and Discord accounts.",
+      "service_label": "Service"
     },
     "playback": {
-      "description": "Queue behavior, click actions and audio output."
+      "description": "Queue behavior, click actions and audio output.",
+      "section_behavior": "Behavior",
+      "section_startup": "Startup"
     },
     "shortcuts": {
       "description": "Customize global system-wide and player keyboard shortcuts.",
@@ -1247,9 +1275,7 @@
       "blur_title": "Cover blur",
       "blur_description": "Lower values show the artwork more sharply.",
       "visibility_title": "Cover visibility",
-      "visibility_description": "How much of the artwork shows through the background.",
-      "motion_title": "Animate the cover",
-      "motion_description": "Slowly rotate and zoom the artwork in the background."
+      "visibility_description": "How much of the artwork shows through the background."
     },
     "listening": {
       "description": "Listening time, play counts and your top playlists and tracks, stored locally.",
@@ -1271,6 +1297,15 @@
       "clear_desc": "Delete all listening statistics stored on this device.",
       "clear_action": "Clear stats",
       "clear_confirm": "Confirm clear"
+    },
+    "launch_at_login": {
+      "title": "Open GearMusic at startup",
+      "description": "Start GearMusic automatically when Windows starts."
+    },
+    "appearance": {
+      "section_look": "Theme & background",
+      "section_window": "Window",
+      "section_language": "Language"
     }
   },
   "toast": {
@@ -1617,6 +1652,7 @@
     "previous": "Previous",
     "nowPlaying": "Listening: {title}",
     "noPermission": "No permission",
-    "action": "Action"
+    "action": "Action",
+    "sidebarSubtitle": "Live shared room"
   }
 }

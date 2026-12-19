@@ -31,8 +31,6 @@ export function AppearanceTab({ searchQuery }: { searchQuery?: string }) {
   const setCoverVisibility = useBackgroundStyleStore(
     (state) => state.setVisibility,
   );
-  const coverMotion = useBackgroundStyleStore((state) => state.motion);
-  const setCoverMotion = useBackgroundStyleStore((state) => state.setMotion);
   const backgroundOptions: SelectOption<BackgroundStyle>[] =
     BACKGROUND_STYLES.map((value) => ({
       value,
@@ -79,7 +77,8 @@ export function AppearanceTab({ searchQuery }: { searchQuery?: string }) {
   };
 
   return (
-    <SettingSection>
+    <div className="flex flex-col gap-[20px]">
+      <SettingSection label={t("settings.appearance.section_language")}>
       <SettingRow
         title={t("settings.language.label")}
         description={t("settings.language.description")}
@@ -100,7 +99,9 @@ export function AppearanceTab({ searchQuery }: { searchQuery?: string }) {
           )
         }
       />
+      </SettingSection>
 
+      <SettingSection label={t("settings.appearance.section_look")}>
       <SettingBlock
         title={t("settings.theme.title")}
         description={t("settings.theme.description")}
@@ -191,48 +192,41 @@ export function AppearanceTab({ searchQuery }: { searchQuery?: string }) {
         }
       />
 
-      <SettingRow
-        title={t("settings.background.motion_title")}
-        description={t("settings.background.motion_description")}
-        titleKey="settings.background.motion_title"
-        descKey="settings.background.motion_description"
-        searchQuery={searchQuery}
-        control={
-          <ToggleSwitch checked={coverMotion} onChange={setCoverMotion} />
-        }
-      />
+      </SettingSection>
 
-      {electron?.setRememberWindowBounds ? (
-        <SettingRow
-          title={t("settings.remember_window_bounds.title")}
-          description={t("settings.remember_window_bounds.description")}
-          titleKey="settings.remember_window_bounds.title"
-          descKey="settings.remember_window_bounds.description"
-          searchQuery={searchQuery}
-          control={
-            <ToggleSwitch
-              checked={rememberWindowBounds}
-              onChange={changeRememberWindowBounds}
-            />
-          }
-        />
-      ) : null}
+      {electron ? (
+        <SettingSection label={t("settings.appearance.section_window")}>
+          <SettingRow
+            title={t("settings.remember_window_bounds.title")}
+            description={t("settings.remember_window_bounds.description")}
+            titleKey="settings.remember_window_bounds.title"
+            descKey="settings.remember_window_bounds.description"
+            searchQuery={searchQuery}
+            control={
+              <ToggleSwitch
+                checked={rememberWindowBounds}
+                onChange={changeRememberWindowBounds}
+              />
+            }
+          />
 
-      {electron?.setCloseToTray ? (
-        <SettingRow
-          title={t("settings.close_to_tray.title")}
-          description={t("settings.close_to_tray.description")}
-          titleKey="settings.close_to_tray.title"
-          descKey="settings.close_to_tray.description"
-          searchQuery={searchQuery}
-          control={
-            <ToggleSwitch
-              checked={closeToTray}
-              onChange={changeCloseToTray}
+          {electron?.setCloseToTray ? (
+            <SettingRow
+              title={t("settings.close_to_tray.title")}
+              description={t("settings.close_to_tray.description")}
+              titleKey="settings.close_to_tray.title"
+              descKey="settings.close_to_tray.description"
+              searchQuery={searchQuery}
+              control={
+                <ToggleSwitch
+                  checked={closeToTray}
+                  onChange={changeCloseToTray}
+                />
+              }
             />
-          }
-        />
+          ) : null}
+        </SettingSection>
       ) : null}
-    </SettingSection>
+    </div>
   );
 }

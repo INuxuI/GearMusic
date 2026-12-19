@@ -24,7 +24,6 @@ import type {
 } from "../../electron/auth-session-store";
 import type { MainNetResult } from "../../electron/netdiag";
 import type { NetProbeResult } from "../../electron/netprobe/types";
-import { mobileSignCoverUrl, mobileSignRequest } from "../mobile/mobileBridge";
 import type { SolveResult } from "./youtube/n-solver";
 import type { TvSession } from "./youtube/tv-session";
 import { prepareTauriIpc, tauriCall as call, tauriInternals } from "./tauriIpc";
@@ -40,15 +39,16 @@ import { prepareTauriIpc, tauriCall as call, tauriInternals } from "./tauriIpc";
  */
 
 const REMEMBER_BOUNDS_KEY = "gearmusic:remember-window-bounds";
-const SPOTIFY_CACHE_KEY = "gearmusic_spotify_session";
+const LEGACY_SPOTIFY_CACHE_KEY = "gearmusic_spotify_session";
+
+// Older Tauri builds mirrored the Spotify session in plaintext localStorage.
+try {
+  localStorage.removeItem(LEGACY_SPOTIFY_CACHE_KEY);
+} catch {
+  // storage can be disabled
+}
 
 let spotifySession: SpotifySession | null = null;
-try {
-  const raw = localStorage.getItem(SPOTIFY_CACHE_KEY);
-  if (raw) spotifySession = JSON.parse(raw) as SpotifySession;
-} catch {
-  spotifySession = null;
-}
 
 /**
  * Sessions live in native encrypted files. The renderer's stores read them
@@ -63,12 +63,6 @@ function cacheSpotifySession(
   next: SpotifySession | null,
 ): SpotifySession | null {
   spotifySession = next;
-  try {
-    if (next) localStorage.setItem(SPOTIFY_CACHE_KEY, JSON.stringify(next));
-    else localStorage.removeItem(SPOTIFY_CACHE_KEY);
-  } catch {
-    // storage can be disabled, the in-memory cache still applies
-  }
   return next;
 }
 
@@ -232,6 +226,7 @@ export function installTauriBridge(): void {
       ),
     setWindowBounds: (bounds) => call<void>("window_set_bounds", { bounds }),
     close: () => call<void>("window_close"),
+    getWindowState: () => call<WindowState>("window_state"),
     isMaximized: () =>
       call<WindowState>("window_state").then((state) => state.isMaximized),
     isFullScreen: () =>
@@ -313,11 +308,15 @@ export function installTauriBridge(): void {
 
     signRequest: async (input) => {
       try {
-        return mobileSignRequest({
+        return await call<{
+          signature: string;
+          timestamp: number;
+          nonce: string;
+        }>("signer_sign_request", {
           method: input.method,
           path: input.path,
-          body: input.body ?? undefined,
-          timestamp: input.timestamp,
+          body: input.body ?? null,
+          timestamp: input.timestamp ?? null,
         });
       } catch (error) {
         return {
@@ -327,11 +326,15 @@ export function installTauriBridge(): void {
     },
     signMonitorRequest: async (input) => {
       try {
-        return mobileSignRequest({
+        return await call<{
+          signature: string;
+          timestamp: number;
+          nonce: string;
+        }>("signer_sign_request", {
           method: input.method,
           path: input.path,
-          body: input.body ?? undefined,
-          timestamp: input.timestamp,
+          body: input.body ?? null,
+          timestamp: input.timestamp ?? null,
         });
       } catch (error) {
         return {
@@ -339,9 +342,8 @@ export function installTauriBridge(): void {
         };
       }
     },
-    signCoverUrl: async (payload) => mobileSignCoverUrl(payload),
-    signRawPayload: async (payload) =>
-      call<string>("signer_sign_raw", { payload: Array.from(payload) }),
+    signCoverUrl: async (payload) =>
+      call<string>("signer_sign_cover_url", { payload }),
     syncServerTime: async (dateHeaderOrMs) =>
       call<number>("signer_sync_time", { value: dateHeaderOrMs }),
     getServerTimeOffset: () => call<number>("signer_get_time_offset"),
@@ -679,6 +681,13 @@ export function installTauriBridge(): void {
         )
       ).token,
     youtubeTvSession: () => call<TvSession>("youtube_worker_tv_session"),
+    youtubeEvalPlayer: (output, n, sp, sig) =>
+      call<{ sig?: string; n?: string }>("youtube_worker_eval_player", {
+        output,
+        n,
+        sp,
+        sig,
+      }),
     youtubeSolveN: (playerId, values) =>
       call<SolveResult>("youtube_worker_solve_n", { playerId, values }),
   };

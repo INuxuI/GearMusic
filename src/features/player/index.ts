@@ -26,8 +26,6 @@ export {
   getTrackSourceOverride,
   type TrackSourceOverride,
 } from "./store/trackSourceOverrideStore";
-export { useTrackSourceModalStore } from "./store/trackSourceModalStore";
-export { TrackSourceModal } from "./ui/TrackSourceModal";
 export { useAppIconSync } from "./hooks/useAppIconSync";
 export {
   useSongMenuItems,

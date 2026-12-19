@@ -3,7 +3,6 @@ import type { Plugin } from "vite";
 function contentSecurityPolicy(isDev: boolean): string {
   const scriptSources = [
     "'self'",
-    "'unsafe-eval'",
     "'wasm-unsafe-eval'",
     ...(isDev ? ["'unsafe-inline'"] : []),
   ];

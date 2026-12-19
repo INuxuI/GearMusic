@@ -10,7 +10,7 @@ import { useYoutubePreferences } from "@/shared/youtube";
 import { useYoutubeLibraryItems } from "@/features/library/hooks/useYoutubeLibraryItems";
 import { useYoutubeLikeMirrorStore } from "@/features/library/store/youtubeLikeMirrorStore";
 import { YoutubeAccountCard } from "@/features/youtube-auth";
-import { SettingRow, SettingSection } from "../controls";
+import { SettingRow, SettingSection, SETTINGS_PANEL_CLASS } from "../controls";
 
 export function YoutubeTab({ searchQuery }: { searchQuery?: string }) {
   const { t } = useTranslation();
@@ -35,8 +35,12 @@ export function YoutubeTab({ searchQuery }: { searchQuery?: string }) {
   ];
 
   return (
-    <div className="flex flex-col gap-[28px]">
-      {!searchQuery?.trim() && <YoutubeAccountCard />}
+    <div className="flex flex-col gap-[20px]">
+      {!searchQuery?.trim() && (
+        <div className={SETTINGS_PANEL_CLASS}>
+          <YoutubeAccountCard />
+        </div>
+      )}
       <SettingSection
         label={t("settings.youtube.section_playback") || "Playback"}
       >

@@ -29,10 +29,15 @@ const clientId = randomUuid().slice(0, 8);
 
 export function makeRoomCode(): string {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let code = "";
-  for (let i = 0; i < 6; i += 1)
-    code += alphabet[Math.floor(Math.random() * alphabet.length)];
-  return `LNR-${code}`;
+  // 12 characters = 60 bits, enough that the public topic hash cannot be
+  // brute-forced offline to recover the room code.
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  const chars = Array.from(
+    bytes,
+    (byte) => alphabet[byte % alphabet.length],
+  );
+  const group = (start: number) => chars.slice(start, start + 4).join("");
+  return `LNR-${group(0)}-${group(4)}-${group(8)}`;
 }
 
 export const useListenTogetherStore = create<ListenTogetherState>((set) => ({
@@ -77,7 +82,9 @@ export const useListenTogetherStore = create<ListenTogetherState>((set) => ({
       permissions: { ...DEFAULT_PERMISSIONS },
     }),
   setPermissions: (patch) =>
-    set((state) => ({ permissions: { ...state.permissions, ...patch } })),
+    set((state) => ({
+      permissions: { ...state.permissions, ...patch },
+    })),
   setListeners: (listeners) => set({ listeners }),
   setConnected: (connected) => set({ connected }),
   setActivity: (activity) => set({ activity }),

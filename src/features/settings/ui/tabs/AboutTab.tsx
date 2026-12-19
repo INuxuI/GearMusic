@@ -5,6 +5,7 @@ import appIcon from "@/assets/app-icon.png";
 import { AboutTabLinks } from "./AboutTabLinks";
 import { AboutBackdrop } from "./AboutBackdrop";
 import { useAboutAppVersion } from "./useAboutAppVersion";
+import { SETTINGS_HERO_CLASS } from "../controls";
 
 export function AboutTab({ searchQuery }: { searchQuery?: string }) {
   const { t } = useTranslation();
@@ -35,7 +36,7 @@ export function AboutTab({ searchQuery }: { searchQuery?: string }) {
   if (!isMatch) return null;
 
   return (
-    <div className="relative flex min-h-[340px] w-full flex-col overflow-hidden rounded-panel bg-fill-subtle p-[28px]">
+    <div className={`${SETTINGS_HERO_CLASS} flex min-h-[340px] w-full flex-col p-[24px]`}>
       <AboutBackdrop />
       <div className="relative flex items-start justify-between">
         <div className="flex flex-col items-start gap-[8px]">
@@ -47,11 +48,11 @@ export function AboutTab({ searchQuery }: { searchQuery?: string }) {
             className="h-[34px] w-[34px]"
             draggable={false}
           />
-          <span className="font-montserrat text-[22px] font-[700] leading-none text-text-primary">
+          <span className="font-montserrat text-[29px] font-[650] leading-[34px] tracking-[-0.028em] text-text-primary">
             {t("settings.about.gearmusic")}
           </span>
         </div>
-        <span className="inline-flex h-[34px] items-center gap-[8px] rounded-full bg-fill-hover px-[14px] text-label font-[600] text-text-primary select-none">
+        <span className="inline-flex h-[30px] items-center gap-[7px] rounded-full border border-border-alpha-14 bg-fill px-[11px] text-[11.5px] font-medium text-text-secondary backdrop-blur-[18px] select-none">
           <span className="size-[8px] rounded-full bg-emerald-400" />v
           {bundleInfo?.bundleVersion || appVersion}
         </span>
@@ -68,7 +69,7 @@ export function AboutTab({ searchQuery }: { searchQuery?: string }) {
           type="button"
           onClick={handleCheckUpdates}
           disabled={checkingUpdate}
-          className="flex h-[42px] items-center gap-[10px] rounded-item border-0 bg-text-primary/85 px-[18px] text-title font-[500] text-bg-primary transition-colors hover:bg-text-primary disabled:cursor-default disabled:opacity-70"
+          className="flex h-[36px] items-center gap-[8px] rounded-full border-0 bg-btn-primary-bg px-[15px] text-[12.5px] font-semibold text-btn-primary-text shadow-[0_8px_22px_rgba(0,0,0,0.32)] transition-transform duration-150 hover:-translate-y-px active:scale-[0.97] disabled:cursor-default disabled:opacity-70"
         >
           <Refresh1Line
             size={18}

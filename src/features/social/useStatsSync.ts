@@ -37,6 +37,7 @@ export function useStatsSync(): void {
               playlists: state.playlists,
               totalMs: state.totalMs,
               totalPlays: state.totalPlays,
+              trackDaily: state.trackDaily,
               daily: state.daily,
               pinned: state.pinned,
             },
@@ -62,6 +63,7 @@ export function useStatsSync(): void {
         totalMs?: number;
         totalPlays?: number;
         daily?: Record<string, number>;
+        trackDaily?: Record<string, Record<string, number>>;
         pinned?: PinnedItem[] | PinnedItem | null;
       } | null;
       if (cancelled) return;
@@ -73,6 +75,7 @@ export function useStatsSync(): void {
           totalMs: Number(remote.totalMs) || 0,
           totalPlays: Number(remote.totalPlays) || 0,
           daily: remote.daily ?? {},
+          trackDaily: remote.trackDaily ?? {},
           pinned: normalizePinned(remote.pinned),
         });
         applying.current = false;

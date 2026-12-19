@@ -72,7 +72,9 @@ export const usePinnedPlaylistsStore = create<PinnedPlaylistsState>()(
     {
       name: PINNED_PLAYLISTS_STORAGE_KEY,
       storage: createJSONStorage(() => scopedStorage(debouncedStorage)),
-      partialize: (state) => ({ items: state.items }),
+      partialize: (state) => ({
+        items: state.items,
+      }),
     },
   ),
 );

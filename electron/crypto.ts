@@ -74,7 +74,6 @@ interface WasmSignerExports {
     nonce_ptr: number,
     nonce_len: number,
   ) => number;
-  liner_sign_raw_payload: (ptr: number, len: number) => number;
   memory: WebAssembly.Memory;
 }
 
@@ -251,20 +250,3 @@ export function signMonitorRequest(
   }
 }
 
-// signs raw byte buffer
-export function signRawPayload(payload: Buffer | Uint8Array): string {
-  const wasm = getWasmExports();
-  const bytes = Buffer.isBuffer(payload) ? payload : Buffer.from(payload);
-  const ptr = wasm.liner_alloc(bytes.length);
-  const memoryView = new Uint8Array(wasm.memory.buffer, ptr, bytes.length);
-  memoryView.set(bytes);
-  try {
-    const code = wasm.liner_sign_raw_payload(ptr, bytes.length);
-    if (code !== 0) {
-      throw new Error(`wasm sign_raw_payload failed with code ${code}`);
-    }
-    return readResultFromWasm(wasm);
-  } finally {
-    wasm.liner_dealloc(ptr, bytes.length);
-  }
-}

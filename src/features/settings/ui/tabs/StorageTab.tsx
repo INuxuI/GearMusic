@@ -23,7 +23,7 @@ import {
   LIBRARY_CATEGORY_IDS,
 } from "@/shared/utils/cacheManager";
 import { useSavedTracksStore } from "@/features/library/saved";
-import { SettingRow, SettingSection } from "../controls";
+import { SettingRow, SettingSection, SETTINGS_HERO_CLASS } from "../controls";
 import {
   SMOOTH_EASE,
   StorageOverview,
@@ -298,14 +298,16 @@ export function StorageTab({ searchQuery }: { searchQuery?: string }) {
           <motion.div
             key="main"
             {...FADE}
-            className="flex flex-col gap-[18px] pt-[8px] pb-[4px] w-full"
+            className="flex flex-col gap-[20px] pt-[8px] pb-[4px] w-full"
           >
             {!searchQuery?.trim() ? (
-              <StorageOverview
-                musicBytes={musicBytes}
-                cacheBytes={cacheBytes}
-                freeBytes={analytics?.freeBytes}
-              />
+              <div className={`${SETTINGS_HERO_CLASS} p-[18px]`}>
+                <StorageOverview
+                  musicBytes={musicBytes}
+                  cacheBytes={cacheBytes}
+                  freeBytes={analytics?.freeBytes}
+                />
+              </div>
             ) : null}
 
             <StorageDownloadsSection

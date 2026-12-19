@@ -140,7 +140,10 @@ impl SavedLibrary {
     }
 
     fn load(&self) -> Vec<SavedTrackRecord> {
-        let mut guard = self.records.lock().unwrap();
+        let mut guard = self
+            .records
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Some(records) = guard.as_ref() {
             return records.clone();
         }
@@ -155,7 +158,10 @@ impl SavedLibrary {
     fn save(&self, records: Vec<SavedTrackRecord>) -> Result<(), String> {
         let json = serde_json::to_vec(&records).map_err(|error| error.to_string())?;
         atomic_write(&self.index_path(), &json).map_err(|error| error.to_string())?;
-        *self.records.lock().unwrap() = Some(records);
+        *self
+            .records
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(records);
         Ok(())
     }
 
@@ -379,5 +385,91 @@ impl SavedLibrary {
                 None
             },
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use base64::Engine as _;
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "gearmusic-saved-tracks-{name}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        dir
+    }
+
+    fn meta(track_id: &str) -> SavedTrackMeta {
+        SavedTrackMeta {
+            track_id: track_id.into(),
+            title: "Title".into(),
+            artists: "Artist".into(),
+            album: None,
+            album_id: None,
+            artist_id: None,
+            duration_ms: 1000,
+            cover_url: None,
+            explicit: false,
+        }
+    }
+
+    fn wire(track_id: &str) -> SavedTrackWire {
+        SavedTrackWire {
+            meta: meta(track_id),
+            audio: base64::engine::general_purpose::STANDARD.encode(b"audio-bytes"),
+            mime_type: "audio/mpeg".into(),
+            cover: Some(SavedCoverWire {
+                data: base64::engine::general_purpose::STANDARD.encode(b"image-bytes"),
+                mime_type: "image/png".into(),
+            }),
+            lyrics_state: Some("found".into()),
+            lyrics: Some(serde_json::json!({ "lines": ["hello"] })),
+        }
+    }
+
+    #[test]
+    fn saves_locates_reads_lyrics_and_removes_a_track() {
+        let root = temp_dir("roundtrip");
+        let library = SavedLibrary::new(root.clone());
+        let saved = library
+            .save_track(wire("track-1"))
+            .expect("save")
+            .expect("valid track");
+        assert_eq!(saved.key, sha1_hex("track-1"));
+        assert_eq!(library.list().len(), 1);
+        let (audio, mime) = library.locate("audio", &saved.key).expect("locate audio");
+        assert_eq!(fs::read(&audio).expect("audio file"), b"audio-bytes");
+        assert_eq!(mime.as_deref(), Some("audio/mpeg"));
+        let (cover, _) = library.locate("cover", &saved.key).expect("locate cover");
+        assert_eq!(fs::read(&cover).expect("cover file"), b"image-bytes");
+        assert!(library.read_lyrics("track-1").is_some());
+        assert!(library.locate("audio", "short").is_none());
+        assert!(library.locate("lyrics", &saved.key).is_none());
+
+        assert_eq!(library.remove(vec!["track-1".into()]).expect("remove"), 1);
+        assert!(library.list().is_empty());
+        assert!(!audio.exists());
+        assert!(!cover.exists());
+        assert!(library.read_lyrics("track-1").is_none());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn rejects_invalid_payloads() {
+        let root = temp_dir("invalid");
+        let library = SavedLibrary::new(root.clone());
+        let mut bad_mime = wire("track-2");
+        bad_mime.mime_type = "application/octet-stream".into();
+        assert!(library.save_track(bad_mime).expect("save").is_none());
+        let mut empty_audio = wire("track-3");
+        empty_audio.audio = String::new();
+        assert!(library.save_track(empty_audio).expect("save").is_none());
+        assert!(library.list().is_empty());
+        assert_eq!(library.remove_all().expect("remove all"), 0);
+        let _ = fs::remove_dir_all(&root);
     }
 }

@@ -2,6 +2,7 @@ import { ipcRenderer } from "electron";
 import { mintWebPoToken } from "./web-minter";
 import { getTvSession } from "./tv-session";
 import { solveN } from "./n-solver";
+import { evalPlayerScript } from "../../src/desktop/youtube/eval-player";
 
 interface WorkerRequest {
   id: number;
@@ -20,6 +21,17 @@ function runMethod(
       String(payload.playerId),
       Array.isArray(payload.values) ? payload.values.map(String) : [],
     );
+  if (method === "eval-player") {
+    const text = (value: unknown) =>
+      typeof value === "string" ? value : undefined;
+    return Promise.resolve(
+      evalPlayerScript(String(payload.output ?? ""), {
+        n: text(payload.n),
+        sp: text(payload.sp),
+        sig: text(payload.sig),
+      }),
+    );
+  }
   return Promise.reject(new Error(`unknown worker method ${method}`));
 }
 

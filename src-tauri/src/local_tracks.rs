@@ -293,7 +293,10 @@ impl LocalLibrary {
     }
 
     fn load(&self) -> Vec<LocalTrackRecord> {
-        let mut guard = self.records.lock().unwrap();
+        let mut guard = self
+            .records
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Some(records) = guard.as_ref() {
             return records.clone();
         }
@@ -308,7 +311,10 @@ impl LocalLibrary {
     fn save(&self, records: Vec<LocalTrackRecord>) -> Result<(), String> {
         let json = serde_json::to_vec(&records).map_err(|error| error.to_string())?;
         atomic_write(&self.index_path(), &json).map_err(|error| error.to_string())?;
-        *self.records.lock().unwrap() = Some(records);
+        *self
+            .records
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(records);
         Ok(())
     }
 
@@ -471,5 +477,74 @@ impl LocalLibrary {
                 None
             },
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "gearmusic-local-tracks-{name}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        dir
+    }
+
+    #[test]
+    fn imports_deduplicates_locates_and_removes_tracks() {
+        let base = temp_dir("import");
+        let library = LocalLibrary::new(base.join("library"));
+        let source = base.join("Some Artist - Some Title.mp3");
+        fs::write(&source, b"not a real mp3 but valid for the library copy").expect("source");
+
+        let imported = library
+            .import_files(vec![source.to_string_lossy().to_string()])
+            .expect("import");
+        assert_eq!(imported.added.len(), 1);
+        assert_eq!(imported.duplicates, 0);
+        let record = imported.added[0].clone();
+        assert_eq!(record.title, "Some Title");
+        assert_eq!(record.artist, "Some Artist");
+        assert_eq!(record.file_name, "Some Artist - Some Title.mp3");
+        assert!(valid_id(&record.id));
+
+        let again = library
+            .import_files(vec![source.to_string_lossy().to_string()])
+            .expect("duplicate import");
+        assert!(again.added.is_empty());
+        assert_eq!(again.duplicates, 1);
+
+        let (audio_path, mime) = library.locate("audio", &record.id).expect("locate audio");
+        assert!(audio_path.exists());
+        assert!(mime.is_some());
+        assert!(library.locate("cover", &record.id).is_none());
+        assert!(library.locate("audio", "../../etc").is_none());
+        assert!(library.locate("other", &record.id).is_none());
+        assert_eq!(library.usage().count, 1);
+
+        library.remove(vec![record.id.clone()]).expect("remove");
+        assert!(library.list().is_empty());
+        assert!(!audio_path.exists());
+        assert!(library.locate("audio", &record.id).is_none());
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn rejects_unsupported_files_without_failing_the_batch() {
+        let base = temp_dir("unsupported");
+        let library = LocalLibrary::new(base.join("library"));
+        let source = base.join("notes.txt");
+        fs::write(&source, b"text").expect("source");
+        let imported = library
+            .import_files(vec![source.to_string_lossy().to_string()])
+            .expect("import");
+        assert!(imported.added.is_empty());
+        assert_eq!(imported.failed.len(), 1);
+        assert_eq!(library.remove_all().expect("remove all"), 0);
+        let _ = fs::remove_dir_all(&base);
     }
 }

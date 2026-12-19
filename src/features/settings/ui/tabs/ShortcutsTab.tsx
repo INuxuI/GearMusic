@@ -816,7 +816,7 @@ export function ShortcutsTab({
       {/* ── Top Bar: Scope Tabs (Left) + Tiny Search Field (Right) ── */}
       <div className="flex items-center justify-between gap-3 mt-[8px] mb-[6px] w-full min-w-0">
         <div
-          className="inline-flex h-[34px] items-center rounded-item bg-fill p-[3px] select-none shrink-0"
+          className="inline-flex h-[34px] items-center rounded-[9px] border border-border-alpha-14 bg-fill p-[2px] select-none shrink-0"
           role="tablist"
           aria-label="Shortcut filter scopes"
         >
@@ -832,7 +832,7 @@ export function ShortcutsTab({
                   if (localSearchQuery) setLocalSearchQuery("");
                   setActiveScope(tab.value);
                 }}
-                className={`group relative inline-flex h-full items-center justify-center rounded-control ${
+                className={`group relative inline-flex h-full items-center justify-center rounded-[7px] ${
                   isRu ? "px-[11px]" : "px-[12px]"
                 } text-body leading-none transition-colors duration-150 border-0 bg-transparent cursor-pointer select-none ${
                   isActive
@@ -846,7 +846,7 @@ export function ShortcutsTab({
                 {isActive && (
                   <motion.div
                     layoutId="shortcutsScopeTab"
-                    className="absolute inset-0 rounded-control bg-fill-hover"
+                    className="absolute inset-0 rounded-[7px] bg-fill-strong shadow-[0_1px_0_rgba(255,255,255,0.08)_inset]"
                     transition={{
                       type: "spring",
                       stiffness: 500,
@@ -874,7 +874,7 @@ export function ShortcutsTab({
 
         {/* Right Tools: Search Field + Small Reset Button */}
         <div className="relative flex items-center justify-end flex-1 min-w-0 gap-2">
-          <div className="h-[34px] px-3 rounded-[10px] bg-fill flex items-center gap-2 transition-colors w-full max-w-[220px] min-w-[130px] border-none outline-none ring-0">
+          <div className="h-[34px] px-[12px] rounded-full border border-border-alpha-14 bg-fill backdrop-blur-[18px] flex items-center gap-2 transition-colors w-full max-w-[220px] min-w-[130px] outline-none ring-0">
             <Search2Line size={15} className="text-text-tertiary shrink-0" />
             <input
               type="text"
@@ -950,7 +950,7 @@ export function ShortcutsTab({
                           prev === item.id ? null : item.id,
                         );
                       }}
-                      className="inline-flex min-h-[50px] items-center gap-[14px] rounded-[14px] bg-fill py-[8px] pl-[12px] pr-[8px] transition-colors group select-none cursor-pointer hover:bg-fill-hover"
+                      className="inline-flex min-h-[50px] items-center gap-[14px] rounded-[12px] border border-border-alpha-14 bg-bg-glass shadow-[0_1px_0_rgba(255,255,255,0.05)_inset] backdrop-blur-[26px] backdrop-saturate-[1.35] py-[8px] pl-[12px] pr-[8px] transition-colors group select-none cursor-pointer hover:bg-fill-hover"
                     >
                       {/* Left: Icon + Title + Scope Badge */}
                       <div className="flex items-center gap-[10px] min-w-0 pointer-events-none">

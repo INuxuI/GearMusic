@@ -24,7 +24,7 @@ const LIMIT_OPTIONS = [2, 5, 20, 0];
 
 function RowIcon({ children }: { children: ReactNode }) {
   return (
-    <span className="flex h-[36px] w-[36px] items-center justify-center rounded-control bg-fill text-text-secondary">
+    <span className="flex h-[30px] w-[30px] items-center justify-center rounded-[9px] border border-border-alpha-14 bg-fill text-text-secondary">
       {children}
     </span>
   );

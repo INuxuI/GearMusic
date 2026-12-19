@@ -38,15 +38,11 @@ pub(crate) fn debug_log(message: &str) {
     }
 }
 
-/// Must match `app.windows[0].additionalBrowserArgs` in `tauri.conf.json`.
-/// WebView2 rejects a second environment for the same user-data folder when
-/// the environment options differ (`ERROR_INVALID_STATE`).
-///
 /// `CalculateNativeWinOcclusion` and `--disable-backgrounding-occluded-windows`
-/// keep Chromium from suspending the overlay renderer while the window is
-/// hidden or covered. A suspended renderer can hand a stale white surface back
-/// to the compositor on the first move/resize after the overlay reappears.
-const BROWSER_ARGS: &str = "--disable-web-security --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows";
+/// in the main window's `additionalBrowserArgs` keep Chromium from suspending the
+/// overlay renderer while the window is hidden or covered. A suspended renderer
+/// can hand a stale white surface back to the compositor on the first move/resize
+/// after the overlay reappears.
 const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) @liner/client/0.2.12 Chrome/158.0.0.0 Electron/44.9.3 Safari/537.36";
 
 pub const MEDIA_ACTIONS: [&str; 9] = [
@@ -273,7 +269,10 @@ fn load_settings(path: &PathBuf) -> OverlaySettings {
 
 fn save_settings(state: &OverlayState) {
     let (path, payload) = {
-        let inner = state.inner.lock().unwrap();
+        let inner = state
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         (inner.settings_path.clone(), inner.settings.clone())
     };
     if let Ok(raw) = serde_json::to_string_pretty(&payload) {
@@ -299,7 +298,9 @@ static POSITION_SAVE: Mutex<PositionSaveState> = Mutex::new(PositionSaveState {
 /// does not hammer the disk.
 fn schedule_position_save(app: &AppHandle) {
     let start_worker = {
-        let mut state = POSITION_SAVE.lock().unwrap();
+        let mut state = POSITION_SAVE
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         state.generation = state.generation.wrapping_add(1);
         if state.pending {
             false
@@ -314,10 +315,15 @@ fn schedule_position_save(app: &AppHandle) {
 
     let app = app.clone();
     std::thread::spawn(move || loop {
-        let generation = POSITION_SAVE.lock().unwrap().generation;
+        let generation = POSITION_SAVE
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .generation;
         std::thread::sleep(Duration::from_millis(350));
         let finished = {
-            let mut state = POSITION_SAVE.lock().unwrap();
+            let mut state = POSITION_SAVE
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             if state.generation == generation {
                 state.pending = false;
                 true
@@ -812,7 +818,9 @@ static RESIZE_RESET: Mutex<ResizeResetState> = Mutex::new(ResizeResetState {
 /// enforced without dispatching a WebView2 call for every pixel of the drag.
 fn schedule_overlay_background_reset(app: &AppHandle) {
     let start_worker = {
-        let mut state = RESIZE_RESET.lock().unwrap();
+        let mut state = RESIZE_RESET
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         state.generation = state.generation.wrapping_add(1);
         if state.pending {
             false
@@ -832,13 +840,18 @@ fn schedule_overlay_background_reset(app: &AppHandle) {
 
     let app = app.clone();
     std::thread::spawn(move || loop {
-        let generation = RESIZE_RESET.lock().unwrap().generation;
+        let generation = RESIZE_RESET
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .generation;
         std::thread::sleep(Duration::from_millis(150));
         if let Some(window) = app.get_webview_window(OVERLAY_LABEL) {
             reset_overlay_background(&window);
         }
         let finished = {
-            let mut state = RESIZE_RESET.lock().unwrap();
+            let mut state = RESIZE_RESET
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             if state.generation == generation {
                 state.pending = false;
                 true
@@ -860,7 +873,10 @@ fn schedule_overlay_background_reset(app: &AppHandle) {
 fn create_overlay_window(app: &AppHandle) -> Option<WebviewWindow> {
     let (enabled, authenticated, width, height, position, saved_x, saved_y, always_on_top, locked) = {
         let state = app.state::<OverlayState>();
-        let inner = state.inner.lock().unwrap();
+        let inner = state
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         (
             inner.settings.enabled,
             inner.authenticated,
@@ -885,14 +901,17 @@ fn create_overlay_window(app: &AppHandle) -> Option<WebviewWindow> {
         + 1;
     {
         let state = app.state::<OverlayState>();
-        let mut inner = state.inner.lock().unwrap();
+        let mut inner = state
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         inner.content_ready = false;
         inner.pending_show = false;
     }
 
     let (x, y) = overlay_bounds(app, width, height, &position, saved_x, saved_y);
     let app_ready = app.clone();
-    let builder =
+    let mut builder =
         WebviewWindowBuilder::new(app, OVERLAY_LABEL, WebviewUrl::App("overlay.html".into()))
             .title(OVERLAY_TITLE)
             .inner_size(width, height)
@@ -914,7 +933,6 @@ fn create_overlay_window(app: &AppHandle) -> Option<WebviewWindow> {
             .focused(false)
             .visible(false)
             .user_agent(USER_AGENT)
-            .additional_browser_args(BROWSER_ARGS)
             .on_page_load(move |window, payload| {
                 if payload.event() != tauri::webview::PageLoadEvent::Finished {
                     return;
@@ -923,7 +941,10 @@ fn create_overlay_window(app: &AppHandle) -> Option<WebviewWindow> {
                 nudge_overlay_window(&window);
                 let state = app_ready.state::<OverlayState>();
                 let (latest, locked, theme, visible) = {
-                    let inner = state.inner.lock().unwrap();
+                    let inner = state
+                        .inner
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner());
                     (
                         inner.latest_state.clone(),
                         inner.locked,
@@ -948,12 +969,20 @@ fn create_overlay_window(app: &AppHandle) -> Option<WebviewWindow> {
                     if state.window_generation.load(Ordering::SeqCst) != generation {
                         return;
                     }
-                    let ready = state.inner.lock().unwrap().content_ready;
+                    let ready = state
+                        .inner
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner())
+                        .content_ready;
                     if !ready && fallback_app.get_webview_window(OVERLAY_LABEL).is_some() {
                         mark_overlay_content_ready(&fallback_app);
                     }
                 });
             });
+
+    if let Some(args) = crate::main_browser_args(app) {
+        builder = builder.additional_browser_args(&args);
+    }
 
     let window = match builder.build() {
         Ok(window) => window,
@@ -983,7 +1012,10 @@ fn create_overlay_window(app: &AppHandle) -> Option<WebviewWindow> {
             if nudge_event_is_artifact(logical.width, logical.height) {
                 return;
             }
-            let mut inner = state.inner.lock().unwrap();
+            let mut inner = state
+                .inner
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             if !inner.visible {
                 return;
             }
@@ -1013,7 +1045,10 @@ fn create_overlay_window(app: &AppHandle) -> Option<WebviewWindow> {
             };
             let (visible, width, height) = {
                 let state = app_handle.state::<OverlayState>();
-                let inner = state.inner.lock().unwrap();
+                let inner = state
+                    .inner
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
                 (inner.visible, inner.settings.width, inner.settings.height)
             };
             if !visible {
@@ -1032,7 +1067,10 @@ fn create_overlay_window(app: &AppHandle) -> Option<WebviewWindow> {
             }
             let changed = {
                 let state = app_handle.state::<OverlayState>();
-                let mut inner = state.inner.lock().unwrap();
+                let mut inner = state
+                    .inner
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
                 let changed = !inner
                     .settings
                     .x
@@ -1109,7 +1147,10 @@ fn ensure_overlay_window(app: &AppHandle) -> Option<WebviewWindow> {
 fn reveal_overlay(app: &AppHandle) {
     let state = app.state::<OverlayState>();
     let (visible, width, height, position, saved_x, saved_y, always_on_top, locked) = {
-        let inner = state.inner.lock().unwrap();
+        let inner = state
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         (
             inner.visible,
             inner.settings.width,
@@ -1133,7 +1174,12 @@ fn reveal_overlay(app: &AppHandle) {
     apply_always_on_top(&window, always_on_top);
     apply_lock(&window, locked);
 
-    let latest = state.inner.lock().unwrap().latest_state.clone();
+    let latest = state
+        .inner
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .latest_state
+        .clone();
     if let Some(latest) = latest {
         emit_overlay(app, "gearmusic://overlay-state", latest);
     }
@@ -1166,7 +1212,10 @@ fn reveal_overlay(app: &AppHandle) {
 fn mark_overlay_content_ready(app: &AppHandle) {
     let state = app.state::<OverlayState>();
     let pending = {
-        let mut inner = state.inner.lock().unwrap();
+        let mut inner = state
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         inner.content_ready = true;
         let pending = inner.pending_show;
         inner.pending_show = false;
@@ -1186,7 +1235,10 @@ fn schedule_overlay_warm(app: &AppHandle) {
         std::thread::sleep(Duration::from_millis(600));
         let state = app.state::<OverlayState>();
         let (authenticated, enabled, auto_show) = {
-            let inner = state.inner.lock().unwrap();
+            let inner = state
+                .inner
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             (
                 inner.authenticated,
                 inner.settings.enabled,
@@ -1216,7 +1268,7 @@ fn schedule_overlay_warm(app: &AppHandle) {
             .state::<OverlayState>()
             .inner
             .lock()
-            .unwrap()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
             .pending_auto_show;
         if pending_minimize {
             debug_log("warm replaying pending auto-show");
@@ -1236,7 +1288,10 @@ fn schedule_overlay_idle_destroy(app: &AppHandle) {
         std::thread::sleep(Duration::from_secs(30));
         let state = app.state::<OverlayState>();
         let busy = {
-            let inner = state.inner.lock().unwrap();
+            let inner = state
+                .inner
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             inner.visible || inner.pending_show
         };
         if busy {
@@ -1245,15 +1300,32 @@ fn schedule_overlay_idle_destroy(app: &AppHandle) {
         if let Some(window) = overlay_window(&app) {
             let _ = window.destroy();
         }
-        let mut inner = state.inner.lock().unwrap();
+        let mut inner = state
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         inner.content_ready = false;
     });
 }
 
 fn show_overlay(app: &AppHandle, force: bool) -> bool {
     let state = app.state::<OverlayState>();
-    let (enabled, authenticated, has_track, width, height, position, saved_x, saved_y, always_on_top, locked) = {
-        let inner = state.inner.lock().unwrap();
+    let (
+        enabled,
+        authenticated,
+        has_track,
+        width,
+        height,
+        position,
+        saved_x,
+        saved_y,
+        always_on_top,
+        locked,
+    ) = {
+        let inner = state
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let has_track = inner
             .latest_state
             .as_ref()
@@ -1305,7 +1377,10 @@ fn show_overlay(app: &AppHandle, force: bool) -> bool {
     apply_lock(&window, locked);
 
     let ready = {
-        let mut inner = state.inner.lock().unwrap();
+        let mut inner = state
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         inner.visible = true;
         // Any successful show (manual or minimize-triggered) satisfies a
         // deferred auto-show request.
@@ -1325,7 +1400,12 @@ fn show_overlay(app: &AppHandle, force: bool) -> bool {
         }
     };
 
-    let latest = state.inner.lock().unwrap().latest_state.clone();
+    let latest = state
+        .inner
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .latest_state
+        .clone();
     if let Some(latest) = latest {
         emit_overlay(app, "gearmusic://overlay-state", latest);
     }
@@ -1341,7 +1421,10 @@ fn show_overlay(app: &AppHandle, force: bool) -> bool {
             std::thread::sleep(Duration::from_millis(2500));
             let state = app_late.state::<OverlayState>();
             let should_reveal = {
-                let mut inner = state.inner.lock().unwrap();
+                let mut inner = state
+                    .inner
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
                 if inner.pending_show {
                     inner.pending_show = false;
                     inner.content_ready = true;
@@ -1378,7 +1461,10 @@ fn schedule_overlay_show_retry(app: &AppHandle, force: bool) {
             std::thread::sleep(Duration::from_millis(50));
             let state = app.state::<OverlayState>();
             let (enabled, authenticated) = {
-                let inner = state.inner.lock().unwrap();
+                let inner = state
+                    .inner
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
                 (inner.settings.enabled, inner.authenticated)
             };
             if !enabled || !authenticated {
@@ -1411,7 +1497,10 @@ fn schedule_overlay_show_retry(app: &AppHandle, force: bool) {
 fn close_overlay(app: &AppHandle) {
     {
         let state = app.state::<OverlayState>();
-        let mut inner = state.inner.lock().unwrap();
+        let mut inner = state
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         inner.visible = false;
         inner.manual_open = false;
         inner.auto_opened = false;
@@ -1443,7 +1532,10 @@ fn close_overlay(app: &AppHandle) {
 fn toggle_overlay(app: &AppHandle) -> bool {
     let state = app.state::<OverlayState>();
     let (enabled, authenticated, visible) = {
-        let inner = state.inner.lock().unwrap();
+        let inner = state
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         (inner.settings.enabled, inner.authenticated, inner.visible)
     };
     if !enabled || !authenticated {
@@ -1536,7 +1628,10 @@ fn map_key(raw: &str) -> String {
 fn handle_shortcut(app: &AppHandle, action: &str) {
     let state = app.state::<OverlayState>();
     let (authenticated, enabled, paused) = {
-        let inner = state.inner.lock().unwrap();
+        let inner = state
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         (
             inner.authenticated,
             inner.settings.enabled,
@@ -1594,7 +1689,7 @@ fn send_media_action(app: &AppHandle, kind: &str, payload: Value) {
         .state::<OverlayState>()
         .inner
         .lock()
-        .unwrap()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
         .authenticated
     {
         return;
@@ -1610,7 +1705,10 @@ fn send_media_action(app: &AppHandle, kind: &str, payload: Value) {
 fn register_shortcuts(app: &AppHandle) {
     let state = app.state::<OverlayState>();
     let (bindings, paused) = {
-        let inner = state.inner.lock().unwrap();
+        let inner = state
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut bindings: Vec<(String, String)> = Vec::new();
         if !inner.settings.shortcut.trim().is_empty() {
             bindings.push(("toggleOverlay".into(), inner.settings.shortcut.clone()));
@@ -1655,7 +1753,10 @@ fn register_shortcuts(app: &AppHandle) {
     }
 
     {
-        let mut inner = state.inner.lock().unwrap();
+        let mut inner = state
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         for (action, status) in &statuses {
             inner.status.insert(action.clone(), status.clone());
         }
@@ -1668,7 +1769,10 @@ fn register_shortcuts(app: &AppHandle) {
 fn toggle_lock(app: &AppHandle) -> bool {
     let state = app.state::<OverlayState>();
     let locked = {
-        let mut inner = state.inner.lock().unwrap();
+        let mut inner = state
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         inner.locked = !inner.locked;
         inner.locked
     };
@@ -1692,7 +1796,10 @@ fn apply_settings(app: &AppHandle, patch: OverlaySettingsPatch) {
     let mut idle_destroy = false;
 
     {
-        let mut inner = state.inner.lock().unwrap();
+        let mut inner = state
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let settings = &mut inner.settings;
 
         if let Some(enabled) = patch.enabled {
@@ -1822,7 +1929,10 @@ fn apply_settings(app: &AppHandle, patch: OverlaySettingsPatch) {
     }
     if bounds_changed {
         let (width, height, position, saved_x, saved_y, visible) = {
-            let inner = state.inner.lock().unwrap();
+            let inner = state
+                .inner
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             (
                 inner.settings.width,
                 inner.settings.height,
@@ -1851,7 +1961,11 @@ fn apply_settings(app: &AppHandle, patch: OverlaySettingsPatch) {
     // which drops the manual click-through bits. Restore them while locked.
     if always_on_top.is_some() || bounds_changed {
         if let Some(window) = overlay_window(app) {
-            let locked = state.inner.lock().unwrap().locked;
+            let locked = state
+                .inner
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .locked;
             if locked {
                 apply_lock(&window, true);
             }
@@ -1861,7 +1975,13 @@ fn apply_settings(app: &AppHandle, patch: OverlaySettingsPatch) {
     if warm {
         schedule_overlay_warm(app);
     }
-    if idle_destroy && !state.inner.lock().unwrap().visible {
+    if idle_destroy
+        && !state
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .visible
+    {
         schedule_overlay_idle_destroy(app);
     }
 
@@ -1890,7 +2010,7 @@ pub async fn overlay_update_state(app: AppHandle, state: Value) -> bool {
     on_main(app, move |app| {
         let overlay = app.state::<OverlayState>();
         let (authenticated, visible, manual_open) = {
-            let mut inner = overlay.inner.lock().unwrap();
+            let mut inner = overlay.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
             // Keep the latest player state even before the auth command lands.
             // The renderer sends the restored track early; dropping it here
             // used to leave the warm overlay with no track to show.
@@ -1901,7 +2021,7 @@ pub async fn overlay_update_state(app: AppHandle, state: Value) -> bool {
             .get("track")
             .map(|track| !track.is_null())
             .unwrap_or(false);
-        let pending_auto_show = overlay.inner.lock().unwrap().pending_auto_show;
+        let pending_auto_show = overlay.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).pending_auto_show;
         debug_log(&format!(
             "state auth={authenticated} track={has_track} pending={pending_auto_show} visible={visible}"
         ));
@@ -1938,7 +2058,10 @@ pub async fn overlay_update_state(app: AppHandle, state: Value) -> bool {
 pub fn overlay_ready(app: AppHandle) -> bool {
     let overlay = app.state::<OverlayState>();
     let (latest, locked, theme, visible) = {
-        let inner = overlay.inner.lock().unwrap();
+        let inner = overlay
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         (
             inner.latest_state.clone(),
             inner.locked,
@@ -1977,7 +2100,11 @@ pub async fn overlay_toggle(app: AppHandle) -> bool {
 
 #[tauri::command]
 pub fn overlay_is_open(app: AppHandle) -> bool {
-    app.state::<OverlayState>().inner.lock().unwrap().visible
+    app.state::<OverlayState>()
+        .inner
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .visible
 }
 
 #[tauri::command]
@@ -1989,7 +2116,10 @@ pub async fn overlay_close(app: AppHandle) {
 pub fn overlay_pause_shortcuts(app: AppHandle, paused: bool) {
     {
         let state = app.state::<OverlayState>();
-        let mut inner = state.inner.lock().unwrap();
+        let mut inner = state
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         if inner.shortcuts_paused == paused {
             return;
         }
@@ -1998,7 +2128,10 @@ pub fn overlay_pause_shortcuts(app: AppHandle, paused: bool) {
     if paused {
         let _ = app.global_shortcut().unregister_all();
         let state = app.state::<OverlayState>();
-        let mut inner = state.inner.lock().unwrap();
+        let mut inner = state
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         inner.status.clear();
         let snapshot = inner.status.clone();
         drop(inner);
@@ -2011,7 +2144,10 @@ pub fn overlay_pause_shortcuts(app: AppHandle, paused: bool) {
 #[tauri::command]
 pub fn overlay_get_initial_state(app: AppHandle) -> Option<Value> {
     let state = app.state::<OverlayState>();
-    let inner = state.inner.lock().unwrap();
+    let inner = state
+        .inner
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     if !inner.authenticated {
         return None;
     }
@@ -2021,7 +2157,10 @@ pub fn overlay_get_initial_state(app: AppHandle) -> Option<Value> {
 #[tauri::command]
 pub fn overlay_get_size(app: AppHandle) -> OverlaySize {
     let state = app.state::<OverlayState>();
-    let inner = state.inner.lock().unwrap();
+    let inner = state
+        .inner
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     OverlaySize {
         width: inner.settings.width,
         height: inner.settings.height,
@@ -2034,14 +2173,24 @@ pub async fn overlay_resize_window(app: AppHandle, width: f64, height: f64) {
         let state = app.state::<OverlayState>();
         let (width, height) = normalized_size(width, height);
         {
-            let mut inner = state.inner.lock().unwrap();
+            let mut inner = state
+                .inner
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             inner.settings.width = width;
             inner.settings.height = height;
         }
         if let Some(window) = overlay_window(app) {
             let (position, saved_x, saved_y) = {
-                let inner = state.inner.lock().unwrap();
-                (inner.settings.position.clone(), inner.settings.x, inner.settings.y)
+                let inner = state
+                    .inner
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                (
+                    inner.settings.position.clone(),
+                    inner.settings.x,
+                    inner.settings.y,
+                )
             };
             let (x, y) = overlay_bounds(app, width, height, &position, saved_x, saved_y);
             apply_bounds(&window, x, y, width, height);
@@ -2072,7 +2221,7 @@ pub fn overlay_get_theme(app: AppHandle) -> String {
     app.state::<OverlayState>()
         .inner
         .lock()
-        .unwrap()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
         .settings
         .theme
         .clone()
@@ -2080,7 +2229,11 @@ pub fn overlay_get_theme(app: AppHandle) -> String {
 
 #[tauri::command]
 pub fn overlay_get_locked(app: AppHandle) -> bool {
-    app.state::<OverlayState>().inner.lock().unwrap().locked
+    app.state::<OverlayState>()
+        .inner
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .locked
 }
 
 #[tauri::command]
@@ -2088,7 +2241,10 @@ pub async fn overlay_set_locked(app: AppHandle, locked: bool) -> bool {
     on_main(app, move |app| {
         let state = app.state::<OverlayState>();
         {
-            let mut inner = state.inner.lock().unwrap();
+            let mut inner = state
+                .inner
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             inner.locked = locked;
         }
         if let Some(window) = overlay_window(app) {
@@ -2115,7 +2271,10 @@ pub fn overlay_set_authenticated(app: AppHandle, authenticated: bool) {
     let state = app.state::<OverlayState>();
     let was;
     {
-        let mut inner = state.inner.lock().unwrap();
+        let mut inner = state
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         was = inner.authenticated;
         inner.authenticated = authenticated;
     }
@@ -2126,7 +2285,10 @@ pub fn overlay_set_authenticated(app: AppHandle, authenticated: bool) {
             let _ = window.destroy();
         }
         let state = app.state::<OverlayState>();
-        let mut inner = state.inner.lock().unwrap();
+        let mut inner = state
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         inner.content_ready = false;
         inner.pending_show = false;
         if was {
@@ -2146,7 +2308,7 @@ pub fn shortcuts_get_status(app: AppHandle) -> HashMap<String, String> {
     app.state::<OverlayState>()
         .inner
         .lock()
-        .unwrap()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
         .status
         .clone()
 }
@@ -2155,7 +2317,10 @@ pub fn shortcuts_get_status(app: AppHandle) -> HashMap<String, String> {
 pub fn on_main_minimized(app: &AppHandle) {
     let state = app.state::<OverlayState>();
     let (authenticated, enabled, auto_show) = {
-        let inner = state.inner.lock().unwrap();
+        let inner = state
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         (
             inner.authenticated,
             inner.settings.enabled,
@@ -2171,7 +2336,11 @@ pub fn on_main_minimized(app: &AppHandle) {
     // Record the request before trying: a cold start can minimize before the
     // player has restored a track, in which case `show_overlay` refuses and
     // the request must survive until the first track state arrives.
-    state.inner.lock().unwrap().pending_auto_show = true;
+    state
+        .inner
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .pending_auto_show = true;
     debug_log(&format!("minimize pending set auth={authenticated}"));
     if authenticated {
         // Clears the flag when the overlay is actually shown. If the warm
@@ -2192,7 +2361,10 @@ pub fn on_main_minimized(app: &AppHandle) {
 pub fn on_main_restored(app: &AppHandle) {
     let state = app.state::<OverlayState>();
     let close_auto = {
-        let mut inner = state.inner.lock().unwrap();
+        let mut inner = state
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         // Restoring before auth finished cancels the deferred auto-show.
         inner.pending_auto_show = false;
         let close = inner.auto_opened && !inner.manual_open;
@@ -2205,7 +2377,10 @@ pub fn on_main_restored(app: &AppHandle) {
     }
     if let Some(window) = overlay_window(app) {
         let (always_on_top, locked) = {
-            let inner = state.inner.lock().unwrap();
+            let inner = state
+                .inner
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             (inner.settings.always_on_top, inner.locked)
         };
         apply_always_on_top(&window, always_on_top);

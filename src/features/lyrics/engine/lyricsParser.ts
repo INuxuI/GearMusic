@@ -33,9 +33,21 @@ function tryParseRichsync(raw: string): Lyric[] | null {
     ) {
       return null;
     }
-    return lines.map((line: any): Lyric => {
+    const timedLines = lines.filter(
+      (line: any) =>
+        line && typeof line.ts === "number" && Number.isFinite(line.ts),
+    );
+    if (timedLines.length === 0) return null;
+    return timedLines.map((line: any, index: number): Lyric => {
       const startMs = Math.round(line.ts * 1000);
-      const endMs = Math.round(line.te * 1000);
+      const nextLine = timedLines[index + 1];
+      // A missing end time falls back to the next line's start (or zero length).
+      const endMs =
+        typeof line.te === "number" && Number.isFinite(line.te)
+          ? Math.round(line.te * 1000)
+          : nextLine
+            ? Math.round(nextLine.ts * 1000)
+            : startMs;
       const durationMs = Math.max(0, endMs - startMs);
       const wordsArray: { c: string; o?: number }[] = Array.isArray(line.l)
         ? line.l

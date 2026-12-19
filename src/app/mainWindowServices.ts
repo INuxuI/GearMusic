@@ -1,4 +1,3 @@
-import { initTelemetry } from "@/shared/telemetry";
 import {
   forgetStorageAnalytics,
   initBackgroundStorageAnalytics,
@@ -14,7 +13,6 @@ import { initAuth } from "@/features/auth/store/authStore";
 
 export function initMainWindowServices() {
   initAuth();
-  initTelemetry();
   initBackgroundStorageAnalytics();
   initClientVisitorSession();
   initBundleStampLog();

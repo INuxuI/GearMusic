@@ -159,6 +159,16 @@ describe("useSongMenuItems", () => {
     );
   });
 
+  it("does not offer a change-version entry on tracks", () => {
+    const getResult = renderHookHelper({
+      id: "track-789",
+      title: "ROY",
+      artists: "Nsqk",
+      coverUrl: "https://covers.tryliner.fun/album.jpg",
+    });
+    expect(getResult().map((item) => item.id)).not.toContain("change-version");
+  });
+
   it("adds a remove-from-queue entry only for queue rows", () => {
     const onRemoveFromQueue = vi.fn();
     const entry = renderHookHelper({

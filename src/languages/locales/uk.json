@@ -57,7 +57,13 @@
       "home": "Головна",
       "search": "Пошук",
       "library": "Бібліотека",
-      "settings": "Налаштування"
+      "settings": "Налаштування",
+      "playlists": "Твої плейлисти",
+      "new_playlist": "Новий плейлист",
+      "collapse": "Згорнути бічну панель",
+      "expand": "Закріпити бічну панель",
+      "local_session": "Локальний сеанс",
+      "navigation": "Навігація"
     },
     "loading": "Завантаження",
     "signed_in": "У системі",
@@ -203,7 +209,18 @@
     "songs_many": "{count} пісень",
     "env_warning": "Застосунок має працювати всередині Electron — діплінки, перевірки з'єднання та шаринг потребують десктоп-мосту.",
     "env_skip": "Пропустити",
-    "songs_other": "{count} пісні"
+    "songs_other": "{count} пісні",
+    "play": "Відтворити",
+    "pause": "Пауза",
+    "see_all": "Показати все",
+    "manage": "Керувати",
+    "playlist_kind": "Плейлист",
+    "plays_one": "{count} прослуховування",
+    "plays_few": "{count} прослуховування",
+    "plays_many": "{count} прослуховувань",
+    "plays_other": "{count} прослуховування",
+    "plays_plural": "{count} прослуховувань",
+    "search_placeholder": "Знайти трек…"
   },
   "home": {
     "speedDial": "Швидкий доступ",
@@ -222,7 +239,24 @@
     "popularPlaylists": "Популярні плейлисти",
     "dailyMixes": "Ваші мікси",
     "dailyMixesSubtitle": "Свіжі мікси на основі улюблених артистів та жанрів",
-    "load_failed": "Не вдалося завантажити головну"
+    "load_failed": "Не вдалося завантажити головну",
+    "dashboardSubtitle": "Твій звук моменту.",
+    "nowPlaying": "Зараз грає",
+    "resume": "Продовжити",
+    "upNext": "Далі",
+    "open_queue": "Відкрити чергу",
+    "recentlyListened": "Нещодавно прослухані",
+    "yourTopTracks": "Твої найпрослуховуваніші",
+    "period_7d": "7 днів",
+    "period_30d": "30 днів",
+    "period_all": "Усі",
+    "top_empty_7d": "Немає прослуховувань за останні 7 днів",
+    "top_empty_30d": "Немає прослуховувань за останні 30 днів",
+    "top_empty_all": "Прослуховувань ще не записано",
+    "yourPlaylists": "Твої плейлисти",
+    "stat_listening_time": "{value} прослухано",
+    "seek_position": "Позиція відтворення",
+    "no_playlists": "Плейлистів ще немає"
   },
   "library": {
     "title": "Бібліотека",
@@ -1431,6 +1465,7 @@
     "previous": "Previous",
     "nowPlaying": "Listening: {title}",
     "noPermission": "No permission",
-    "action": "Action"
+    "action": "Action",
+    "sidebarSubtitle": "Спільна кімната наживо"
   }
 }

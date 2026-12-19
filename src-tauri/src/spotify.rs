@@ -34,50 +34,86 @@ impl SpotifySession {
 }
 
 pub struct SpotifyState {
+    root: PathBuf,
     path: PathBuf,
     session: Mutex<Option<SpotifySession>>,
 }
 
 impl SpotifyState {
-    pub fn new(path: PathBuf) -> Self {
-        let session = read_session(&path);
+    pub fn new(root: PathBuf) -> Self {
+        let path = root.join("auth").join("spotify-session.json");
+        let (session, legacy) = read_session(&root, &path);
+        if legacy {
+            if let Some(session) = session.as_ref() {
+                let _ = write_session(&root, &path, Some(session));
+            }
+        }
         Self {
+            root,
             path,
             session: Mutex::new(session),
         }
     }
 
-    fn save(&self, session: Option<SpotifySession>) {
-        write_session(&self.path, session.as_ref());
-        *self.session.lock().unwrap() = session;
+    fn save(&self, session: Option<SpotifySession>) -> Result<(), String> {
+        write_session(&self.root, &self.path, session.as_ref())?;
+        *self
+            .session
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = session;
+        Ok(())
     }
 }
 
-fn read_session(path: &PathBuf) -> Option<SpotifySession> {
-    let text = std::fs::read_to_string(path).ok()?;
-    let session = serde_json::from_str::<SpotifySession>(&text).ok()?;
+fn parse_session(text: &str) -> Option<SpotifySession> {
+    let session = serde_json::from_str::<SpotifySession>(text).ok()?;
     session.is_valid().then_some(session)
 }
 
-fn write_session(path: &PathBuf, session: Option<&SpotifySession>) {
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
+/// Returns the session and whether it came from the legacy plaintext file.
+fn read_session(root: &PathBuf, path: &PathBuf) -> (Option<SpotifySession>, bool) {
+    let Ok(bytes) = std::fs::read(path) else {
+        return (None, false);
+    };
+    if let Ok(plain) = crate::safe_storage::decrypt(root, &bytes) {
+        return (parse_session(&plain), false);
     }
+    let Ok(text) = String::from_utf8(bytes) else {
+        return (None, false);
+    };
+    let session = parse_session(&text);
+    let legacy = session.is_some();
+    (session, legacy)
+}
+
+fn write_session(
+    root: &PathBuf,
+    path: &PathBuf,
+    session: Option<&SpotifySession>,
+) -> Result<(), String> {
     match session {
         Some(session) => {
-            if let Ok(text) = serde_json::to_vec_pretty(session) {
-                let _ = std::fs::write(path, text);
-            }
+            let plain = serde_json::to_string(session).map_err(|err| err.to_string())?;
+            crate::safe_storage::write_encrypted_file(root, path, &plain)
         }
         None => {
-            let _ = std::fs::remove_file(path);
+            if let Err(err) = std::fs::remove_file(path) {
+                if err.kind() != std::io::ErrorKind::NotFound {
+                    return Err(err.to_string());
+                }
+            }
+            Ok(())
         }
     }
 }
 
 #[tauri::command]
 pub fn spotify_auth_get(state: tauri::State<'_, SpotifyState>) -> Option<SpotifySession> {
-    state.session.lock().unwrap().clone()
+    state
+        .session
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clone()
 }
 
 #[tauri::command]
@@ -88,13 +124,18 @@ pub fn spotify_auth_set(
     let session = next
         .and_then(|value| serde_json::from_value::<SpotifySession>(value).ok())
         .filter(SpotifySession::is_valid);
-    state.save(session.clone());
+    if let Err(error) = state.save(session.clone()) {
+        eprintln!("[spotify] could not save session: {error}");
+    }
     session
 }
 
 #[tauri::command]
 pub fn spotify_auth_sign_out(state: tauri::State<'_, SpotifyState>) -> bool {
-    state.save(None);
+    if let Err(error) = state.save(None) {
+        eprintln!("[spotify] could not clear session: {error}");
+        return false;
+    }
     true
 }
 
@@ -107,12 +148,10 @@ pub async fn spotify_auth_sign_in(
     if client_id.is_empty() {
         return Err("A Spotify Client ID is required.".to_string());
     }
-    let path = state.path.clone();
     let session = tauri::async_runtime::spawn_blocking(move || authorize(&client_id))
         .await
         .map_err(|err| err.to_string())??;
-    write_session(&path, Some(&session));
-    *state.session.lock().unwrap() = Some(session.clone());
+    state.save(Some(session.clone()))?;
     Ok(session)
 }
 
@@ -332,3 +371,68 @@ fn decode_uri(value: &str) -> String {
     String::from_utf8_lossy(&decoded).to_string()
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_root(name: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!(
+            "gearmusic-spotify-{name}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("temp root");
+        root
+    }
+
+    fn sample_session() -> SpotifySession {
+        SpotifySession {
+            access_token: "access-secret".into(),
+            refresh_token: "refresh-secret".into(),
+            expires_at: 4_000_000_000_000.0,
+            client_id: "client-id".into(),
+            scope: None,
+        }
+    }
+
+    #[test]
+    fn session_file_is_encrypted_and_roundtrips() {
+        let root = temp_root("roundtrip");
+        let path = root.join("auth").join("spotify-session.json");
+        let session = sample_session();
+        write_session(&root, &path, Some(&session)).expect("write");
+        let raw = std::fs::read(&path).expect("raw file");
+        assert!(!String::from_utf8_lossy(&raw).contains("refresh-secret"));
+        let (stored, legacy) = read_session(&root, &path);
+        assert!(!legacy);
+        assert_eq!(stored.expect("stored").refresh_token, "refresh-secret");
+        write_session(&root, &path, None).expect("clear");
+        assert!(!path.exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn legacy_plaintext_session_is_migrated() {
+        let root = temp_root("legacy");
+        let path = root.join("auth").join("spotify-session.json");
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("dir");
+        let plain = serde_json::to_string(&sample_session()).expect("json");
+        std::fs::write(&path, &plain).expect("legacy write");
+        let state = SpotifyState::new(root.clone());
+        assert_eq!(
+            state
+                .session
+                .lock()
+                .expect("lock")
+                .as_ref()
+                .map(|session| session.access_token.as_str()),
+            Some("access-secret")
+        );
+        let raw = std::fs::read(&path).expect("raw file");
+        assert!(!String::from_utf8_lossy(&raw).contains("refresh-secret"));
+        let (stored, legacy) = read_session(&root, &path);
+        assert!(!legacy);
+        assert!(stored.is_some());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}

@@ -16,6 +16,9 @@ type LikedData = { tracks: Track[]; total: number };
 const EMPTY: LikedData = { tracks: [], total: 0 };
 
 const optimisticOverrides = new Map<string, boolean>();
+const optimisticTracks = new Map<string, Track>();
+const mutationTokens = new Map<string, symbol>();
+const pendingMutations = new Map<string, Promise<void>>();
 const listeners = new Set<() => void>();
 
 let view = {
@@ -39,7 +42,8 @@ function buildView(): typeof view {
   );
   for (const [id, liked] of optimisticOverrides) {
     if (liked && !tracks.some((track) => track.id === id)) {
-      const known = base.find((track) => track.id === id);
+      const known =
+        optimisticTracks.get(id) ?? base.find((track) => track.id === id);
       if (known) tracks = [known, ...tracks];
     }
   }
@@ -171,37 +175,66 @@ function showMirrorResult(trackId: string) {
  * callers can keep passing an id; metadata is then resolved from the local
  * cache or the public catalog.
  */
-export async function setTrackLiked(
+export function setTrackLiked(
   trackId: string,
   liked: boolean,
   track?: Track,
 ): Promise<void> {
-  if (!trackId) return;
+  if (!trackId) return Promise.resolve();
+  const token = Symbol(trackId);
+  mutationTokens.set(trackId, token);
   optimisticOverrides.set(trackId, liked);
+  if (track) optimisticTracks.set(trackId, track);
   emit();
 
-  try {
-    if (liked) {
-      const resolved =
-        (await resolveTrack(trackId, track)) ?? placeholderTrack(trackId);
-      useLocalLikesStore.getState().setLiked(resolved, true);
-    } else {
-      const existing =
-        track ??
-        useLocalLikesStore
-          .getState()
-          .tracks.find((item) => item.id === trackId) ??
-        placeholderTrack(trackId);
-      useLocalLikesStore.getState().setLiked(existing, false);
-    }
-  } finally {
-    optimisticOverrides.delete(trackId);
-    emit();
-  }
+  const isStale = () => mutationTokens.get(trackId) !== token;
 
-  notifyLibraryChanged();
-  if (liked) showMirrorResult(trackId);
-  else void unmirrorLikeToYoutube(trackId);
+  const run = async () => {
+    try {
+      // A newer toggle owns this track: applying this one would only add an
+      // obsolete mirror call that a newer unmirror could race.
+      if (isStale()) return;
+      if (liked) {
+        const resolved =
+          (await resolveTrack(trackId, track)) ?? placeholderTrack(trackId);
+        if (isStale()) return;
+        useLocalLikesStore.getState().setLiked(resolved, true);
+      } else {
+        const existing =
+          track ??
+          useLocalLikesStore
+            .getState()
+            .tracks.find((item) => item.id === trackId) ??
+          placeholderTrack(trackId);
+        useLocalLikesStore.getState().setLiked(existing, false);
+      }
+    } finally {
+      // A newer toggle for the same track owns the optimistic state now.
+      if (mutationTokens.get(trackId) === token) {
+        mutationTokens.delete(trackId);
+        optimisticOverrides.delete(trackId);
+        optimisticTracks.delete(trackId);
+        emit();
+      }
+    }
+
+    notifyLibraryChanged();
+    if (liked) showMirrorResult(trackId);
+    else void unmirrorLikeToYoutube(trackId);
+  };
+
+  // Serialize mutations per track so a slow metadata lookup cannot undo a
+  // later toggle.
+  const previous = pendingMutations.get(trackId) ?? Promise.resolve();
+  const settled = previous.catch(() => {}).then(run);
+  pendingMutations.set(trackId, settled);
+  const cleanup = () => {
+    if (pendingMutations.get(trackId) === settled) {
+      pendingMutations.delete(trackId);
+    }
+  };
+  settled.then(cleanup, cleanup);
+  return settled;
 }
 
 export function toggleTrackLike(

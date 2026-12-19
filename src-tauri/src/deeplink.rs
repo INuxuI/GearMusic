@@ -130,14 +130,20 @@ pub fn find_deeplink_arg<I: IntoIterator<Item = String>>(args: I) -> Option<Stri
 
 fn store(app: &AppHandle, target: DeeplinkTarget) {
     let state = app.state::<DeeplinkState>();
-    let mut inner = state.inner.lock().unwrap();
+    let mut inner = state
+        .inner
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     inner.pending = Some(target);
 }
 
 pub fn deliver(app: &AppHandle, target: DeeplinkTarget) {
     let state = app.state::<DeeplinkState>();
     let ready = {
-        let mut inner = state.inner.lock().unwrap();
+        let mut inner = state
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         if inner.ready {
             true
         } else {
@@ -174,7 +180,10 @@ pub fn handle_second_instance(app: &AppHandle, argv: &[String]) {
 
 #[tauri::command]
 pub fn deeplink_take_pending(state: State<'_, DeeplinkState>) -> Option<DeeplinkTarget> {
-    let mut inner = state.inner.lock().unwrap();
+    let mut inner = state
+        .inner
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     inner.ready = true;
     inner.pending.take()
 }

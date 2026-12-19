@@ -603,3 +603,84 @@ html[data-hover-reset] [data-window-controls] button:hover {
 .lyrics-edge-fog[data-at-bottom] {
   --lyrics-fog-bottom: 0%;
 }
+
+/* Collapsible sidebar: rail by default, expands over the main column on hover/focus */
+.gm-sidebar-rail {
+  width: 52px;
+  padding: 14px 6px 10px;
+}
+.gm-sidebar-rail:hover,
+.gm-sidebar-rail:focus-within,
+.gm-sidebar-rail[data-rail-open="true"] {
+  width: 236px;
+  padding: 16px 12px 12px;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.08) inset,
+    0 30px 70px rgba(0, 0, 0, 0.55);
+  z-index: 1;
+}
+.gm-sidebar-rail:not(:hover):not(:focus-within):not([data-rail-open="true"]) .gm-hide-rail {
+  display: none;
+}
+.gm-sidebar-rail:not(:hover):not(:focus-within):not([data-rail-open="true"]) .gm-brand {
+  justify-content: center;
+  padding: 2px 0 16px;
+}
+.gm-sidebar-rail:not(:hover):not(:focus-within):not([data-rail-open="true"]) .gm-nav {
+  align-items: center;
+  gap: 4px;
+}
+.gm-sidebar-rail:not(:hover):not(:focus-within):not([data-rail-open="true"]) .gm-nav-item {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  gap: 0;
+  justify-content: center;
+}
+.gm-sidebar-rail:not(:hover):not(:focus-within):not([data-rail-open="true"]) .gm-divider {
+  margin: 12px 8px;
+}
+.gm-sidebar-rail:not(:hover):not(:focus-within):not([data-rail-open="true"]) .gm-side-label {
+  display: none;
+}
+.gm-sidebar-rail:not(:hover):not(:focus-within):not([data-rail-open="true"]) .gm-playlist-list {
+  align-items: center;
+  gap: 6px;
+}
+.gm-sidebar-rail:not(:hover):not(:focus-within):not([data-rail-open="true"]) .gm-playlist-row {
+  width: 40px;
+  padding: 3px;
+  gap: 0;
+  justify-content: center;
+}
+.gm-sidebar-rail:not(:hover):not(:focus-within):not([data-rail-open="true"]) .gm-side-bottom {
+  align-items: center;
+}
+.gm-sidebar-rail:not(:hover):not(:focus-within):not([data-rail-open="true"]) .gm-listen-card {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  gap: 0;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.gm-sidebar-rail:not(:hover):not(:focus-within):not([data-rail-open="true"]) .gm-profile {
+  padding: 6px 0 2px;
+  gap: 0;
+  justify-content: center;
+}
+
+/* Background window (unfocused, minimized or hidden to tray): audio keeps
+   playing, so every continuous visual has to stop. Without this, WebView2
+   re-runs backdrop blurs and the progress transition at 60 fps in the
+   background (~52% GPU, ~6% CPU of all cores). Focus restores the glass. */
+/* Only the unprefixed declaration on purpose: Lightning CSS keeps just the
+   last-prefixed property, which Chromium drops, leaving the blur active. */
+:root[data-window-inactive] *,
+:root[data-window-inactive] *::before,
+:root[data-window-inactive] *::after {
+  backdrop-filter: none !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+  animation-play-state: paused !important;
+}

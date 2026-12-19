@@ -57,7 +57,13 @@
       "home": "Главная",
       "search": "Поиск",
       "library": "Библиотека",
-      "settings": "Настройки"
+      "settings": "Настройки",
+      "playlists": "Твои плейлисты",
+      "new_playlist": "Новый плейлист",
+      "collapse": "Свернуть боковую панель",
+      "expand": "Закрепить боковую панель",
+      "local_session": "Локальный сеанс",
+      "navigation": "Навигация"
     },
     "loading": "Загрузка",
     "signed_in": "В системе",
@@ -203,7 +209,18 @@
     "songs_many": "{count} песен",
     "env_warning": "Приложение должно работать внутри Electron — диплинки, проверки соединения и шаринг нуждаются в десктоп-мосте.",
     "env_skip": "Пропустить",
-    "songs_other": "{count} песни"
+    "songs_other": "{count} песни",
+    "play": "Играть",
+    "pause": "Пауза",
+    "see_all": "Показать все",
+    "manage": "Управлять",
+    "playlist_kind": "Плейлист",
+    "plays_one": "{count} прослушивание",
+    "plays_few": "{count} прослушивания",
+    "plays_many": "{count} прослушиваний",
+    "plays_other": "{count} прослушивания",
+    "plays_plural": "{count} прослушиваний",
+    "search_placeholder": "Найти трек…"
   },
   "home": {
     "speedDial": "Быстрый доступ",
@@ -222,7 +239,24 @@
     "popularPlaylists": "Популярные плейлисты",
     "dailyMixes": "Ваши миксы",
     "dailyMixesSubtitle": "Свежие миксы на основе любимых артистов и жанров",
-    "load_failed": "Не удалось загрузить главную"
+    "load_failed": "Не удалось загрузить главную",
+    "dashboardSubtitle": "Твой звук момента.",
+    "nowPlaying": "Сейчас играет",
+    "resume": "Продолжить",
+    "upNext": "Далее",
+    "open_queue": "Открыть очередь",
+    "recentlyListened": "Недавно прослушано",
+    "yourTopTracks": "Твои самые прослушиваемые",
+    "period_7d": "7 дней",
+    "period_30d": "30 дней",
+    "period_all": "Все",
+    "top_empty_7d": "Нет прослушиваний за последние 7 дней",
+    "top_empty_30d": "Нет прослушиваний за последние 30 дней",
+    "top_empty_all": "Прослушивания пока не записаны",
+    "yourPlaylists": "Твои плейлисты",
+    "stat_listening_time": "{value} прослушивания",
+    "seek_position": "Позиция воспроизведения",
+    "no_playlists": "Плейлистов пока нет"
   },
   "library": {
     "title": "Библиотека",
@@ -1439,6 +1473,7 @@
     "previous": "Previous",
     "nowPlaying": "Listening: {title}",
     "noPermission": "No permission",
-    "action": "Action"
+    "action": "Action",
+    "sidebarSubtitle": "Общая комната в реальном времени"
   }
 }

@@ -27,6 +27,9 @@ import {
 import type { GearMusicProfile, PinnedItem } from "../types";
 import { isSafeHttpUrl } from "../links";
 
+const SOCIAL_CARD =
+  "rounded-[18px] border border-border-alpha-14 bg-bg-glass shadow-[0_1px_0_rgba(255,255,255,0.05)_inset] backdrop-blur-[26px] backdrop-saturate-[1.35]";
+
 interface PinTrackOption {
   id: string;
   title: string;
@@ -566,8 +569,8 @@ export function SocialPanel() {
 
   if (!user) {
     return (
-      <div className="flex flex-col gap-[16px]">
-        <div className="flex flex-col gap-[12px] rounded-panel border border-dashed border-border-primary bg-fill-subtle p-[20px]">
+      <div className="flex flex-col gap-[20px]">
+        <div className={`${SOCIAL_CARD} flex flex-col gap-[12px] border-dashed p-[20px]`}>
           <p className="m-0 text-[13px] font-[600] text-text-tertiary">
             {t("social.local_section_title")}
           </p>
@@ -580,7 +583,7 @@ export function SocialPanel() {
               setNickname("");
               window.dispatchEvent(new Event("gearmusic:show-account"));
             }}
-            className="h-[34px] w-fit cursor-pointer rounded-[9px] border-0 bg-btn-primary-bg px-[14px] text-[12px] font-[600] text-btn-primary-text"
+            className="h-[36px] w-fit cursor-pointer rounded-full border-0 bg-btn-primary-bg px-[15px] text-[12px] font-semibold text-btn-primary-text shadow-[0_8px_22px_rgba(0,0,0,0.32)] transition-transform duration-150 hover:-translate-y-px active:scale-[0.97]"
           >
             {t("social.create_account")}
           </button>
@@ -594,8 +597,8 @@ export function SocialPanel() {
   const totalMinutes = Math.round(stats.totalMs / 60000);
 
   return (
-    <div className="flex flex-col gap-[16px]">
-      <section className="rounded-panel bg-bg-panel p-[18px]">
+    <div className="flex flex-col gap-[20px]">
+      <section className={`${SOCIAL_CARD} p-[18px]`}>
         <div className="flex items-start gap-[14px]">
           <div className="flex h-[62px] w-[62px] shrink-0 items-center justify-center overflow-hidden rounded-[16px] bg-fill-hover text-[22px] font-[700] text-text-secondary">
             {avatarUrl ? (
@@ -625,7 +628,7 @@ export function SocialPanel() {
             <button
               type="button"
               onClick={() => void signOut()}
-              className="h-[26px] cursor-pointer rounded-[8px] border-0 bg-fill-hover px-[10px] text-[11px] text-text-secondary"
+              className="h-[28px] cursor-pointer rounded-full border border-border-alpha-14 bg-fill px-[11px] text-[11px] text-text-secondary backdrop-blur-[18px] hover:bg-fill-hover hover:text-text-primary"
             >
               {t("social.sign_out")}
             </button>
@@ -635,7 +638,7 @@ export function SocialPanel() {
                 setEditing((v) => !v);
                 setProfileError(null);
               }}
-              className="h-[26px] cursor-pointer rounded-[8px] border-0 bg-fill-hover px-[10px] text-[11px] text-text-secondary"
+              className="h-[28px] cursor-pointer rounded-full border border-border-alpha-14 bg-fill px-[11px] text-[11px] text-text-secondary backdrop-blur-[18px] hover:bg-fill-hover hover:text-text-primary"
             >
               {t("social.editProfile")}
             </button>
@@ -662,7 +665,7 @@ export function SocialPanel() {
               <button
                 type="button"
                 onClick={() => avatarInputRef.current?.click()}
-                className="h-[30px] cursor-pointer rounded-[8px] border-0 bg-fill-hover px-[10px] text-[11px] text-text-secondary"
+                className="h-[30px] cursor-pointer rounded-full border border-border-alpha-14 bg-fill px-[11px] text-[11px] text-text-secondary backdrop-blur-[18px] hover:bg-fill-hover hover:text-text-primary"
               >
                 {t("social.changeAvatar") || "Changer l'avatar"}
               </button>
@@ -670,7 +673,7 @@ export function SocialPanel() {
                 <button
                   type="button"
                   onClick={() => setAvatarUrl("")}
-                  className="h-[30px] cursor-pointer rounded-[8px] border-0 bg-fill-hover px-[10px] text-[11px] text-text-secondary"
+                  className="h-[30px] cursor-pointer rounded-full border border-border-alpha-14 bg-fill px-[11px] text-[11px] text-text-secondary backdrop-blur-[18px] hover:bg-fill-hover hover:text-text-primary"
                 >
                   {t("social.removeAvatar") || "Retirer"}
                 </button>
@@ -680,20 +683,20 @@ export function SocialPanel() {
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               placeholder={t("social.display_name")}
-              className="h-[34px] rounded-[9px] border border-border-primary bg-fill px-[10px] text-[12px] text-text-primary outline-none"
+              className="h-[34px] rounded-full border border-border-alpha-14 bg-fill px-[12px] text-[12px] text-text-primary outline-none backdrop-blur-[18px]"
             />
             <textarea
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               placeholder={t("social.bio")}
-              className="min-h-[56px] rounded-[9px] border border-border-primary bg-fill p-[10px] text-[12px] text-text-primary outline-none"
+              className="min-h-[56px] rounded-[12px] border border-border-alpha-14 bg-fill p-[10px] text-[12px] text-text-primary outline-none backdrop-blur-[18px]"
             />
             <div className="flex gap-[8px]">
               <input
                 value={linkUrl}
                 onChange={(e) => setLinkUrl(e.target.value)}
                 placeholder={t("social.link_url")}
-                className="h-[32px] min-w-0 flex-1 rounded-[9px] border border-border-primary bg-fill px-[10px] text-[12px] text-text-primary outline-none"
+                className="h-[34px] min-w-0 flex-1 rounded-full border border-border-alpha-14 bg-fill px-[12px] text-[12px] text-text-primary outline-none backdrop-blur-[18px]"
               />
             </div>
             {profileError ? (
@@ -729,7 +732,7 @@ export function SocialPanel() {
                   setLinkUrl("");
                 });
               }}
-              className="h-[32px] w-fit cursor-pointer rounded-[9px] border-0 bg-btn-primary-bg px-[14px] text-[12px] font-[600] text-btn-primary-text"
+              className="h-[34px] w-fit cursor-pointer rounded-full border-0 bg-btn-primary-bg px-[15px] text-[12px] font-semibold text-btn-primary-text shadow-[0_8px_22px_rgba(0,0,0,0.32)] transition-transform duration-150 hover:-translate-y-px active:scale-[0.97]"
             >
               {t("social.save")}
             </button>
@@ -746,7 +749,7 @@ export function SocialPanel() {
                   href={link.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="rounded-full bg-fill-hover px-[10px] py-[4px] text-[11px] text-text-secondary no-underline hover:text-text-primary"
+                  className="rounded-full border border-border-alpha-14 bg-fill px-[10px] py-[4px] text-[11px] text-text-secondary no-underline backdrop-blur-[18px] hover:bg-fill-hover hover:text-text-primary"
                 >
                   {link.label}
                 </a>
@@ -761,7 +764,7 @@ export function SocialPanel() {
               .map((link, i) => (
                 <span
                   key={i}
-                  className="flex items-center gap-[4px] rounded-full bg-fill-hover py-[3px] pl-[10px] pr-[4px]"
+                  className="flex items-center gap-[4px] rounded-full border border-border-alpha-14 bg-fill py-[3px] pl-[10px] pr-[4px] backdrop-blur-[18px]"
                 >
                   <a
                     href={link.url}
@@ -808,7 +811,7 @@ export function SocialPanel() {
       </section>
 
       <div className="grid grid-cols-2 gap-[12px]">
-        <section className="flex h-full flex-col rounded-panel bg-fill-subtle p-[14px]">
+        <section className={`${SOCIAL_CARD} flex h-full flex-col p-[14px]`}>
           <p className="m-0 mb-[10px] text-[13px] font-[600] text-text-primary">
             {t("social.recent")}
           </p>
@@ -872,7 +875,7 @@ export function SocialPanel() {
               {topPlaylists.map((playlist) => (
                 <div
                   key={playlist.id}
-                  className="overflow-hidden rounded-[12px] bg-fill-subtle"
+                  className="overflow-hidden rounded-[12px] border border-border-alpha-14 bg-fill"
                 >
                   <div className="aspect-square w-full bg-fill-hover">
                     {playlist.coverUrl ? (
@@ -895,7 +898,7 @@ export function SocialPanel() {
           )}
 
           <div className="grid grid-cols-2 gap-[8px]">
-            <section className="min-w-0 rounded-panel bg-fill-subtle p-[10px]">
+            <section className={`${SOCIAL_CARD} min-w-0 p-[10px]`}>
               <p className="m-0 mb-[8px] text-[12px] font-[600] text-text-primary">
                 {t("social.topArtists")}
               </p>
@@ -914,7 +917,7 @@ export function SocialPanel() {
               ))}
             </section>
 
-            <section className="min-w-0 rounded-panel bg-fill-subtle p-[10px]">
+            <section className={`${SOCIAL_CARD} min-w-0 p-[10px]`}>
               <div className="mb-[8px] flex items-center justify-between gap-[4px]">
                 <p className="m-0 text-[12px] font-[600] text-text-primary">
                   {t("social.topTracks")}
@@ -952,7 +955,7 @@ export function SocialPanel() {
         </div>
       </div>
 
-      <section className="rounded-panel bg-fill-subtle p-[14px]">
+      <section className={`${SOCIAL_CARD} p-[14px]`}>
         <div className="mb-[10px] flex items-center justify-between gap-[8px]">
           <p className="m-0 text-[13px] font-[600] text-text-primary">
             {t("social.live_status")}
@@ -964,7 +967,7 @@ export function SocialPanel() {
               setFriendError(null);
             }}
             placeholder={t("social.searchUsers") || "Search username"}
-            className="h-[28px] w-[150px] rounded-[8px] border border-border-primary bg-fill px-[8px] text-[11px] text-text-primary outline-none"
+            className="h-[30px] w-[170px] rounded-full border border-border-alpha-14 bg-fill px-[11px] text-[11px] text-text-primary outline-none backdrop-blur-[18px]"
           />
         </div>
         {searchResults.length > 0 ? (
@@ -992,7 +995,7 @@ export function SocialPanel() {
                       else setSearchQuery("");
                     })
                   }
-                  className="h-[24px] cursor-pointer rounded-[7px] border-0 bg-btn-primary-bg px-[8px] text-[10px] font-[600] text-btn-primary-text"
+                  className="h-[24px] cursor-pointer rounded-full border-0 bg-btn-primary-bg px-[10px] text-[10px] font-[600] text-btn-primary-text"
                 >
                   {t("social.addFriend")}
                 </button>
@@ -1041,7 +1044,7 @@ export function SocialPanel() {
                     <button
                       type="button"
                       onClick={() => void acceptRequest(request.id)}
-                      className="h-[24px] shrink-0 cursor-pointer rounded-[7px] border-0 bg-btn-primary-bg px-[8px] text-[10px] font-[600] text-btn-primary-text"
+                      className="h-[24px] shrink-0 cursor-pointer rounded-full border-0 bg-btn-primary-bg px-[10px] text-[10px] font-[600] text-btn-primary-text"
                     >
                       {t("social.acceptRequest")}
                     </button>
@@ -1059,7 +1062,7 @@ export function SocialPanel() {
                   <button
                     type="button"
                     onClick={() => void cancelRequest(request.id)}
-                    className="h-[24px] shrink-0 cursor-pointer rounded-[7px] border-0 bg-fill-hover px-[8px] text-[10px] text-text-secondary"
+                    className="h-[24px] shrink-0 cursor-pointer rounded-full border border-border-alpha-14 bg-fill px-[9px] text-[10px] text-text-secondary backdrop-blur-[18px] hover:bg-fill-hover"
                   >
                     {t("social.cancelRequest")}
                   </button>
@@ -1104,7 +1107,7 @@ export function SocialPanel() {
               <button
                 type="button"
                 onClick={() => openFriendProfile(friend)}
-                className="h-[24px] cursor-pointer rounded-[7px] border-0 bg-fill-hover px-[8px] text-[10px] text-text-secondary"
+                className="h-[24px] cursor-pointer rounded-full border border-border-alpha-14 bg-fill px-[9px] text-[10px] text-text-secondary backdrop-blur-[18px] hover:bg-fill-hover"
               >
                 {t("social.viewProfile")}
               </button>
@@ -1122,7 +1125,7 @@ export function SocialPanel() {
         )}
       </section>
 
-      <section className="rounded-panel bg-fill-subtle p-[14px]">
+      <section className={`${SOCIAL_CARD} p-[14px]`}>
         <p className="m-0 mb-[8px] text-[13px] font-[600] text-text-primary">
           {t("social.compatibility")}
         </p>
@@ -1202,7 +1205,7 @@ export function SocialPanel() {
               </button>
             </div>
 
-            <div className="mx-[20px] rounded-panel bg-fill-subtle p-[12px]">
+            <div className={`${SOCIAL_CARD} mx-[20px] p-[12px]`}>
               <p className="m-0 text-[10px] font-[600] uppercase tracking-[0.08em] text-text-tertiary">
                 {t("social.listeningTo")}
               </p>
@@ -1246,7 +1249,7 @@ export function SocialPanel() {
             </div>
 
             <div className="grid grid-cols-[1.05fr_1fr] gap-[12px] p-[20px] pt-[12px]">
-              <section className="flex h-full flex-col rounded-panel bg-fill-subtle p-[12px]">
+              <section className={`${SOCIAL_CARD} flex h-full flex-col p-[12px]`}>
                 <p className="m-0 mb-[10px] text-[13px] font-[600] text-text-primary">
                   {t("social.recent")}
                 </p>
@@ -1296,7 +1299,7 @@ export function SocialPanel() {
               </section>
 
               <div className="flex min-w-0 flex-col gap-[10px]">
-                <section className="overflow-hidden rounded-panel bg-fill-subtle p-[10px]">
+                <section className={`${SOCIAL_CARD} overflow-hidden p-[10px]`}>
                   <div className="relative aspect-[1.9] w-full overflow-hidden rounded-[10px] bg-gradient-to-br from-[#8b5cf6] via-[#c026d3] to-[#ec4899]">
                     {featuredPlaylist?.coverUrl ? (
                       <img
@@ -1322,7 +1325,7 @@ export function SocialPanel() {
                 </section>
 
                 <div className="grid grid-cols-2 gap-[8px]">
-                  <section className="min-w-0 rounded-panel bg-fill-subtle p-[10px]">
+                  <section className={`${SOCIAL_CARD} min-w-0 p-[10px]`}>
                     <p className="m-0 mb-[8px] text-[12px] font-[600] text-text-primary">
                       {t("social.topArtists")}
                     </p>
@@ -1347,7 +1350,7 @@ export function SocialPanel() {
                     )}
                   </section>
 
-                  <section className="min-w-0 rounded-panel bg-fill-subtle p-[10px]">
+                  <section className={`${SOCIAL_CARD} min-w-0 p-[10px]`}>
                     <div className="mb-[8px] flex items-center justify-between gap-[4px]">
                       <p className="m-0 text-[12px] font-[600] text-text-primary">
                         {t("social.topTracks")}
@@ -1396,7 +1399,7 @@ export function SocialPanel() {
                       href={link.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="rounded-full bg-fill-hover px-[10px] py-[4px] text-[11px] text-text-secondary no-underline"
+                      className="rounded-full border border-border-alpha-14 bg-fill px-[10px] py-[4px] text-[11px] text-text-secondary no-underline backdrop-blur-[18px]"
                     >
                       {link.label}
                     </a>
@@ -1437,14 +1440,14 @@ export function SocialPanel() {
             </button>
           </div>
 
-          <div className="mx-[18px] flex gap-[3px] rounded-[10px] bg-fill-subtle p-[3px]">
+          <div className="mx-[18px] flex gap-[2px] rounded-[9px] border border-border-alpha-14 bg-fill p-[2px]">
             <button
               type="button"
               onClick={() => setPinTab("tracks")}
-              className={`h-[28px] flex-1 cursor-pointer rounded-[8px] border-0 text-[11px] font-[600] ${
+              className={`h-[28px] flex-1 cursor-pointer rounded-[7px] border-0 text-[11px] font-medium ${
                 pinTab === "tracks"
-                  ? "bg-fill text-text-primary"
-                  : "bg-transparent text-text-tertiary hover:text-text-secondary"
+                  ? "bg-fill-strong text-text-primary shadow-[0_1px_0_rgba(255,255,255,0.08)_inset]"
+                  : "bg-transparent text-text-secondary hover:text-text-primary"
               }`}
             >
               {t("social.pinTracks")}
@@ -1452,17 +1455,17 @@ export function SocialPanel() {
             <button
               type="button"
               onClick={() => setPinTab("playlists")}
-              className={`h-[28px] flex-1 cursor-pointer rounded-[8px] border-0 text-[11px] font-[600] ${
+              className={`h-[28px] flex-1 cursor-pointer rounded-[7px] border-0 text-[11px] font-medium ${
                 pinTab === "playlists"
-                  ? "bg-fill text-text-primary"
-                  : "bg-transparent text-text-tertiary hover:text-text-secondary"
+                  ? "bg-fill-strong text-text-primary shadow-[0_1px_0_rgba(255,255,255,0.08)_inset]"
+                  : "bg-transparent text-text-secondary hover:text-text-primary"
               }`}
             >
               {t("social.pinAlbums")}
             </button>
           </div>
 
-          <div className="mx-[18px] mt-[10px] flex items-center gap-[8px] rounded-[10px] border border-border-primary bg-fill px-[10px]">
+          <div className="mx-[18px] mt-[10px] flex items-center gap-[8px] rounded-full border border-border-alpha-14 bg-fill px-[12px] backdrop-blur-[18px]">
             <SearchLine size={13} className="shrink-0 text-text-tertiary" />
             <input
               value={pinQuery}
@@ -1654,7 +1657,7 @@ export function SocialPanel() {
                   setPinned([]);
                   setPinPickerOpen(false);
                 }}
-                className="h-[30px] w-full cursor-pointer rounded-[8px] border-0 bg-fill-hover text-[11px] text-text-secondary hover:text-text-primary"
+                className="h-[30px] w-full cursor-pointer rounded-full border border-border-alpha-14 bg-fill text-[11px] text-text-secondary backdrop-blur-[18px] hover:bg-fill-hover hover:text-text-primary"
               >
                 {t("social.unpinAll")}
               </button>

@@ -81,7 +81,10 @@ impl TrayState {
     }
 
     pub fn close_to_tray(&self) -> bool {
-        self.settings.lock().unwrap().close_to_tray
+        self.settings
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .close_to_tray
     }
 
     pub fn is_quitting(&self) -> bool {
@@ -93,7 +96,11 @@ impl TrayState {
     }
 
     fn save(&self) {
-        let settings = self.settings.lock().unwrap().clone();
+        let settings = self
+            .settings
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone();
         if let Some(parent) = self.path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
@@ -278,7 +285,10 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
     builder.build(app)?;
 
     let state = app.state::<TrayState>();
-    *state.menu.lock().unwrap() = Some(TrayMenu {
+    *state
+        .menu
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(TrayMenu {
         show,
         quit: quit_item,
     });
@@ -287,24 +297,40 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
 
 #[tauri::command]
 pub fn tray_get_settings(state: State<'_, TrayState>) -> TraySettings {
-    state.settings.lock().unwrap().clone()
+    state
+        .settings
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clone()
 }
 
 #[tauri::command]
 pub fn tray_set_close_to_tray(state: State<'_, TrayState>, enabled: bool) -> TraySettings {
     {
-        let mut settings = state.settings.lock().unwrap();
+        let mut settings = state
+            .settings
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         settings.close_to_tray = enabled;
     }
     state.save();
-    state.settings.lock().unwrap().clone()
+    state
+        .settings
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clone()
 }
 
 /// The renderer owns the translations; it pushes the current locale's labels
 /// once on mount and again on every language change.
 #[tauri::command]
 pub fn tray_set_labels(app: AppHandle, state: State<'_, TrayState>, labels: TrayLabels) {
-    if let Some(menu) = state.menu.lock().unwrap().as_ref() {
+    if let Some(menu) = state
+        .menu
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .as_ref()
+    {
         let _ = menu.show.set_text(&labels.show);
         let _ = menu.quit.set_text(&labels.quit);
     }

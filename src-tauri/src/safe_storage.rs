@@ -83,6 +83,21 @@ fn aes_encrypt(key: &[u8], plain: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+/// Encrypts `plain` and replaces `path` atomically.
+pub fn write_encrypted_file(root: &Path, path: &Path, plain: &str) -> Result<(), String> {
+    let sealed = encrypt(root, plain)?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|err| err.to_string())?;
+    }
+    let temp = path.with_extension(format!("{}.tmp", std::process::id()));
+    std::fs::write(&temp, &sealed).map_err(|err| err.to_string())?;
+    if std::fs::rename(&temp, path).is_err() {
+        std::fs::write(path, &sealed).map_err(|err| err.to_string())?;
+        let _ = std::fs::remove_file(&temp);
+    }
+    Ok(())
+}
+
 /// Decrypts a blob written by Electron `safeStorage.encryptString`.
 pub fn decrypt(root: &Path, data: &[u8]) -> Result<String, String> {
     if let Some(body) = data.strip_prefix(V10) {
@@ -167,4 +182,61 @@ fn unprotect(_data: &[u8]) -> Result<Vec<u8>, String> {
 #[cfg(not(windows))]
 fn protect(_data: &[u8]) -> Result<Vec<u8>, String> {
     Err("DPAPI is only available on Windows".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_root(name: &str) -> std::path::PathBuf {
+        let root = std::env::temp_dir().join(format!(
+            "gearmusic-safe-storage-{name}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("temp root");
+        root
+    }
+
+    #[test]
+    fn encrypts_and_decrypts_roundtrip() {
+        let root = temp_root("roundtrip");
+        let first = encrypt(&root, "secret-token-\u{00e9}").expect("encrypt");
+        let second = encrypt(&root, "secret-token-\u{00e9}").expect("encrypt");
+        assert!(first.starts_with(V10));
+        assert_ne!(first, second, "each encryption uses a fresh nonce");
+        assert!(!String::from_utf8_lossy(&first).contains("secret-token"));
+        assert_eq!(
+            decrypt(&root, &first).expect("decrypt"),
+            "secret-token-\u{00e9}"
+        );
+        let mut tampered = first.clone();
+        let last = tampered.len() - 1;
+        tampered[last] ^= 0xff;
+        assert!(decrypt(&root, &tampered).is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn writes_encrypted_files_atomically_and_overwrites() {
+        let root = temp_root("file");
+        let path = root.join("auth").join("session.json");
+        write_encrypted_file(&root, &path, "{\"first\":1}").expect("write");
+        assert_eq!(
+            decrypt(&root, &std::fs::read(&path).expect("read")).expect("decrypt"),
+            "{\"first\":1}"
+        );
+        write_encrypted_file(&root, &path, "{\"second\":2}").expect("overwrite");
+        assert_eq!(
+            decrypt(&root, &std::fs::read(&path).expect("read")).expect("decrypt"),
+            "{\"second\":2}"
+        );
+        let temp_files = std::fs::read_dir(path.parent().expect("parent"))
+            .expect("list")
+            .filter_map(Result::ok)
+            .filter(|entry| entry.file_name().to_string_lossy().contains(".tmp"))
+            .count();
+        assert_eq!(temp_files, 0);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

@@ -14,24 +14,24 @@ concurrency:
 
 jobs:
   windows:
-    name: Build and publish Windows release
+    name: Verify, build and publish Windows release
     runs-on: windows-latest
     env:
       CARGO_TERM_COLOR: always
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
         with:
           version: 12.18.0
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: pnpm
@@ -56,10 +56,10 @@ jobs:
           }
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
 
       - name: Cache Rust
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@98c8021b550208e191a6a3145459bfc9fb29c4c0 # v2.8.0
         with:
           workspaces: src-tauri -> target
 
@@ -77,6 +77,18 @@ jobs:
           if ($tag -ne $package -or $tag -ne $tauri -or $tag -ne $cargo) {
             throw "Tag $tag does not match package.json ($package), src-tauri/tauri.conf.json ($tauri) and src-tauri/Cargo.toml ($cargo)"
           }
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm exec tsc -b
+
+      - name: Frontend tests
+        run: pnpm test
+
+      - name: Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked
 
       - name: Build Tauri installer
         run: pnpm tauri build
@@ -96,7 +108,7 @@ jobs:
           "$hash  $($installer.Name)" | Out-File -FilePath (Join-Path $installer.DirectoryName "SHA256SUMS.txt") -Encoding ascii
           Get-Content (Join-Path $installer.DirectoryName "SHA256SUMS.txt")
 
-      - name: Publish GitHub release
+      - name: Stage draft GitHub release
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -123,41 +135,59 @@ jobs:
           # Hidden marker used by the in-app updater to offer rebuilds that keep
           # the same version number.
           $notes = "## Changes`n`n$commits`n`n<!-- build:$build -->`n"
-          $notes | Out-File -FilePath release-notes.md -Encoding utf8
 
-          # Delete an existing release for this tag so a re-run replaces it
-          # instead of failing on a duplicate tag.
+          # Remove any release (including an unpublished draft) for this tag so
+          # a re-run replaces it cleanly. The git tag itself is left untouched.
           $releases = gh api "repos/$repo/releases?per_page=100" | ConvertFrom-Json
           foreach ($release in @($releases | Where-Object { $_.tag_name -eq $tag })) {
             Write-Host "Deleting existing release $($release.id) for $tag"
             gh api -X DELETE "repos/$repo/releases/$($release.id)"
           }
 
+          # Create a draft first. Nothing becomes visible to users or to the
+          # updater's /releases/latest lookup until every asset is verified.
           $payload = @{
             tag_name = $tag
             name = "GearMusic $tag"
             body = $notes
-            draft = $false
+            draft = $true
             prerelease = $false
-            make_latest = "true"
+            make_latest = "false"
           } | ConvertTo-Json -Depth 5
           $payload | Out-File -FilePath release-payload.json -Encoding utf8
           $created = gh api -X POST "repos/$repo/releases" --input release-payload.json | ConvertFrom-Json
-          Write-Host "Created release $($created.id) for $tag"
+          if (-not $created.draft) { throw "Release $($created.id) was not created as a draft" }
+          Write-Host "Created draft release $($created.id) for $tag"
 
           gh release upload $tag $installer.FullName $sums --repo $repo --clobber
 
-          # Verify the published assets through the API. The Rust updater reads
-          # /releases/latest and only accepts Tauri installers, so the installer
-          # must be on the latest stable release.
-          $published = gh release view $tag --repo $repo --json assets | ConvertFrom-Json
-          $names = @($published.assets.name)
-          if ($names -notcontains $installer.Name) { throw "Release $tag has no $($installer.Name)" }
-          if ($names -notcontains "SHA256SUMS.txt") { throw "Release $tag has no SHA256SUMS.txt" }
-          Write-Host "Release $tag published with $($names.Count) assets."
+          # Verify the draft assets through the API before publishing.
+          $draft = gh api "repos/$repo/releases/$($created.id)" | ConvertFrom-Json
+          $assets = @{}
+          foreach ($asset in @($draft.assets)) { $assets[$asset.name] = $asset }
+          if (-not $assets.ContainsKey($installer.Name)) { throw "Draft $tag has no $($installer.Name)" }
+          if (-not $assets.ContainsKey("SHA256SUMS.txt")) { throw "Draft $tag has no SHA256SUMS.txt" }
+          if ($assets[$installer.Name].size -ne $installer.Length) {
+            throw "Uploaded installer size $($assets[$installer.Name].size) does not match local size $($installer.Length)"
+          }
+          if ($assets["SHA256SUMS.txt"].size -ne (Get-Item $sums).Length) {
+            throw "Uploaded SHA256SUMS.txt size does not match the local file"
+          }
+          $localHash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($assets[$installer.Name].digest -and $assets[$installer.Name].digest -ne "sha256:$localHash") {
+            throw "Uploaded installer digest $($assets[$installer.Name].digest) does not match sha256:$localHash"
+          }
+          Write-Host "Draft $tag verified with $($assets.Count) assets."
+
+          # Publish only after the draft contents have been verified.
+          $publish = @{ draft = $false; make_latest = "true" } | ConvertTo-Json
+          $publish | Out-File -FilePath release-publish.json -Encoding utf8
+          $published = gh api -X PATCH "repos/$repo/releases/$($created.id)" --input release-publish.json | ConvertFrom-Json
+          if ($published.draft) { throw "Release $tag is still a draft after publish" }
+          Write-Host "Release $tag published with $($published.assets.Count) assets."
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: GearMusic-${{ github.ref_name }}
           path: |

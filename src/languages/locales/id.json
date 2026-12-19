@@ -57,7 +57,13 @@
       "home": "Beranda",
       "search": "Cari",
       "library": "Pustaka",
-      "settings": "Pengaturan"
+      "settings": "Pengaturan",
+      "playlists": "Playlist kamu",
+      "new_playlist": "Playlist baru",
+      "collapse": "Ciutkan bilah samping",
+      "expand": "Sematkan bilah samping",
+      "local_session": "Sesi lokal",
+      "navigation": "Navigasi"
     },
     "minimize": "Minimalkan",
     "exitFullscreen": "Keluar dari layar penuh",
@@ -197,7 +203,18 @@
     "tracks_plural": "{count} lagu",
     "songs_plural": "{count} lagu",
     "env_warning": "Aplikasi harus berjalan di dalam Electron — deeplink, pengecekan offline, dan fitur berbagi membutuhkan jembatan desktop.",
-    "env_skip": "Lewati"
+    "env_skip": "Lewati",
+    "play": "Putar",
+    "pause": "Jeda",
+    "see_all": "Lihat semua",
+    "manage": "Kelola",
+    "playlist_kind": "Playlist",
+    "plays_one": "{count} putaran",
+    "plays_few": "{count} putaran",
+    "plays_many": "{count} putaran",
+    "plays_other": "{count} putaran",
+    "plays_plural": "{count} putaran",
+    "search_placeholder": "Cari lagu…"
   },
   "home": {
     "speedDial": "Akses cepat",
@@ -215,7 +232,24 @@
     "popularArtists": "Artis Tren",
     "popularPlaylists": "Playlist Populer",
     "dailyMixes": "Mix Untukmu",
-    "dailyMixesSubtitle": "Playlist segar yang dikurasi dari artis dan genre favoritmu"
+    "dailyMixesSubtitle": "Playlist segar yang dikurasi dari artis dan genre favoritmu",
+    "dashboardSubtitle": "Suara kamu saat ini.",
+    "nowPlaying": "Sedang diputar",
+    "resume": "Lanjutkan",
+    "upNext": "Berikutnya",
+    "open_queue": "Buka antrean",
+    "recentlyListened": "Baru didengarkan",
+    "yourTopTracks": "Lagu paling sering diputar",
+    "period_7d": "7 hari",
+    "period_30d": "30 hari",
+    "period_all": "Semua",
+    "top_empty_7d": "Belum ada putaran dalam 7 hari terakhir",
+    "top_empty_30d": "Belum ada putaran dalam 30 hari terakhir",
+    "top_empty_all": "Belum ada putaran yang tercatat",
+    "yourPlaylists": "Playlist kamu",
+    "stat_listening_time": "{value} didengarkan",
+    "seek_position": "Posisi pemutaran",
+    "no_playlists": "Belum ada playlist"
   },
   "library": {
     "title": "Pustaka",
@@ -1134,6 +1168,7 @@
     "previous": "Previous",
     "nowPlaying": "Listening: {title}",
     "noPermission": "No permission",
-    "action": "Action"
+    "action": "Action",
+    "sidebarSubtitle": "Ruang berbagi langsung"
   }
 }

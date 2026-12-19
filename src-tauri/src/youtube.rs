@@ -17,8 +17,6 @@ const WORKER_LABEL: &str = "youtube-worker";
 const WORKER_URL: &str = "https://www.youtube.com/robots.txt";
 const WORKER_READY_TIMEOUT: Duration = Duration::from_secs(30);
 const WORKER_REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
-const BROWSER_ARGS: &str =
-    "--disable-web-security --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
 
 /// Shared state between the Tauri commands and the WebView2 message callback.
 struct WorkerShared {
@@ -198,7 +196,12 @@ fn handle_worker_message(
     let Some(id) = value.get("id").and_then(Value::as_u64) else {
         return;
     };
-    let Some(sender) = shared.pending.lock().unwrap().remove(&id) else {
+    let Some(sender) = shared
+        .pending
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .remove(&id)
+    else {
         return;
     };
     let ok = value.get("ok").and_then(Value::as_bool).unwrap_or(false);
@@ -262,16 +265,19 @@ async fn create_worker(app: &AppHandle) -> Result<Worker, String> {
         let url = WORKER_URL
             .parse()
             .map_err(|error| format!("invalid YouTube worker URL: {error}"))?;
-        let window =
+        let mut builder =
             tauri::WebviewWindowBuilder::new(app, WORKER_LABEL, tauri::WebviewUrl::External(url))
                 .title("GearMusic YouTube")
                 .visible(false)
                 .skip_taskbar(true)
                 .user_agent(APP_USER_AGENT)
-                .additional_browser_args(BROWSER_ARGS)
-                .initialization_script(script)
-                .build()
-                .map_err(|error| format!("YouTube worker window failed: {error}"))?;
+                .initialization_script(script);
+        if let Some(args) = crate::main_browser_args(app) {
+            builder = builder.additional_browser_args(&args);
+        }
+        let window = builder
+            .build()
+            .map_err(|error| format!("YouTube worker window failed: {error}"))?;
         // WebView2 can show the host window while it creates the controller even
         // when the builder asked for a hidden window. Hide it again explicitly
         // so this worker never appears on screen or in the taskbar.
@@ -310,7 +316,12 @@ async fn request(worker: &Worker, method: &str, payload: Value) -> Result<Value,
 
     let id = worker.next_id.fetch_add(1, Ordering::Relaxed);
     let (tx, rx) = oneshot::channel();
-    worker.shared.pending.lock().unwrap().insert(id, tx);
+    worker
+        .shared
+        .pending
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .insert(id, tx);
 
     let message = serde_json::json!({
         "id": id,
@@ -318,7 +329,12 @@ async fn request(worker: &Worker, method: &str, payload: Value) -> Result<Value,
         "payload": payload,
     });
     if let Err(error) = post_json(&worker.window, &message).await {
-        worker.shared.pending.lock().unwrap().remove(&id);
+        worker
+            .shared
+            .pending
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .remove(&id);
         return Err(error);
     }
 
@@ -326,7 +342,12 @@ async fn request(worker: &Worker, method: &str, payload: Value) -> Result<Value,
         Ok(Ok(result)) => result,
         Ok(Err(_)) => Err("YouTube worker stopped responding".into()),
         Err(_) => {
-            worker.shared.pending.lock().unwrap().remove(&id);
+            worker
+                .shared
+                .pending
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .remove(&id);
             Err(format!("YouTube worker timed out during {method}"))
         }
     }
@@ -347,6 +368,23 @@ pub async fn youtube_worker_mint(app: AppHandle, identifier: String) -> Result<V
 pub async fn youtube_worker_tv_session(app: AppHandle) -> Result<Value, String> {
     let worker = worker(&app).await?;
     request(&worker, "tv-session", serde_json::json!({})).await
+}
+
+#[tauri::command]
+pub async fn youtube_worker_eval_player(
+    app: AppHandle,
+    output: String,
+    n: Option<String>,
+    sp: Option<String>,
+    sig: Option<String>,
+) -> Result<Value, String> {
+    let worker = worker(&app).await?;
+    request(
+        &worker,
+        "eval-player",
+        serde_json::json!({ "output": output, "n": n, "sp": sp, "sig": sig }),
+    )
+    .await
 }
 
 #[tauri::command]

@@ -106,7 +106,7 @@ export function SpotifyTab({ searchQuery }: { searchQuery?: string }) {
   ];
 
   return (
-    <div className="flex flex-col gap-[28px]">
+    <div className="flex flex-col gap-[20px]">
       <SettingSection
         label={t("settings.spotify.section_account") || "Spotify account"}
       >
@@ -171,10 +171,12 @@ export function SpotifyTab({ searchQuery }: { searchQuery?: string }) {
           searchQuery={searchQuery}
           control={
             <TextInput
+              size="sm"
               value={clientId}
               onChange={(event) => setClientId(event.target.value)}
               placeholder="Spotify Client ID"
               spellCheck={false}
+              className="w-[210px] !rounded-full !border-border-alpha-14 !bg-fill !px-[12px]"
             />
           }
         />
@@ -202,7 +204,7 @@ export function SpotifyTab({ searchQuery }: { searchQuery?: string }) {
                     ? t("settings.spotify.copied")
                     : t("settings.spotify.copy_redirect")
                 }
-                className="inline-flex h-[28px] w-[28px] shrink-0 cursor-pointer items-center justify-center rounded-[8px] border-0 bg-fill text-text-secondary transition-colors hover:bg-fill-hover hover:text-text-primary"
+                className="inline-flex h-[30px] w-[30px] shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-alpha-14 bg-fill text-text-secondary transition-colors hover:bg-fill-hover hover:text-text-primary"
               >
                 {copied ? <LuCheck size={14} /> : <LuCopy size={14} />}
               </button>
@@ -210,12 +212,12 @@ export function SpotifyTab({ searchQuery }: { searchQuery?: string }) {
           }
         />
         {!searchQuery?.trim() ? (
-          <div className="px-[16px] pb-[12px]">
+          <div className="px-[7px] pb-[7px]">
             <button
               type="button"
               onClick={() => setShowGuide((value) => !value)}
               aria-expanded={showGuide}
-              className="flex w-full cursor-pointer items-center justify-between gap-[10px] rounded-item border-0 bg-fill-subtle px-[12px] py-[10px] text-left transition-colors hover:bg-fill"
+              className="flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-[10px] rounded-[12px] border-0 bg-transparent px-[12px] py-[10px] text-left transition-colors hover:bg-fill"
             >
               <span className="flex items-center gap-[8px] text-label font-[500] text-text-primary">
                 <LuBookOpen size={15} className="text-text-secondary" />
@@ -229,7 +231,7 @@ export function SpotifyTab({ searchQuery }: { searchQuery?: string }) {
               />
             </button>
             {showGuide ? (
-              <div className="mt-[8px] rounded-panel border border-border-alpha-14 bg-fill-subtle p-[14px]">
+              <div className="mt-[6px] rounded-[12px] border border-border-alpha-14 bg-fill p-[14px]">
                 <p className="m-0 text-caption leading-[18px] text-text-secondary">
                   {t("settings.spotify.guide_intro")}
                 </p>
@@ -274,7 +276,7 @@ export function SpotifyTab({ searchQuery }: { searchQuery?: string }) {
           </div>
         ) : null}
         {progress || error ? (
-          <p className="m-0 text-caption text-accent-secondary">
+          <p className="m-0 px-[12px] pb-[10px] text-caption text-accent-secondary">
             {error || progress}
           </p>
         ) : null}

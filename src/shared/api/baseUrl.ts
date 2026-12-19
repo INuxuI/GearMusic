@@ -1,13 +1,28 @@
 export const DEFAULT_PRIMARY_API = "https://api.tryliner.fun";
 
+const API_HOSTS = new Set([
+  "api.tryliner.fun",
+  "beta.tryliner.fun",
+  "staging.tryliner.fun",
+]);
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 export function isSecureBaseUrl(url: string): boolean {
   try {
-    const { protocol, hostname } = new URL(url);
+    const parsed = new URL(url);
+    if (parsed.username || parsed.password) return false;
+    if (parsed.pathname !== "/" || parsed.search || parsed.hash) return false;
+    if (
+      parsed.protocol === "https:" &&
+      API_HOSTS.has(parsed.hostname) &&
+      !parsed.port
+    ) {
+      return true;
+    }
     return (
-      protocol === "https:" ||
-      (protocol === "http:" && LOOPBACK_HOSTS.has(hostname))
+      Boolean(import.meta.env.DEV) &&
+      LOOPBACK_HOSTS.has(parsed.hostname) &&
+      (parsed.protocol === "https:" || parsed.protocol === "http:")
     );
   } catch {
     return false;

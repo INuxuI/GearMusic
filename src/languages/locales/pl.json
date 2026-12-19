@@ -57,7 +57,13 @@
       "home": "Start",
       "search": "Szukaj",
       "library": "Biblioteka",
-      "settings": "Ustawienia"
+      "settings": "Ustawienia",
+      "playlists": "Twoje playlisty",
+      "new_playlist": "Nowa playlista",
+      "collapse": "Zwiń pasek boczny",
+      "expand": "Przypnij pasek boczny",
+      "local_session": "Sesja lokalna",
+      "navigation": "Nawigacja"
     },
     "loading": "Ładowanie",
     "signed_in": "Zalogowano",
@@ -204,7 +210,18 @@
     "songs_other": "{count} utworu",
     "songs_plural": "{count} utworów",
     "env_warning": "Aplikacja powinna działać w Electronie: deeplinki, sprawdzanie trybu offline i udostępnianie wymagają mostu desktopowego.",
-    "env_skip": "Pomiń"
+    "env_skip": "Pomiń",
+    "play": "Odtwórz",
+    "pause": "Pauza",
+    "see_all": "Zobacz wszystko",
+    "manage": "Zarządzaj",
+    "playlist_kind": "Playlista",
+    "plays_one": "{count} odtworzenie",
+    "plays_few": "{count} odtworzenia",
+    "plays_many": "{count} odtworzeń",
+    "plays_other": "{count} odtworzenia",
+    "plays_plural": "{count} odtworzeń",
+    "search_placeholder": "Szukaj utworu…"
   },
   "home": {
     "speedDial": "Szybki dostęp",
@@ -222,7 +239,24 @@
     "popularArtists": "Popularni wykonawcy",
     "popularPlaylists": "Popularne playlisty",
     "dailyMixes": "Codzienne miksy",
-    "dailyMixesSubtitle": "Świeże playlisty tworzone wokół twoich ulubionych wykonawców i gatunków"
+    "dailyMixesSubtitle": "Świeże playlisty tworzone wokół twoich ulubionych wykonawców i gatunków",
+    "dashboardSubtitle": "Twój dźwięk chwili.",
+    "nowPlaying": "Teraz odtwarzane",
+    "resume": "Wznów",
+    "upNext": "Następne",
+    "open_queue": "Otwórz kolejkę",
+    "recentlyListened": "Ostatnio słuchane",
+    "yourTopTracks": "Twoje najczęściej słuchane",
+    "period_7d": "7 dni",
+    "period_30d": "30 dni",
+    "period_all": "Wszystko",
+    "top_empty_7d": "Brak odtworzeń w ciągu ostatnich 7 dni",
+    "top_empty_30d": "Brak odtworzeń w ciągu ostatnich 30 dni",
+    "top_empty_all": "Nie zapisano jeszcze żadnych odtworzeń",
+    "yourPlaylists": "Twoje playlisty",
+    "stat_listening_time": "{value} słuchania",
+    "seek_position": "Pozycja odtwarzania",
+    "no_playlists": "Brak playlist"
   },
   "library": {
     "title": "Biblioteka",
@@ -1055,6 +1089,7 @@
     "previous": "Previous",
     "nowPlaying": "Listening: {title}",
     "noPermission": "No permission",
-    "action": "Action"
+    "action": "Action",
+    "sidebarSubtitle": "Wspólny pokój na żywo"
   }
 }

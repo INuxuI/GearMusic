@@ -11,6 +11,13 @@ export interface SidebarNavItemsProps {
   onSearchToggle: () => void;
 }
 
+const ITEM_CLASS =
+  "gm-nav-item group flex h-[38px] w-full items-center gap-[11px] rounded-[10px] px-[10px] text-[14px] font-medium no-underline transition-[background-color,color] duration-150 active:scale-[0.98]";
+const ACTIVE_CLASS =
+  "bg-fill-strong text-text-primary shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06),0_4px_14px_rgba(0,0,0,0.18)]";
+const INACTIVE_CLASS =
+  "bg-transparent text-text-secondary hover:bg-fill hover:text-text-primary";
+
 export function SidebarNavItems({
   searchOpen,
   onSearchToggle,
@@ -47,31 +54,28 @@ export function SidebarNavItems({
         .map((item) => {
           const active = isItemActive(item.id, item.href);
           const Icon = item.Icon;
-          const tooltipLabel = t(`common.sidebar.${item.id}`) || item.label;
+          const label = t(`common.sidebar.${item.id}`) || item.label;
 
           if (item.id === "search") {
             return (
               <Tooltip
                 key={item.id}
-                content={tooltipLabel}
+                content={label}
                 side="right"
                 sideOffset={12}
+                wrapperClassName="w-full"
               >
                 <button
                   type="button"
+                  aria-label={label}
                   aria-pressed={searchOpen}
                   onClick={onSearchToggle}
-                  className="group relative inline-flex items-center justify-center bg-transparent border-0 p-0 cursor-pointer active:scale-[0.96] transition-transform duration-100"
+                  className={cn(ITEM_CLASS, active ? ACTIVE_CLASS : INACTIVE_CLASS)}
                 >
-                  <Icon
-                    size={26}
-                    className={cn(
-                      "relative z-10 text-text-primary transition-opacity duration-150 ease-out",
-                      active
-                        ? "opacity-100"
-                        : "opacity-55 group-hover:opacity-90",
-                    )}
-                  />
+                  <Icon size={18} className="shrink-0" />
+                  <span className="gm-hide-rail truncate whitespace-nowrap">
+                    {label}
+                  </span>
                 </button>
               </Tooltip>
             );
@@ -80,13 +84,14 @@ export function SidebarNavItems({
           return (
             <Tooltip
               key={item.id}
-              content={tooltipLabel}
+              content={label}
               side="right"
               sideOffset={12}
+              wrapperClassName="w-full"
             >
               <Link
-                key={item.id}
                 to={item.href!}
+                aria-label={label}
                 aria-current={active ? "page" : undefined}
                 onPointerDown={(event) => {
                   if (event.button === 0) setPendingHref(item.href!);
@@ -95,17 +100,12 @@ export function SidebarNavItems({
                   if (event.buttons & 1) setPendingHref(null);
                 }}
                 onPointerCancel={() => setPendingHref(null)}
-                className="group relative inline-flex items-center justify-center cursor-pointer active:scale-[0.96] transition-transform duration-100"
+                className={cn(ITEM_CLASS, active ? ACTIVE_CLASS : INACTIVE_CLASS)}
               >
-                <Icon
-                  size={26}
-                  className={cn(
-                    "relative z-10 text-text-primary",
-                    active
-                      ? "opacity-100"
-                      : "opacity-55 transition-opacity duration-150 ease-out group-hover:opacity-90",
-                  )}
-                />
+                <Icon size={18} className="shrink-0" />
+                <span className="gm-hide-rail truncate whitespace-nowrap">
+                  {label}
+                </span>
               </Link>
             </Tooltip>
           );

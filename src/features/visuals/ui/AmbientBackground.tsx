@@ -48,7 +48,6 @@ export function AmbientBackground({
   });
   const blur = useBackgroundStyleStore((state) => state.blur);
   const visibility = useBackgroundStyleStore((state) => state.visibility);
-  const motion = useBackgroundStyleStore((state) => state.motion);
   if (variant === "off") return null;
 
   // Opaque bottom layer: without it the desktop wallpaper shows through the
@@ -72,7 +71,7 @@ export function AmbientBackground({
 
       {shownCover ? (
         <div
-          className={cn(styles.cover, motion ? styles.motion : undefined)}
+          className={styles.cover}
           style={{
             backgroundImage: `url("${shownCover.replace(/"/g, '\\"')}")`,
             filter: `blur(${blur}px) saturate(1.25)`,

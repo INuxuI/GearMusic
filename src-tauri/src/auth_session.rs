@@ -29,11 +29,15 @@ fn offset_state() -> &'static Mutex<i64> {
 }
 
 pub fn server_offset_ms() -> i64 {
-    *offset_state().lock().unwrap()
+    *offset_state()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 fn set_server_offset(offset: i64) {
-    *offset_state().lock().unwrap() = offset;
+    *offset_state()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = offset;
 }
 
 fn now_ms() -> u64 {
@@ -99,13 +103,13 @@ fn write_session(root: &Path, path: &Path, next: Option<&Value>) -> Result<(), S
         std::fs::create_dir_all(parent).map_err(|err| err.to_string())?;
     }
     let temp = path.with_extension(format!("{}.tmp", std::process::id()));
-    std::fs::write(&temp, text).map_err(|err| err.to_string())?;
-    std::fs::rename(&temp, path).or_else(|_| {
-        std::fs::write(path, std::fs::read(&temp).unwrap_or_default())
-            .map_err(|err| err.to_string())?;
+    std::fs::write(&temp, &text).map_err(|err| err.to_string())?;
+    if std::fs::rename(&temp, path).is_err() {
+        // Rewrite from memory: re-reading the temp file here could fail and
+        // used to replace the existing session with an empty file.
+        std::fs::write(path, &text).map_err(|err| err.to_string())?;
         let _ = std::fs::remove_file(&temp);
-        Ok::<(), String>(())
-    })?;
+    }
     Ok(())
 }
 
@@ -126,13 +130,19 @@ impl SessionFile {
     }
 
     pub fn get(&self) -> Option<Value> {
-        self.session.lock().unwrap().clone()
+        self.session
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
     }
 
     fn commit(&self, next: Option<Value>) -> Result<Option<Value>, String> {
         let valid = next.filter(|value| is_session(value));
         write_session(&self.root, &self.path, valid.as_ref())?;
-        *self.session.lock().unwrap() = valid.clone();
+        *self
+            .session
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = valid.clone();
         Ok(valid)
     }
 }
@@ -179,15 +189,30 @@ fn transient(session: Option<Value>, reason: impl Into<String>) -> AuthRefreshRe
     }
 }
 
+const TRUSTED_API_HOSTS: [&str; 3] = [
+    "api.tryliner.fun",
+    "beta.tryliner.fun",
+    "staging.tryliner.fun",
+];
+
 fn trusted_api_base(raw: &str) -> Option<String> {
     let url = reqwest::Url::parse(raw).ok()?;
+    if !url.username().is_empty() || url.password().is_some() {
+        return None;
+    }
+    if url.path() != "/" || url.query().is_some() || url.fragment().is_some() {
+        return None;
+    }
     let host = url.host_str()?.to_ascii_lowercase();
     let loopback = host == "localhost" || host == "127.0.0.1" || host == "[::1]";
-    if url.scheme() == "https" || (url.scheme() == "http" && loopback) {
-        Some(raw.trim_end_matches('/').to_string())
+    let trusted = if loopback {
+        cfg!(debug_assertions) && matches!(url.scheme(), "http" | "https")
     } else {
-        None
-    }
+        url.scheme() == "https"
+            && url.port().is_none()
+            && TRUSTED_API_HOSTS.contains(&host.as_str())
+    };
+    trusted.then(|| raw.trim_end_matches('/').to_string())
 }
 
 fn signed_headers(method: &str, path: &str, body: &str) -> Option<(String, String, String)> {
@@ -495,6 +520,123 @@ pub fn signer_get_time_offset() -> i64 {
 }
 
 #[tauri::command]
-pub fn signer_sign_raw(payload: Vec<u8>) -> String {
-    gearmusic_signer::sign_base64url(&payload).unwrap_or_default()
+pub fn signer_sign_request(
+    method: String,
+    path: String,
+    body: Option<String>,
+    timestamp: Option<u64>,
+) -> Result<Value, String> {
+    let method = method.trim().to_uppercase();
+    let path = path.trim();
+    let body = body.unwrap_or_default();
+    let timestamp = timestamp.unwrap_or_else(|| {
+        ((now_ms() as i64 + server_offset_ms()).max(0) as u64) / 1000
+    });
+    let mut nonce_bytes = [0u8; 8];
+    getrandom::fill(&mut nonce_bytes).map_err(|err| err.to_string())?;
+    let nonce = nonce_bytes
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
+    let body_hash = gearmusic_signer::sha256_hex(body.as_bytes());
+    let canonical = format!("{method}\n{path}\n{timestamp}\n{nonce}\n{body_hash}");
+    let signature = gearmusic_signer::sign_api_base64url(canonical.as_bytes())?;
+    Ok(json!({ "signature": signature, "timestamp": timestamp, "nonce": nonce }))
+}
+
+#[tauri::command]
+pub fn signer_sign_cover_url(payload: String) -> Result<String, String> {
+    gearmusic_signer::sign_cover_base64url(payload.as_bytes())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trusted_api_base_allows_only_known_hosts() {
+        for host in ["api.tryliner.fun", "beta.tryliner.fun", "staging.tryliner.fun"] {
+            assert_eq!(
+                trusted_api_base(&format!("https://{host}/")),
+                Some(format!("https://{host}")),
+                "{host}"
+            );
+        }
+        for url in [
+            "https://evil.example.com",
+            "https://evil.tryliner.fun",
+            "https://api.tryliner.fun/path",
+            "https://api.tryliner.fun/?x=1",
+            "https://api.tryliner.fun/#frag",
+            "https://user:pass@api.tryliner.fun",
+            "https://api.tryliner.fun:8443",
+        ] {
+            assert_eq!(trusted_api_base(url), None, "{url}");
+        }
+        let loopback = if cfg!(debug_assertions) {
+            Some("http://127.0.0.1:1337".to_string())
+        } else {
+            None
+        };
+        assert_eq!(trusted_api_base("http://127.0.0.1:1337"), loopback);
+        assert_eq!(
+            trusted_api_base("https://127.0.0.1:1337"),
+            if cfg!(debug_assertions) {
+                Some("https://127.0.0.1:1337".to_string())
+            } else {
+                None
+            }
+        );
+    }
+
+    #[test]
+    fn signer_commands_match_the_canonical_hmac() {
+        let signed = signer_sign_request(
+            " post ".into(),
+            " /v1/auth/refresh ".into(),
+            Some("body".into()),
+            Some(1_700_000_000),
+        )
+        .expect("sign request");
+        assert_eq!(signed["timestamp"], 1_700_000_000u64);
+        let nonce = signed["nonce"].as_str().expect("nonce");
+        assert_eq!(nonce.len(), 16);
+        let canonical = format!(
+            "POST\n/v1/auth/refresh\n1700000000\n{nonce}\n{}",
+            gearmusic_signer::sha256_hex(b"body")
+        );
+        assert_eq!(
+            signed["signature"].as_str().expect("signature"),
+            gearmusic_signer::sign_api_base64url(canonical.as_bytes()).expect("expected")
+        );
+        assert_eq!(
+            signer_sign_cover_url("abc".into()).expect("sign cover"),
+            gearmusic_signer::sign_cover_base64url(b"abc").expect("expected")
+        );
+    }
+
+    #[test]
+    fn write_session_overwrites_an_existing_file() {
+        let dir = std::env::temp_dir().join(format!("gearmusic-auth-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let path = dir.join("session.json");
+
+        write_session(
+            &dir,
+            &path,
+            Some(&serde_json::json!({ "accessToken": "first", "refreshToken": "refresh" })),
+        )
+        .expect("first write");
+        write_session(
+            &dir,
+            &path,
+            Some(&serde_json::json!({ "accessToken": "second", "refreshToken": "refresh" })),
+        )
+        .expect("overwrite");
+
+        let stored = read_session(&dir, &path).expect("session readable");
+        assert_eq!(stored["accessToken"], "second");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

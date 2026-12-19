@@ -1,6 +1,7 @@
 import { getTvSession } from "./tv-session";
 import { solveN } from "./n-solver";
 import { mintWebPoToken } from "./web-minter";
+import { evalPlayerScript } from "./eval-player";
 
 interface WebviewMessageEvent {
   data: unknown;
@@ -57,6 +58,15 @@ async function run(method: string, payload: Record<string, unknown>) {
       String(payload.playerId),
       Array.isArray(payload.values) ? payload.values.map(String) : [],
     );
+  }
+  if (method === "eval-player") {
+    const text = (value: unknown) =>
+      typeof value === "string" ? value : undefined;
+    return evalPlayerScript(String(payload.output ?? ""), {
+      n: text(payload.n),
+      sp: text(payload.sp),
+      sig: text(payload.sig),
+    });
   }
   throw new Error(`unknown YouTube worker method ${method}`);
 }

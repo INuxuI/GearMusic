@@ -48,8 +48,10 @@ export function ThemeCard({
       aria-disabled={disabled}
       title={disabled ? disabledReason : undefined}
       className={cn(
-        "group flex flex-col gap-[8px] rounded-item border-0 p-[6px] pb-[9px] text-left transition-colors",
-        active ? "bg-fill-hover" : "bg-fill hover:bg-fill-hover",
+        "group flex flex-col gap-[8px] rounded-[12px] border p-[6px] pb-[9px] text-left transition-colors",
+        active
+          ? "border-border-alpha-33 bg-fill-strong shadow-[0_1px_0_rgba(255,255,255,0.08)_inset]"
+          : "border-border-alpha-14 bg-fill hover:bg-fill-hover",
         disabled
           ? "cursor-not-allowed opacity-40 select-none"
           : "cursor-pointer",

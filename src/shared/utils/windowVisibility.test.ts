@@ -44,4 +44,23 @@ describe("window visibility", () => {
     expect(listener.mock.calls).toEqual([[false], [true]]);
     vi.unstubAllGlobals();
   });
+
+  it("hydrates the initial state when the window starts minimized or hidden", async () => {
+    vi.resetModules();
+    const getWindowState = vi.fn().mockResolvedValue({ isVisible: false });
+    vi.stubGlobal("gearmusicElectron", {
+      onWindowStateChange: () => () => {},
+      getWindowState,
+    });
+    const fresh = await import("./windowVisibility");
+    const listener = vi.fn();
+    fresh.onWindowVisibilityChange(listener);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(getWindowState).toHaveBeenCalledTimes(1);
+    expect(fresh.isWindowVisible()).toBe(false);
+    expect(listener.mock.calls).toEqual([[false]]);
+    vi.unstubAllGlobals();
+  });
 });

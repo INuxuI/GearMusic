@@ -81,23 +81,31 @@ git tag -a v0.1.6 -m "GearMusic 0.1.6"
 git push origin main --follow-tags
 ```
 
-Le tag déclenche le workflow. La release est publiée automatiquement (ni
-brouillon, ni prerelease).
+Le tag déclenche le workflow. La release est d'abord créée en **brouillon**,
+ses assets sont vérifiés, puis elle est publiée en stable (ni prerelease). Si
+une étape échoue, le brouillon reste invisible pour les utilisateurs et pour
+`/releases/latest`.
 
 ### Ce que fait le workflow
 
 1. Vérifie que le tag et les trois versions concordent.
 2. Recrée le crate `signer/` depuis le secret `SIGNER_ARCHIVE_B64`.
 3. Installe les dépendances avec `pnpm install --frozen-lockfile`.
-4. Compile le renderer puis l'application Rust (`pnpm tauri build`).
-5. Vérifie qu'un seul installateur NSIS existe et que sa `FileVersion`
+4. Lance `pnpm lint`, `pnpm exec tsc -b`, `pnpm test` et
+   `cargo test --manifest-path src-tauri/Cargo.toml --locked`.
+5. Compile le renderer puis l'application Rust (`pnpm tauri build`).
+6. Vérifie qu'un seul installateur NSIS existe et que sa `FileVersion`
    correspond au tag.
-6. Écrit `SHA256SUMS.txt`.
-7. Supprime une éventuelle release existante portant déjà ce tag (relance d'un
-   run), crée la release stable avec les notes de version (commits depuis le
-   tag précédent), puis envoie l'installateur et les sommes avec
+7. Écrit `SHA256SUMS.txt`.
+8. Supprime une éventuelle release existante portant déjà ce tag (relance d'un
+   run), crée un brouillon avec les notes de version (commits depuis le tag
+   précédent), puis envoie l'installateur et les sommes avec
    `gh release upload --clobber`.
-8. Vérifie via l'API que les deux assets sont bien présents.
+9. Vérifie via l'API que les deux assets sont présents, que leurs tailles et le
+   digest SHA-256 de l'installateur correspondent aux fichiers locaux.
+10. Publie la release (`PATCH draft=false, make_latest=true`) seulement après
+    ces vérifications.
+11. Toutes les actions GitHub sont épinglées par SHA de commit.
 
 ## Vérifier le parcours de mise à jour
 
@@ -125,7 +133,9 @@ pnpm tauri build
 $setup = Get-ChildItem "src-tauri/target/release/bundle/nsis" -Filter "GearMusic_*_x64-setup.exe" | Select-Object -First 1
 $hash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
 "$hash  $($setup.Name)" | Out-File "src-tauri/target/release/bundle/nsis/SHA256SUMS.txt" -Encoding ascii
-gh release create v0.1.5 $setup.FullName "src-tauri/target/release/bundle/nsis/SHA256SUMS.txt" --title "GearMusic v0.1.5" --notes "..." --latest
+gh release create v0.1.5 $setup.FullName "src-tauri/target/release/bundle/nsis/SHA256SUMS.txt" --title "GearMusic v0.1.5" --notes "..." --draft
+gh release view v0.1.5 --json assets   # vérifier les deux assets avant publication
+gh release edit v0.1.5 --draft=false --latest
 Remove-Item Env:GH_TOKEN
 ```
 
@@ -184,3 +194,25 @@ l'upload, puis vérifier la signature dans les propriétés du fichier.
 - Si le dépôt devient privé, utiliser un dépôt public dédié aux releases ou un
   proxy qui garde le token côté serveur. Ne jamais embarquer de token dans
   l'app.
+- Le vérificateur de mise à jour exige une URL d'asset
+  `https://github.com/INuxuI/GearMusic/releases/download/<tag>/<fichier>`,
+  limite les redirections à GitHub/GitHubusercontent en HTTPS, vérifie la taille
+  et le SHA-256 du téléchargement, puis recalcule le SHA-256 du fichier juste
+  avant de lancer l'installateur.
+
+### Limites connues de la signature des requêtes
+
+- Le crate `signer/` contient la clé HMAC utilisée pour signer les requêtes de
+  l'API et les URL de couverture. Même compilée dans un binaire natif, cette clé
+  reste extractible par un utilisateur déterminé : elle n'est **pas** un secret
+  serveur et ne doit pas être la seule protection des routes sensibles.
+- Changer la clé exige une mise à jour coordonnée du serveur et une nouvelle
+  version de l'application, car les anciennes versions cessent d'être acceptées.
+- Les commandes Tauri `signer_sign_request` et `signer_sign_cover_url` signent
+  uniquement le format canonique prévu (`METHOD\nPATH\nTIMESTAMP\nNONCE\nBODY_SHA256`
+  et le payload de couverture). Aucune commande ne signe de bytes arbitraires.
+- Sur le web mobile, le signer WASM public reste nécessaire faute de backend
+  natif ; il expose la même clé et les mêmes limites.
+- Les installateurs ne sont pas signés Authenticode : tant qu'aucun certificat
+  n'est configuré, SmartScreen peut afficher un avertissement. La mise à jour
+  automatique ne vérifie que l'intégrité (SHA-256), pas l'identité de l'éditeur.

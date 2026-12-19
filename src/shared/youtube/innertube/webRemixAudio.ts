@@ -19,12 +19,22 @@ let evaluatorInstalled = false;
 function installPlayerEvaluator(): void {
   if (evaluatorInstalled) return;
   Platform.shim.eval = async (data, env) => {
-    const args = [env.n, env.sp, env.sig].map((value) =>
-      JSON.stringify(value ?? ""),
+    const evalPlayer =
+      typeof window === "undefined"
+        ? undefined
+        : window.gearmusicElectron?.youtubeEvalPlayer;
+    if (!evalPlayer)
+      throw new InnertubeError(
+        "YouTube player evaluation needs the desktop app.",
+        501,
+      );
+    const arg = (value: unknown) => (value == null ? "" : String(value));
+    return evalPlayer(
+      data.output,
+      arg(env.n),
+      arg(env.sp),
+      arg(env.sig),
     );
-    return new Function(
-      `${data.output}\nreturn process(${args.join(", ")});`,
-    )();
   };
   evaluatorInstalled = true;
 }
@@ -54,6 +64,7 @@ async function getSession(visitorData: string): Promise<WebRemixSession> {
 
 export function resetWebRemixSession(): void {
   sessionPromise = null;
+  evaluatorInstalled = false;
 }
 
 export type WebPlayer = NonNullable<Innertube["session"]["player"]>;

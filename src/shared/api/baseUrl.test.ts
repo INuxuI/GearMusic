@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_PRIMARY_API,
   isSecureBaseUrl,
@@ -11,13 +11,33 @@ describe("api base url", () => {
     expect(resolveApiBaseUrl("  ")).toBe(DEFAULT_PRIMARY_API);
   });
 
-  it("accepts an https override and trims trailing slashes", () => {
-    expect(resolveApiBaseUrl("https://staging.example.com/")).toBe(
-      "https://staging.example.com",
-    );
+  it("accepts the GearMusic hosts over https and trims trailing slashes", () => {
+    for (const host of [
+      "api.tryliner.fun",
+      "beta.tryliner.fun",
+      "staging.tryliner.fun",
+    ]) {
+      expect(resolveApiBaseUrl(`https://${host}/`)).toBe(`https://${host}`);
+      expect(isSecureBaseUrl(`https://${host}`)).toBe(true);
+    }
   });
 
-  it("accepts plain http only to loopback", () => {
+  it("refuses unknown https hosts, credentials, paths, queries and fragments", () => {
+    for (const url of [
+      "https://staging.example.com",
+      "https://evil.tryliner.fun",
+      "https://api.tryliner.fun.evil.com",
+      "https://api.tryliner.fun/path",
+      "https://api.tryliner.fun/?x=1",
+      "https://api.tryliner.fun/#frag",
+      "https://user:pass@api.tryliner.fun",
+    ]) {
+      expect(isSecureBaseUrl(url)).toBe(false);
+      expect(resolveApiBaseUrl(url)).toBe(DEFAULT_PRIMARY_API);
+    }
+  });
+
+  it("accepts loopback only in dev", () => {
     for (const url of [
       "http://localhost:1337",
       "http://127.0.0.1:1337",
@@ -26,6 +46,17 @@ describe("api base url", () => {
       expect(isSecureBaseUrl(url)).toBe(true);
       expect(resolveApiBaseUrl(url)).toBe(url);
     }
+    vi.stubEnv("DEV", false);
+    for (const url of [
+      "http://localhost:1337",
+      "http://127.0.0.1:1337",
+      "http://[::1]:1337",
+      "https://127.0.0.1:1337",
+    ]) {
+      expect(isSecureBaseUrl(url)).toBe(false);
+      expect(resolveApiBaseUrl(url)).toBe(DEFAULT_PRIMARY_API);
+    }
+    vi.unstubAllEnvs();
   });
 
   it("refuses plain http to a remote host and malformed urls", () => {

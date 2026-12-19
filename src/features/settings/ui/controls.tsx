@@ -2,9 +2,14 @@ import type { ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { getTranslationsForAllLocales } from "@/languages";
 import { cn } from "@/shared/lib/utils";
-import { PANEL_FILL_CLASS } from "@/shared/ui";
 
-const rowSurface = "px-[16px]";
+const rowSurface = "rounded-[12px] px-[12px] transition-colors duration-150 hover:bg-fill";
+
+export const SETTINGS_PANEL_CLASS =
+  "rounded-[18px] border border-border-alpha-14 bg-bg-glass p-[7px] shadow-[0_1px_0_rgba(255,255,255,0.05)_inset] backdrop-blur-[26px] backdrop-saturate-[1.35]";
+
+export const SETTINGS_HERO_CLASS =
+  "relative overflow-hidden rounded-panel border border-border-alpha-14 bg-bg-glass shadow-[0_1px_0_rgba(255,255,255,0.08)_inset,0_22px_54px_rgba(0,0,0,0.4)] backdrop-blur-[26px] backdrop-saturate-[1.35]";
 
 interface SearchableProps {
   title: string;
@@ -32,13 +37,13 @@ function matchesSearch({
 function RowText({ title, description }: SearchableProps) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-      <span className="text-pretty text-text-primary text-label font-[500] leading-[18px] tracking-[-0.005em]">
+      <span className="text-pretty text-[13px] font-medium leading-[18px] tracking-[-0.003em] text-text-primary">
         {title}
       </span>
       {description ? (
         <span
           data-mobile-setting-desc
-          className="relative block max-w-[420px] text-pretty text-text-tertiary text-caption leading-[17px]"
+          className="relative block max-w-[420px] text-pretty text-[11.5px] leading-[16px] text-text-tertiary"
         >
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.span
@@ -72,11 +77,11 @@ export function SettingRow({ control, icon, ...text }: SettingRowProps) {
       data-mobile-setting-row
       className={cn(
         rowSurface,
-        "flex min-h-[52px] items-center justify-between gap-[14px] py-[10px]",
+        "flex min-h-[48px] items-center justify-between gap-[14px] py-[9px]",
       )}
     >
       {icon ? (
-        <span className="flex shrink-0 self-start pt-[1px] text-text-tertiary [&_svg]:h-[18px] [&_svg]:w-[18px]">
+        <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[9px] border border-border-alpha-14 bg-fill text-text-secondary [&_svg]:h-[16px] [&_svg]:w-[16px]">
           {icon}
         </span>
       ) : null}
@@ -94,7 +99,12 @@ export function SettingBlock({ children, ...text }: SettingBlockProps) {
   if (!matchesSearch(text)) return null;
 
   return (
-    <div className={cn(rowSurface, "flex flex-col gap-[12px] py-[10px]")}>
+    <div
+      className={cn(
+        rowSurface,
+        "flex flex-col gap-[12px] py-[10px] hover:bg-transparent",
+      )}
+    >
       <RowText {...text} />
       {children}
     </div>
@@ -111,18 +121,21 @@ export function SettingSection({
   children: ReactNode;
 }) {
   return (
-    <section className="flex flex-col [&:has(>[data-settings-card]>div:empty)]:hidden">
+    <section
+      data-settings-section
+      className="flex flex-col [&:has(>[data-settings-card]>div:empty)]:hidden"
+    >
       {label ? (
-        <div className="flex items-center justify-between gap-[12px] px-[2px] pb-[8px]">
-          <h4 className="m-0 text-text-primary text-label font-[600] leading-[20px] tracking-[-0.005em]">
+        <div className="mb-[7px] flex h-[28px] shrink-0 items-center justify-between gap-[12px] px-[2px]">
+          <h2 className="m-0 text-[17px] font-semibold leading-[22px] tracking-[-0.015em] text-text-primary">
             {label}
-          </h4>
+          </h2>
           {action ? (
-            <div className="mr-[4px] flex shrink-0">{action}</div>
+            <div className="flex shrink-0 items-center">{action}</div>
           ) : null}
         </div>
       ) : null}
-      <div data-settings-card className={cn(PANEL_FILL_CLASS, "py-[4px]")}>
+      <div data-settings-card className={SETTINGS_PANEL_CLASS}>
         <div className="flex flex-col">{children}</div>
       </div>
     </section>

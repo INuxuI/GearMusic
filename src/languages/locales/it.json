@@ -57,7 +57,13 @@
       "home": "Home",
       "search": "Cerca",
       "library": "Libreria",
-      "settings": "Impostazioni"
+      "settings": "Impostazioni",
+      "playlists": "Le tue playlist",
+      "new_playlist": "Nuova playlist",
+      "collapse": "Comprimi barra laterale",
+      "expand": "Fissa barra laterale",
+      "local_session": "Sessione locale",
+      "navigation": "Navigazione"
     },
     "loading": "Caricamento",
     "signed_in": "Accesso effettuato",
@@ -200,7 +206,18 @@
     "songs_other": "{count} brani",
     "songs_plural": "{count} brani",
     "env_warning": "L'app deve essere eseguita in Electron: deeplink, controlli offline e condivisione richiedono il bridge desktop.",
-    "env_skip": "Salta"
+    "env_skip": "Salta",
+    "play": "Riproduci",
+    "pause": "Pausa",
+    "see_all": "Vedi tutto",
+    "manage": "Gestisci",
+    "playlist_kind": "Playlist",
+    "plays_one": "{count} ascolto",
+    "plays_few": "{count} ascolti",
+    "plays_many": "{count} ascolti",
+    "plays_other": "{count} ascolti",
+    "plays_plural": "{count} ascolti",
+    "search_placeholder": "Cerca un brano…"
   },
   "home": {
     "speedDial": "Accesso rapido",
@@ -218,7 +235,24 @@
     "popularArtists": "Artisti di tendenza",
     "popularPlaylists": "Playlist popolari",
     "dailyMixes": "Mix giornalieri",
-    "dailyMixesSubtitle": "Playlist sempre nuove create attorno ai tuoi artisti e generi preferiti"
+    "dailyMixesSubtitle": "Playlist sempre nuove create attorno ai tuoi artisti e generi preferiti",
+    "dashboardSubtitle": "Il tuo suono del momento.",
+    "nowPlaying": "In riproduzione",
+    "resume": "Riprendi",
+    "upNext": "In coda",
+    "open_queue": "Apri coda",
+    "recentlyListened": "Ascoltati di recente",
+    "yourTopTracks": "I tuoi più ascoltati",
+    "period_7d": "7 giorni",
+    "period_30d": "30 giorni",
+    "period_all": "Tutti",
+    "top_empty_7d": "Nessun ascolto negli ultimi 7 giorni",
+    "top_empty_30d": "Nessun ascolto negli ultimi 30 giorni",
+    "top_empty_all": "Nessun ascolto registrato",
+    "yourPlaylists": "Le tue playlist",
+    "stat_listening_time": "{value} di ascolto",
+    "seek_position": "Posizione di riproduzione",
+    "no_playlists": "Ancora nessuna playlist"
   },
   "library": {
     "title": "Libreria",
@@ -1051,6 +1085,7 @@
     "previous": "Previous",
     "nowPlaying": "Listening: {title}",
     "noPermission": "No permission",
-    "action": "Action"
+    "action": "Action",
+    "sidebarSubtitle": "Stanza condivisa dal vivo"
   }
 }

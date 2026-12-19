@@ -1,6 +1,6 @@
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
@@ -42,6 +42,7 @@ struct WindowStatePayload {
     is_maximized: bool,
     is_full_screen: bool,
     is_visible: bool,
+    is_focused: bool,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -118,13 +119,59 @@ fn data_root<R: tauri::Runtime>(app: &AppHandle<R>) -> std::path::PathBuf {
         .unwrap_or_else(|_| std::path::PathBuf::from("."))
 }
 
+/// Cached main-window HWND (0 until setup). Reading `hwnd()` again while the
+/// window is minimized can block the monitor thread.
+static MAIN_HWND: AtomicIsize = AtomicIsize::new(0);
+
+fn main_window_minimized(window: &WebviewWindow) -> bool {
+    let hwnd = MAIN_HWND.load(Ordering::Relaxed);
+    window_is_minimized((hwnd != 0).then_some(hwnd), window)
+}
+
+/// Tao's cached focus flag can stay false when the window was launched in the
+/// foreground (no Focused event yet), so compare against Win32 directly.
+#[cfg(target_os = "windows")]
+fn main_window_focused(window: &WebviewWindow) -> bool {
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetForegroundWindow() -> *mut std::ffi::c_void;
+        fn GetAncestor(hwnd: *mut std::ffi::c_void, flags: u32) -> *mut std::ffi::c_void;
+    }
+    let hwnd = MAIN_HWND.load(Ordering::Relaxed);
+    if hwnd == 0 {
+        return window.is_focused().unwrap_or(false);
+    }
+    const GA_ROOT: u32 = 2;
+    let hwnd = hwnd as *mut std::ffi::c_void;
+    unsafe {
+        let fg = GetForegroundWindow();
+        if fg.is_null() {
+            return false;
+        }
+        let fg_root = GetAncestor(fg, GA_ROOT);
+        let fg = if fg_root.is_null() { fg } else { fg_root };
+        let own_root = GetAncestor(hwnd, GA_ROOT);
+        let own = if own_root.is_null() { hwnd } else { own_root };
+        fg == own
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn main_window_focused(window: &WebviewWindow) -> bool {
+    window.is_focused().unwrap_or(false)
+}
+
 fn state_payload(window: &WebviewWindow) -> WindowStatePayload {
+    let is_visible = !window_hidden()
+        && window.is_visible().unwrap_or(true)
+        && !main_window_minimized(window);
     WindowStatePayload {
         is_maximized: window.is_maximized().unwrap_or(false),
         is_full_screen: window.is_fullscreen().unwrap_or(false),
-        is_visible: !window_hidden()
-            && window.is_visible().unwrap_or(true)
-            && !window.is_minimized().unwrap_or(false),
+        is_visible,
+        // WebView2 keeps document.hasFocus() true on minimize and when the app
+        // is launched behind another window; the OS focus flag is the truth.
+        is_focused: is_visible && main_window_focused(window),
     }
 }
 
@@ -138,6 +185,17 @@ pub(crate) fn window_hidden() -> bool {
 
 pub(crate) fn set_window_hidden(hidden: bool) {
     WINDOW_HIDDEN.store(hidden, Ordering::SeqCst);
+}
+
+/// WebView2 refuses a second environment for the same user-data folder when its
+/// options differ (`ERROR_INVALID_STATE`), so every extra window must reuse the
+/// main window's browser args from `tauri.conf.json`.
+pub(crate) fn main_browser_args(app: &AppHandle) -> Option<String> {
+    app.config()
+        .app
+        .windows
+        .first()
+        .and_then(|window| window.additional_browser_args.clone())
 }
 
 pub(crate) fn emit_state(window: &WebviewWindow) {
@@ -910,7 +968,8 @@ pub fn run() {
             auth_session::youtube_auth_session_set,
             auth_session::signer_sync_time,
             auth_session::signer_get_time_offset,
-            auth_session::signer_sign_raw,
+            auth_session::signer_sign_request,
+            auth_session::signer_sign_cover_url,
             apple_music::apple_music_get,
             apple_music::apple_music_set,
             apple_music::apple_music_sign_in,
@@ -919,6 +978,7 @@ pub fn run() {
             netdiag::probe_network,
             youtube::youtube_worker_mint,
             youtube::youtube_worker_tv_session,
+            youtube::youtube_worker_eval_player,
             youtube::youtube_worker_solve_n,
             updater::updater_check,
             updater::updater_download,
@@ -938,9 +998,7 @@ pub fn run() {
             app.manage(tray::TrayState::new(data.join("tray-settings.json")));
             app.manage(discord::DiscordState::new());
             app.manage(youtube::YoutubeWorkerState::new());
-            app.manage(spotify::SpotifyState::new(
-                data.join("auth").join("spotify-session.json"),
-            ));
+            app.manage(spotify::SpotifyState::new(data.clone()));
             app.manage(auth_session::AuthSessionState::new(&data));
             app.manage(apple_music::AppleMusicState::new(&data));
             app.manage(updater::UpdaterState::new());
@@ -959,6 +1017,9 @@ pub fn run() {
                 let app_handle = app.handle().clone();
                 let minimized_flag = Arc::new(AtomicBool::new(false));
                 let main_hwnd = window.hwnd().ok().map(|hwnd| hwnd.0 as isize);
+                if let Some(hwnd) = main_hwnd {
+                    MAIN_HWND.store(hwnd, Ordering::Relaxed);
+                }
                 window.on_window_event(move |event| match event {
                     tauri::WindowEvent::Resized(_) => {
                         // Tao's cached flag can still say "not minimized" right
@@ -1056,6 +1117,7 @@ pub fn run() {
                             // event (or one Tao misreported).
                             overlay::debug_log("monitor saw minimize");
                             overlay::on_main_minimized(&monitor);
+                            emit_state(&window);
                         }
                         if was_minimized && !minimized {
                             overlay::debug_log("monitor saw restore");

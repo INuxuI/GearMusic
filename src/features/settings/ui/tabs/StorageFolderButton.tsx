@@ -42,10 +42,10 @@ export function StorageFolderButton({
       animate={{ width }}
       transition={{ duration: 0.4, ease: SMOOTH_EASE }}
       className={cn(
-        "relative flex h-[28px] shrink-0 cursor-pointer items-center justify-end overflow-hidden rounded-full border-0 text-caption font-[500] transition-colors duration-300",
+        "relative flex h-[30px] shrink-0 cursor-pointer items-center justify-end overflow-hidden rounded-full border border-border-alpha-14 text-[11.5px] font-medium backdrop-blur-[18px] transition-colors duration-300",
         hovered
-          ? "bg-fill text-text-primary"
-          : "bg-transparent text-text-tertiary",
+          ? "bg-fill-hover text-text-primary"
+          : "bg-fill text-text-secondary hover:text-text-primary",
       )}
       style={{
         paddingLeft: hovered ? PADDING_LEFT : 0,

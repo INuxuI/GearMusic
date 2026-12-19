@@ -24,20 +24,6 @@
     opacity 0.45s ease;
 }
 
-.motion {
-  animation: coverOrbit 48s linear infinite;
-}
-
-@keyframes coverOrbit {
-  from {
-    transform: rotate(0deg) scale(1.18);
-  }
-  to {
-    transform: rotate(360deg) scale(1.18);
-  }
-}
-
-.paused .motion,
 .paused .blob,
 .paused .wave,
 .paused .grain {
@@ -57,12 +43,6 @@
 .sleeping .blob,
 .sleeping .wave {
   will-change: auto;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .motion {
-    animation: none;
-  }
 }
 
 .blob {

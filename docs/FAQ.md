@@ -12,7 +12,7 @@ YouTube is blocked or throttled on your network or in your region.
 1. Open <https://music.youtube.com> in a normal browser on the same computer and network
    and play a song there.
 2. If that doesn't work either, the problem is your connection: turn on a VPN, or sign in
-   to your YouTube account in **Settings â†’ YouTube**, and try again.
+   to your YouTube account in **Settings → YouTube**, and try again.
 3. If YouTube Music works in the browser but GearMusic doesn't on the latest version, open a
    bug report with your GearMusic version and the error.
 
@@ -32,7 +32,7 @@ Terminal:
 xattr -dr com.apple.quarantine /Applications/GearMusic.app
 ```
 
-Right-click â†’ **Open** on the app works as well. Updates on macOS are installed by
+Right-click → **Open** on the app works as well. Updates on macOS are installed by
 downloading the new release.
 
 ## I can't register ("429")

@@ -65,6 +65,7 @@ export interface WindowState {
   isMaximized: boolean;
   isFullScreen: boolean;
   isVisible?: boolean;
+  isFocused?: boolean;
 }
 
 export interface GearMusicElectronApi {
@@ -105,6 +106,7 @@ export interface GearMusicElectronApi {
     tooltip?: string;
   }) => Promise<void>;
   onWindowHidden?: (cb: () => void) => () => void;
+  getWindowState?: () => Promise<WindowState>;
   onWindowStateChange: (cb: (state: WindowState) => void) => () => void;
   onWindowRestored?: (cb: () => void) => () => void;
   onWindowMinimized?: (cb: () => void) => () => void;
@@ -138,7 +140,6 @@ export interface GearMusicElectronApi {
   setEdgeKey?: (key: string | null) => void;
   getServerTimeOffset: () => Promise<number>;
   signCoverUrl: (payload: string) => Promise<string>;
-  signRawPayload: (payload: number[] | Uint8Array) => Promise<string>;
   authSession?: {
     get: () => StoredAuthSession | null;
     set: (
@@ -275,6 +276,12 @@ export interface GearMusicElectronApi {
   ) => void;
   mintPoToken: (identifier: string) => Promise<string>;
   youtubeTvSession: () => Promise<YoutubeTvSession>;
+  youtubeEvalPlayer: (
+    output: string,
+    n: string,
+    sp: string,
+    sig: string,
+  ) => Promise<{ sig?: string; n?: string }>;
   youtubeSolveN: (
     playerId: string,
     values: string[],
@@ -374,8 +381,6 @@ const api: GearMusicElectronApi = {
   getServerTimeOffset: () => ipcRenderer.invoke("signer:get-time-offset"),
   signCoverUrl: (payload) =>
     ipcRenderer.invoke("signer:sign-cover-url", payload),
-  signRawPayload: (payload) =>
-    ipcRenderer.invoke("signer:sign-raw-payload", payload),
   authSession: {
     get: () => ipcRenderer.sendSync("auth:get-session") ?? null,
     set: (next) => ipcRenderer.invoke("auth:set-session", next),
@@ -621,6 +626,8 @@ const api: GearMusicElectronApi = {
     ipcRenderer.send("app:set-room-controls", controls),
   mintPoToken: (identifier) => ipcRenderer.invoke("potoken:mint", identifier),
   youtubeTvSession: () => ipcRenderer.invoke("youtube:tv-session"),
+  youtubeEvalPlayer: (output, n, sp, sig) =>
+    ipcRenderer.invoke("youtube:eval-player", { output, n, sp, sig }),
   youtubeSolveN: (playerId, values) =>
     ipcRenderer.invoke("youtube:solve-n", { playerId, values }),
   localTracksList: () => ipcRenderer.invoke("local-tracks:list"),

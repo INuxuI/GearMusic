@@ -57,7 +57,13 @@
       "home": "Início",
       "search": "Pesquisa",
       "library": "Biblioteca",
-      "settings": "Configurações"
+      "settings": "Configurações",
+      "playlists": "As tuas playlists",
+      "new_playlist": "Nova playlist",
+      "collapse": "Recolher barra lateral",
+      "expand": "Fixar barra lateral",
+      "local_session": "Sessão local",
+      "navigation": "Navegação"
     },
     "minimize": "Minimizar",
     "exitFullscreen": "Sair da tela cheia",
@@ -206,7 +212,18 @@
     "songs_other": "{count} músicas",
     "songs_plural": "{count} músicas",
     "env_warning": "O app deve rodar dentro do Electron — deeplinks, verificações offline e compartilhamento precisam da ponte do desktop.",
-    "env_skip": "Pular"
+    "env_skip": "Pular",
+    "play": "Reproduzir",
+    "pause": "Pausa",
+    "see_all": "Ver tudo",
+    "manage": "Gerenciar",
+    "playlist_kind": "Playlist",
+    "plays_one": "{count} reprodução",
+    "plays_few": "{count} reproduções",
+    "plays_many": "{count} reproduções",
+    "plays_other": "{count} reproduções",
+    "plays_plural": "{count} reproduções",
+    "search_placeholder": "Procurar uma faixa…"
   },
   "home": {
     "speedDial": "Acesso rápido",
@@ -224,7 +241,24 @@
     "popularArtists": "Artistas em alta",
     "popularPlaylists": "Playlists populares",
     "dailyMixes": "Mixes diários",
-    "dailyMixesSubtitle": "Playlists novas e atualizadas em torno dos seus artistas e gêneros favoritos"
+    "dailyMixesSubtitle": "Playlists novas e atualizadas em torno dos seus artistas e gêneros favoritos",
+    "dashboardSubtitle": "O teu som do momento.",
+    "nowPlaying": "A reproduzir",
+    "resume": "Retomar",
+    "upNext": "A seguir",
+    "open_queue": "Abrir fila",
+    "recentlyListened": "Ouvido recentemente",
+    "yourTopTracks": "Os teus mais ouvidos",
+    "period_7d": "7 dias",
+    "period_30d": "30 dias",
+    "period_all": "Tudo",
+    "top_empty_7d": "Sem reproduções nos últimos 7 dias",
+    "top_empty_30d": "Sem reproduções nos últimos 30 dias",
+    "top_empty_all": "Ainda não há reproduções registadas",
+    "yourPlaylists": "As tuas playlists",
+    "stat_listening_time": "{value} ouvido",
+    "seek_position": "Posição de reprodução",
+    "no_playlists": "Ainda não há playlists"
   },
   "library": {
     "title": "Biblioteca",
@@ -1116,6 +1150,7 @@
     "previous": "Previous",
     "nowPlaying": "Listening: {title}",
     "noPermission": "No permission",
-    "action": "Action"
+    "action": "Action",
+    "sidebarSubtitle": "Sala partilhada em direto"
   }
 }

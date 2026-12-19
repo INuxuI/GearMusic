@@ -105,6 +105,7 @@ class GearMusicDb {
     if (this.dbPromise) return this.dbPromise;
 
     this.dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
+      let settled = false;
       let request: IDBOpenDBRequest;
       try {
         request = indexedDB.open(DB_NAME, DB_VERSION);
@@ -167,6 +168,15 @@ class GearMusicDb {
 
       request.onsuccess = () => {
         const db = request.result;
+        // `onblocked` already rejected this open: close the late connection
+        // instead of leaking it and overwriting a newer `dbPromise`.
+        if (settled) {
+          try {
+            db.close();
+          } catch {}
+          return;
+        }
+        settled = true;
         db.onclose = () => {
           this.dbPromise = null;
         };
@@ -184,11 +194,20 @@ class GearMusicDb {
 
       request.onerror = () => {
         this.dbPromise = null;
+        if (settled) return;
+        settled = true;
         reject(request.error);
       };
 
       request.onblocked = () => {
         this.dbPromise = null;
+        if (settled) return;
+        settled = true;
+        reject(
+          new Error(
+            "IndexedDB open blocked by another window; close it and retry",
+          ),
+        );
       };
     });
 
@@ -208,11 +227,20 @@ class GearMusicDb {
         const db = await this.open();
         return await new Promise<T>((resolve, reject) => {
           try {
+            let result: T;
             const tx = db.transaction(storeName, mode);
             const store = tx.objectStore(storeName);
-            tx.onerror = () => reject(tx.error);
-            tx.onabort = () => reject(new Error("tx aborted"));
-            operation(store).then(resolve, reject);
+            // Resolve only once IndexedDB commits: a request success alone
+            // does not guarantee the data survived.
+            tx.oncomplete = () => resolve(result);
+            tx.onerror = () => reject(tx.error ?? new Error("tx failed"));
+            tx.onabort = () => reject(tx.error ?? new Error("tx aborted"));
+            operation(store).then(
+              (value) => {
+                result = value;
+              },
+              reject,
+            );
           } catch (err) {
             reject(err);
           }

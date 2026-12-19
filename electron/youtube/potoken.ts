@@ -12,7 +12,7 @@ const IDLE_SHUTDOWN_MS = 30_000;
 const MINT_CACHE_LIMIT = 256;
 const N_CACHE_LIMIT = 1024;
 
-export type WorkerMethod = "mint" | "tv-session" | "solve-n";
+export type WorkerMethod = "mint" | "tv-session" | "solve-n" | "eval-player";
 
 interface PendingRequest {
   resolve: (value: unknown) => void;
@@ -243,6 +243,23 @@ export class PoTokenService {
     if (!result?.session) throw new Error("YouTube TV session failed");
     this.tvSession = { value: result.session, expiresAt: readExpiry(result) };
     return result.session;
+  }
+
+  async evalPlayer(
+    output: string,
+    n: string,
+    sp: string,
+    sig: string,
+    timeoutMs: number,
+  ): Promise<{ sig?: string; n?: string }> {
+    const result = await this.request(
+      "eval-player",
+      { output, n, sp, sig },
+      timeoutMs,
+    );
+    if (!result || typeof result !== "object")
+      throw new Error("YouTube player evaluation failed");
+    return result as { sig?: string; n?: string };
   }
 
   async solveN(

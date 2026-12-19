@@ -22,6 +22,60 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 const RELEASES_API: &str = "https://api.github.com/repos/INuxuI/GearMusic/releases/latest";
+const RELEASE_REPO: &str = "INuxuI/GearMusic";
+const MAX_INSTALLER_BYTES: u64 = 512 * 1024 * 1024;
+
+fn is_valid_version_tag(tag: &str) -> bool {
+    let Some(version) = tag.strip_prefix('v') else {
+        return false;
+    };
+    let core = version.split(['-', '+']).next().unwrap_or_default();
+    let parts: Vec<&str> = core.split('.').collect();
+    parts.len() == 3
+        && parts.iter().all(|part| {
+            !part.is_empty()
+                && part.len() <= 6
+                && part.chars().all(|value| value.is_ascii_digit())
+        })
+}
+
+fn is_safe_asset_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 200
+        && name != "."
+        && name != ".."
+        && !name.contains(['/', '\\', '\0', ':', '*', '?', '"', '<', '>', '|'])
+        && !name.contains("..")
+}
+
+fn is_valid_sha256(value: &str) -> bool {
+    value.len() == 64 && value.chars().all(|character| character.is_ascii_hexdigit())
+}
+
+fn is_trusted_asset_url(url: &str, tag: &str, name: &str) -> bool {
+    format!("https://github.com/{RELEASE_REPO}/releases/download/{tag}/{name}") == url
+}
+
+fn is_allowed_redirect_host(host: &str) -> bool {
+    let lower = host.to_ascii_lowercase();
+    lower == "github.com"
+        || lower == "api.github.com"
+        || lower.ends_with(".githubusercontent.com")
+}
+
+fn file_sha256(path: &std::path::Path) -> std::io::Result<String> {
+    let mut file = fs::File::open(path)?;
+    let mut hasher = Sha256::new();
+    let mut buffer = vec![0u8; 128 * 1024];
+    loop {
+        let read = file.read(&mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+    }
+    Ok(format!("{:x}", hasher.finalize()))
+}
 
 #[derive(Default)]
 struct Inner {
@@ -44,10 +98,11 @@ impl UpdaterState {
 #[derive(Clone)]
 struct PendingUpdate {
     version: String,
+    tag: String,
     url: String,
     file_name: String,
     size: u64,
-    sha256: Option<String>,
+    sha256: String,
 }
 
 #[derive(Deserialize)]
@@ -154,14 +209,38 @@ fn is_tauri_installer(name: &str) -> bool {
     lower.contains("_x64-setup") || lower.contains("_arm64-setup") || lower.contains("_x86-setup")
 }
 
+fn installer_suffix_for(arch: &str) -> &'static str {
+    match arch {
+        "aarch64" => "_arm64-setup",
+        "x86" => "_x86-setup",
+        _ => "_x64-setup",
+    }
+}
+
+/// Pick the installer for the architecture this binary was built for. A
+/// release publishes several installers; taking the first one installed the
+/// wrong architecture.
+fn find_installer<'a>(assets: &'a [GhAsset], arch: &str) -> Option<&'a GhAsset> {
+    let suffix = installer_suffix_for(arch);
+    assets.iter().find(|asset| {
+        is_tauri_installer(&asset.name)
+            && is_safe_asset_name(&asset.name)
+            && asset.name.to_ascii_lowercase().contains(suffix)
+    })
+}
+
 fn sha256sums_hash(
     client: &reqwest::blocking::Client,
     assets: &[GhAsset],
     file_name: &str,
+    tag: &str,
 ) -> Option<String> {
     let sums = assets
         .iter()
         .find(|asset| asset.name.eq_ignore_ascii_case("SHA256SUMS.txt"))?;
+    if !is_trusted_asset_url(&sums.browser_download_url, tag, &sums.name) {
+        return None;
+    }
     let text = client
         .get(&sums.browser_download_url)
         .send()
@@ -180,10 +259,7 @@ fn sha256sums_hash(
             continue;
         };
         let name = name.trim_start_matches('*');
-        if name == file_name
-            && hash.len() == 64
-            && hash.chars().all(|value| value.is_ascii_hexdigit())
-        {
+        if name == file_name && is_valid_sha256(hash) {
             return Some(hash.to_ascii_lowercase());
         }
     }
@@ -206,6 +282,15 @@ fn build_client(timeout: Duration) -> Result<reqwest::blocking::Client, String> 
         .timeout(timeout)
         // The harness proxy breaks HTTP/2; GitHub works fine over HTTP/1.1.
         .http1_only()
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            let url = attempt.url();
+            let host = url.host_str().unwrap_or_default();
+            if url.scheme() == "https" && is_allowed_redirect_host(host) {
+                attempt.follow()
+            } else {
+                attempt.stop()
+            }
+        }))
         .build()
         .map_err(|error| error.to_string())
 }
@@ -248,6 +333,9 @@ fn check_blocking(app: &AppHandle, state: &UpdaterState) -> UpdateCheck {
         Err(error) => return error_check(format!("Invalid release payload: {error}")),
     };
 
+    if !is_valid_version_tag(&release.tag_name) {
+        return error_check(format!("Release has an invalid tag: {}", release.tag_name));
+    }
     let latest = release.tag_name.trim_start_matches('v').to_string();
     let notes = release.body.clone();
     let remote_build = parse_build_marker(release.body.as_deref());
@@ -261,11 +349,7 @@ fn check_blocking(app: &AppHandle, state: &UpdaterState) -> UpdateCheck {
         };
     }
 
-    let Some(asset) = release
-        .assets
-        .iter()
-        .find(|asset| is_tauri_installer(&asset.name))
-    else {
+    let Some(asset) = find_installer(&release.assets, std::env::consts::ARCH) else {
         // The latest release has no Tauri installer. Offering an Electron
         // artifact would replace the Rust port with the upstream app.
         return UpdateCheck {
@@ -277,22 +361,53 @@ fn check_blocking(app: &AppHandle, state: &UpdaterState) -> UpdateCheck {
         };
     };
 
+    if !is_trusted_asset_url(&asset.browser_download_url, &release.tag_name, &asset.name) {
+        return error_check(format!(
+            "Release {latest} has an untrusted download URL for {}",
+            asset.name
+        ));
+    }
+    if asset.size == 0 || asset.size > MAX_INSTALLER_BYTES {
+        return error_check(format!(
+            "Release {latest} has an invalid size for {}",
+            asset.name
+        ));
+    }
+
+    // Never download an installer that cannot be verified: a missing digest is
+    // a broken release, not a reason to skip the check.
     let sha256 = asset
         .digest
         .as_deref()
         .and_then(|digest| digest.strip_prefix("sha256:"))
+        .filter(|value| is_valid_sha256(value))
         .map(|value| value.to_ascii_lowercase())
-        .or_else(|| sha256sums_hash(&client, &release.assets, &asset.name));
+        .or_else(|| sha256sums_hash(&client, &release.assets, &asset.name, &release.tag_name));
+    let Some(sha256) = sha256 else {
+        return error_check(format!(
+            "Release {latest} has no valid SHA-256 digest for {}",
+            asset.name
+        ));
+    };
 
     let pending = PendingUpdate {
         version: latest.clone(),
+        tag: release.tag_name.clone(),
         url: asset.browser_download_url.clone(),
         file_name: asset.name.clone(),
         size: asset.size,
         sha256,
     };
-    *state.inner.pending.lock().unwrap() = Some(pending);
-    *state.inner.downloaded.lock().unwrap() = None;
+    *state
+        .inner
+        .pending
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(pending);
+    *state
+        .inner
+        .downloaded
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
 
     let _ = app.emit(
         "updater:update-available",
@@ -332,13 +447,29 @@ fn emit_progress(app: &AppHandle, transferred: u64, total: u64, started: &Instan
 }
 
 fn download_blocking(app: &AppHandle, state: &UpdaterState) -> InstallResult {
-    let pending = state.inner.pending.lock().unwrap().clone();
+    let pending = state
+        .inner
+        .pending
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clone();
     let Some(pending) = pending else {
         return InstallResult {
             success: false,
             error: Some("No update available".into()),
         };
     };
+    if !is_safe_asset_name(&pending.file_name)
+        || !is_trusted_asset_url(&pending.url, &pending.tag, &pending.file_name)
+        || !is_valid_sha256(&pending.sha256)
+        || pending.size == 0
+        || pending.size > MAX_INSTALLER_BYTES
+    {
+        return InstallResult {
+            success: false,
+            error: Some("Prepared update metadata is invalid".into()),
+        };
+    }
 
     let dir = match app.path().app_data_dir() {
         Ok(dir) => dir.join("updates"),
@@ -426,6 +557,17 @@ fn download_blocking(app: &AppHandle, state: &UpdaterState) -> InstallResult {
         }
         hasher.update(&buffer[..read]);
         transferred += read as u64;
+        if transferred > pending.size || transferred > MAX_INSTALLER_BYTES {
+            drop(file);
+            let _ = fs::remove_file(&part);
+            return InstallResult {
+                success: false,
+                error: Some(format!(
+                    "Download exceeded the expected size of {} bytes",
+                    pending.size
+                )),
+            };
+        }
         if last_emit.elapsed() >= Duration::from_millis(200) {
             emit_progress(app, transferred, total, &started);
             last_emit = Instant::now();
@@ -447,14 +589,15 @@ fn download_blocking(app: &AppHandle, state: &UpdaterState) -> InstallResult {
             )),
         };
     }
-    if let Some(expected) = pending.sha256.as_deref() {
-        if !hash.eq_ignore_ascii_case(expected) {
-            let _ = fs::remove_file(&part);
-            return InstallResult {
-                success: false,
-                error: Some(format!("SHA256 mismatch: expected {expected}, got {hash}")),
-            };
-        }
+    if !hash.eq_ignore_ascii_case(&pending.sha256) {
+        let _ = fs::remove_file(&part);
+        return InstallResult {
+            success: false,
+            error: Some(format!(
+                "SHA256 mismatch: expected {}, got {hash}",
+                pending.sha256
+            )),
+        };
     }
 
     if target.exists() {
@@ -468,7 +611,11 @@ fn download_blocking(app: &AppHandle, state: &UpdaterState) -> InstallResult {
         };
     }
 
-    *state.inner.downloaded.lock().unwrap() = Some(target);
+    *state
+        .inner
+        .downloaded
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(target);
     let _ = app.emit(
         "updater:update-downloaded",
         serde_json::json!({ "version": pending.version }),
@@ -513,11 +660,43 @@ fn run_installer_elevated(path: &std::path::Path) -> Result<(), String> {
 }
 
 fn install(app: &AppHandle, state: &UpdaterState) -> bool {
-    let path = state.inner.downloaded.lock().unwrap().clone();
+    let path = state
+        .inner
+        .downloaded
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clone();
     let Some(path) = path else {
         return false;
     };
     if !path.is_file() {
+        return false;
+    }
+    let pending = state
+        .inner
+        .pending
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clone();
+    let Some(pending) = pending else {
+        return false;
+    };
+    // Re-check the file right before launching it so a tampered file left in
+    // the updates folder can never be executed.
+    let verified = file_sha256(&path)
+        .map(|hash| hash.eq_ignore_ascii_case(&pending.sha256))
+        .unwrap_or(false);
+    if !verified {
+        let _ = fs::remove_file(&path);
+        *state
+            .inner
+            .downloaded
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+        let _ = app.emit(
+            "updater:error",
+            serde_json::json!({ "message": "The downloaded update failed its integrity check." }),
+        );
         return false;
     }
 
@@ -677,8 +856,111 @@ mod tests {
     }
 
     #[test]
+    fn picks_the_installer_matching_the_build_architecture() {
+        let asset = |name: &str| GhAsset {
+            name: name.into(),
+            browser_download_url: format!("https://example.invalid/{name}"),
+            size: 0,
+            digest: None,
+        };
+        let assets = vec![
+            asset("GearMusic_0.2.13_arm64-setup.exe"),
+            asset("GearMusic_0.2.13_x64-setup.exe"),
+            asset("GearMusic_0.2.13_x86-setup.exe"),
+            asset("GearMusic-Setup-0.2.13.exe"),
+        ];
+
+        assert_eq!(
+            find_installer(&assets, "x86_64").map(|asset| asset.name.as_str()),
+            Some("GearMusic_0.2.13_x64-setup.exe")
+        );
+        assert_eq!(
+            find_installer(&assets, "aarch64").map(|asset| asset.name.as_str()),
+            Some("GearMusic_0.2.13_arm64-setup.exe")
+        );
+        assert_eq!(
+            find_installer(&assets, "x86").map(|asset| asset.name.as_str()),
+            Some("GearMusic_0.2.13_x86-setup.exe")
+        );
+        // Never fall back to another architecture's installer.
+        assert!(find_installer(&assets[..1], "x86_64").is_none());
+        assert!(find_installer(&assets[3..], "x86_64").is_none());
+    }
+
+    #[test]
     fn release_feed_targets_gear_music() {
         assert!(RELEASES_API.starts_with("https://api.github.com/repos/INuxuI/GearMusic/releases/"));
+    }
+
+    #[test]
+    fn validates_release_tags() {
+        assert!(is_valid_version_tag("v0.1.6"));
+        assert!(is_valid_version_tag("v1.0.0-beta.2"));
+        assert!(is_valid_version_tag("v0.2.13+build.4"));
+        assert!(!is_valid_version_tag("0.1.6"));
+        assert!(!is_valid_version_tag("v1.2"));
+        assert!(!is_valid_version_tag("v1.2.3.4"));
+        assert!(!is_valid_version_tag("vnext"));
+    }
+
+    #[test]
+    fn validates_asset_names_urls_and_digests() {
+        assert!(is_safe_asset_name("GearMusic_0.1.6_x64-setup.exe"));
+        assert!(is_safe_asset_name("SHA256SUMS.txt"));
+        assert!(!is_safe_asset_name("../evil.exe"));
+        assert!(!is_safe_asset_name("dir/evil.exe"));
+        assert!(!is_safe_asset_name("evil..exe"));
+        assert!(!is_safe_asset_name(""));
+
+        let name = "GearMusic_0.1.6_x64-setup.exe";
+        assert!(is_trusted_asset_url(
+            "https://github.com/INuxuI/GearMusic/releases/download/v0.1.6/GearMusic_0.1.6_x64-setup.exe",
+            "v0.1.6",
+            name
+        ));
+        assert!(!is_trusted_asset_url(
+            "https://github.com/attacker/GearMusic/releases/download/v0.1.6/GearMusic_0.1.6_x64-setup.exe",
+            "v0.1.6",
+            name
+        ));
+        assert!(!is_trusted_asset_url(
+            "http://github.com/INuxuI/GearMusic/releases/download/v0.1.6/GearMusic_0.1.6_x64-setup.exe",
+            "v0.1.6",
+            name
+        ));
+        assert!(!is_trusted_asset_url(
+            "https://github.com/INuxuI/GearMusic/releases/download/v0.1.5/GearMusic_0.1.6_x64-setup.exe",
+            "v0.1.6",
+            name
+        ));
+
+        assert!(is_valid_sha256(&"a".repeat(64)));
+        assert!(!is_valid_sha256(&"a".repeat(63)));
+        assert!(!is_valid_sha256(&"g".repeat(64)));
+    }
+
+    #[test]
+    fn only_follows_github_https_redirects() {
+        assert!(is_allowed_redirect_host("github.com"));
+        assert!(is_allowed_redirect_host("api.github.com"));
+        assert!(is_allowed_redirect_host("objects.githubusercontent.com"));
+        assert!(is_allowed_redirect_host("release-assets.githubusercontent.com"));
+        assert!(!is_allowed_redirect_host("github.com.evil.example"));
+        assert!(!is_allowed_redirect_host("example.com"));
+    }
+
+    #[test]
+    fn hashes_files_for_install_verification() {
+        let path = std::env::temp_dir().join(format!(
+            "gearmusic-update-hash-{}.bin",
+            std::process::id()
+        ));
+        fs::write(&path, b"abc").expect("write");
+        assert_eq!(
+            file_sha256(&path).expect("hash"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        let _ = fs::remove_file(&path);
     }
 
     #[test]

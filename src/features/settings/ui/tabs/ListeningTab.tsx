@@ -14,7 +14,12 @@ import {
   type PlaylistListeningStat,
   type TrackListeningStat,
 } from "@/features/stats";
-import { SettingRow, SettingSection } from "../controls";
+import {
+  SettingRow,
+  SettingSection,
+  SETTINGS_HERO_CLASS,
+  SETTINGS_PANEL_CLASS,
+} from "../controls";
 
 const SWATCHES = [
   "bg-text-primary",
@@ -48,11 +53,11 @@ function PlaylistRow({
   max: number;
 }) {
   return (
-    <div className="flex items-center gap-[12px] px-[16px] py-[9px]">
-      <span className="w-[14px] shrink-0 text-caption tabular-nums text-text-tertiary">
+    <div className="flex min-h-[44px] items-center gap-[11px] rounded-[12px] px-[10px] py-[6px] transition-colors hover:bg-fill">
+      <span className="w-[18px] shrink-0 text-center text-[12px] font-semibold tabular-nums text-text-tertiary">
         {rank}
       </span>
-      <span className="relative h-[34px] w-[34px] shrink-0 overflow-hidden rounded-control bg-border-alpha-14">
+      <span className="relative h-[36px] w-[36px] shrink-0 overflow-hidden rounded-[8px] bg-fill shadow-[0_3px_10px_rgba(0,0,0,0.35)]">
         {stat.coverUrl ? (
           <CoverImage
             src={stat.coverUrl}
@@ -90,11 +95,11 @@ function PlaylistRow({
 
 function TrackRow({ stat, rank }: { stat: TrackListeningStat; rank: number }) {
   return (
-    <div className="flex items-center gap-[12px] px-[16px] py-[9px]">
-      <span className="w-[14px] shrink-0 text-caption tabular-nums text-text-tertiary">
+    <div className="flex min-h-[44px] items-center gap-[11px] rounded-[12px] px-[10px] py-[6px] transition-colors hover:bg-fill">
+      <span className="w-[18px] shrink-0 text-center text-[12px] font-semibold tabular-nums text-text-tertiary">
         {rank}
       </span>
-      <span className="relative h-[34px] w-[34px] shrink-0 overflow-hidden rounded-control bg-border-alpha-14">
+      <span className="relative h-[36px] w-[36px] shrink-0 overflow-hidden rounded-[8px] bg-fill shadow-[0_3px_10px_rgba(0,0,0,0.35)]">
         {stat.coverUrl ? (
           <CoverImage
             src={stat.coverUrl}
@@ -196,7 +201,7 @@ export function ListeningTab({ searchQuery = "" }: { searchQuery?: string }) {
       {stats.totalMs > 0 ? (
         <>
           <div
-            className="flex flex-col gap-[18px] rounded-panel bg-fill-subtle p-[20px]"
+            className={`${SETTINGS_HERO_CLASS} flex flex-col gap-[18px] p-[18px]`}
             style={{ fontFamily: "var(--font-sf)" }}
           >
             <div className="flex items-start gap-[12px]">
@@ -239,7 +244,7 @@ export function ListeningTab({ searchQuery = "" }: { searchQuery?: string }) {
           </div>
 
           <SettingSection label={t("settings.listening.activity")}>
-            <div className="flex h-[96px] items-end gap-[8px] px-[16px] py-[12px]">
+            <div className="flex h-[96px] items-end gap-[8px] px-[12px] py-[12px]">
               {days.map((day) => (
                 <div
                   key={day.key}
@@ -265,7 +270,7 @@ export function ListeningTab({ searchQuery = "" }: { searchQuery?: string }) {
           </SettingSection>
         </>
       ) : (
-        <div className="flex flex-col items-center gap-[8px] rounded-panel bg-fill-subtle px-[20px] py-[36px] text-center">
+        <div className={`${SETTINGS_PANEL_CLASS} flex flex-col items-center gap-[8px] px-[20px] py-[36px] text-center`}>
           <p className="m-0 text-title font-[600] text-text-primary">
             {t("settings.listening.empty_title")}
           </p>

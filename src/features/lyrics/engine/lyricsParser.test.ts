@@ -47,6 +47,37 @@ describe("parseRawLyrics ttml", () => {
     );
   });
 
+  it("never emits NaN timings when a richsync line has no end time", () => {
+    const raw = JSON.stringify([
+      { ts: 1, te: 2, l: [{ c: "Hello", o: 1 }, { c: " world", o: 1.5 }] },
+      { ts: 3, l: [{ c: "No end", o: 3 }] },
+    ]);
+
+    const parsed = parseRawLyrics(raw, "richsync");
+
+    expect(parsed.syncedLines).toHaveLength(2);
+    for (const line of parsed.syncedLines) {
+      expect(Number.isNaN(line.timeMs)).toBe(false);
+      expect(Number.isNaN(line.durationMs)).toBe(false);
+      for (const word of line.words ?? []) {
+        expect(Number.isNaN(word.timeMs)).toBe(false);
+        expect(Number.isNaN(word.endMs)).toBe(false);
+      }
+    }
+    expect(parsed.syncedLines[1].durationMs).toBe(0);
+  });
+
+  it("skips richsync lines without a numeric start time", () => {
+    const raw = JSON.stringify([
+      { ts: 1, te: 2, l: [{ c: "Kept", o: 1 }] },
+      { te: 4, l: [{ c: "No start", o: 3 }] },
+    ]);
+
+    const parsed = parseRawLyrics(raw, "richsync");
+
+    expect(parsed.syncedLines.map((line) => line.text)).toEqual(["Kept"]);
+  });
+
   it("keeps timing for synced ttml", () => {
     const parsed = parseRawLyrics(syncedTtml, "ttml");
 

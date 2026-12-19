@@ -1,7 +1,6 @@
 import { defineConfig, loadEnv, type PluginOption } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import electron from "vite-plugin-electron/simple";
 import path from "path";
 import pkg from "./package.json" with { type: "json" };
 import { contentSecurityPolicyPlugin } from "./vite.csp.ts";
@@ -150,10 +149,6 @@ export default defineConfig(({ command, mode }) => {
   // Web-only mode is used by the Android PWA: no native bridge, no
   // single-instance lock, no Tauri window — the mobile shim replaces it.
   const webOnly = process.env.GEARMUSIC_WEB_ONLY === "1";
-  // Tauri sets TAURI_ENV_PLATFORM for its beforeDevCommand/beforeBuildCommand
-  // hooks. Keep the Electron plugin out of those runs so `tauri dev` does not
-  // spawn a second desktop app next to the webview.
-  const tauriBuild = Boolean(process.env.TAURI_ENV_PLATFORM);
   const plugins: PluginOption[] = [
     react(),
     tailwindcss(),
@@ -162,38 +157,6 @@ export default defineConfig(({ command, mode }) => {
 
   if (webOnly) {
     plugins.push(mobileProxyPlugin());
-  } else if (!tauriBuild) {
-    plugins.push(
-      electron({
-        main: {
-          entry: "electron/main.ts",
-          vite: {
-            define: {
-              __GEARMUSIC_CHANNEL__: JSON.stringify(
-                process.env.GEARMUSIC_CHANNEL ?? "production",
-              ),
-              __GEARMUSIC_FORCE_LOCAL_RENDERER__: JSON.stringify(
-                process.env.GEARMUSIC_FORCE_LOCAL_RENDERER === "1",
-              ),
-              __APP_BUILD_TIME__: JSON.stringify(new Date().toISOString()),
-            },
-          },
-        },
-        preload: {
-          input: "electron/preload.ts",
-          vite: {
-            build: {
-              rollupOptions: {
-                output: {
-                  format: "cjs",
-                  entryFileNames: "preload.cjs",
-                },
-              },
-            },
-          },
-        },
-      }),
-    );
   }
 
   return {

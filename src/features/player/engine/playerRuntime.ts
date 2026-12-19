@@ -4,7 +4,6 @@ import { log } from "@/shared/utils/logger";
 import { getRoomState } from "@/features/listenTogether/store";
 import { publishToRoom } from "@/features/listenTogether/roomClient";
 import type { RoomActionKind } from "@/features/listenTogether/types";
-import { telemetry } from "@/shared/telemetry";
 import { gearmusicDb, audioCache } from "@/shared/storage";
 import { isStandaloneAudioFile } from "@/shared/storage/audioFormat";
 import type { Track } from "@/shared/types";
@@ -459,18 +458,7 @@ export class PlayerRuntime {
       if (this.recoveryHoldUntilMs === null) this.recoveryAttempts = 0;
       this.applyPlaybackRateAndPitch();
 
-      if (this.stallStartTime !== null) {
-        const stallDurationMs = Math.round(
-          performance.now() - this.stallStartTime,
-        );
-        if (stallDurationMs > 400) {
-          telemetry.trackPlaybackHealth("STALL_BUFFERING", {
-            trackId: this.currentTrackId || undefined,
-            stallDurationMs,
-          });
-        }
-        this.stallStartTime = null;
-      }
+      this.stallStartTime = null;
 
       if (!this.currentTrackId || audioEl.paused) return;
       const currentStatus = usePlayerStore.getState().status;
@@ -509,24 +497,6 @@ export class PlayerRuntime {
         audioEl.src,
       );
       log("red", "audio", `error (code ${code}): ${message}`);
-
-      const isDecode =
-        code ===
-          (typeof MediaError !== "undefined"
-            ? MediaError.MEDIA_ERR_DECODE
-            : 3) ||
-        code ===
-          (typeof MediaError !== "undefined"
-            ? MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED
-            : 4);
-
-      if (isDecode) {
-        telemetry.trackPlaybackHealth("MEDIA_DECODE_ERROR", {
-          trackId: this.currentTrackId || undefined,
-          errorMessage: message,
-          details: { mediaErrorCode: code },
-        });
-      }
 
       if (this.attachedFromGearMusic) {
         this.attachedFromGearMusic = false;
@@ -886,6 +856,8 @@ export class PlayerRuntime {
       this.preloadingPromise = null;
     }
 
+    if (epoch !== this.loadEpoch) return;
+
     this.loadAbortController?.abort();
     const controller = new AbortController();
     this.loadAbortController = controller;
@@ -1049,14 +1021,6 @@ export class PlayerRuntime {
         this.cacheAudioInBackground(track, stream, bgCacheController.signal);
       }
       logNowPlaying(track, false, audioStartLatencyMs);
-
-      telemetry.trackPlaybackHealth("INIT_LATENCY", {
-        trackId: track.id,
-        codec: streamCodec,
-        bitrate: streamBitrate,
-        timeToFirstByteMs: this.ttfbMs,
-        audioStartLatencyMs,
-      });
     } catch (error) {
       if (epoch !== this.loadEpoch || controller.signal.aborted) {
         return;
@@ -1097,14 +1061,6 @@ export class PlayerRuntime {
       console.error("[LoadAndPlayError]", track.id, error);
       log("red", "playback", `failed: ${message}`);
       usePlayerStore.getState().setStatus("error", message);
-
-      telemetry
-        .reportError(error, {
-          action: "playback_failed",
-          trackId: track.id,
-          title: track.title,
-        })
-        .catch(() => {});
 
       this.onError?.({ trackId: track.id, message });
     } finally {

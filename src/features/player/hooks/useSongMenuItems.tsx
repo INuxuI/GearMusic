@@ -8,7 +8,6 @@ import {
   LuTrash2,
   LuFolderPlus,
   LuEraser,
-  LuRefreshCw,
 } from "react-icons/lu";
 import { ShareForwardLine } from "@mingcute/react";
 import type { DropdownMenuItem } from "@/shared/ui/DropdownMenu";
@@ -23,7 +22,6 @@ import { buildShareUrl } from "@/shared/utils/share";
 import { isLocalTrackId } from "@/shared/media/local";
 import { useIsTrackCached } from "@/features/library/cached/hooks/useIsTrackCached";
 import { removeTrackFromCache } from "@/shared/utils/cacheManager";
-import { useTrackSourceModalStore } from "../store/trackSourceModalStore";
 
 const CLOUD_ONLY_ITEMS = new Set([
   "start-radio",
@@ -112,27 +110,6 @@ export function useSongMenuItems(ctx: SongMenuContext): DropdownMenuItem[] {
       });
     }
   }, [id, searchType, title, artists, t]);
-
-  const changeVersionItem = useMemo<DropdownMenuItem | null>(
-    () =>
-      isTrack && id && !isLocalTrackId(id)
-        ? {
-            id: "change-version",
-            label: t("player.change_version"),
-            icon: <LuRefreshCw size={15} />,
-            onClick: () =>
-              useTrackSourceModalStore.getState().open({
-                id,
-                title,
-                artists,
-                coverUrl,
-                durationMs: durationMs ?? 0,
-                playCount: 0,
-              }),
-          }
-        : null,
-    [isTrack, id, t, title, artists, coverUrl, durationMs],
-  );
 
   const removeLocalItem = useMemo<DropdownMenuItem | null>(
     () =>
@@ -246,7 +223,6 @@ export function useSongMenuItems(ctx: SongMenuContext): DropdownMenuItem[] {
             icon: <ShareForwardLine size={15} />,
             onClick: handleShare,
           },
-          ...(changeVersionItem ? [changeVersionItem] : []),
           removeLocalItem ?? {
             id: "remove-from-playlist",
             label: t("common.remove_from_playlist"),
@@ -341,7 +317,6 @@ export function useSongMenuItems(ctx: SongMenuContext): DropdownMenuItem[] {
           icon: <ShareForwardLine size={15} />,
           onClick: handleShare,
         },
-        ...(changeVersionItem ? [changeVersionItem] : []),
         ...(removeLocalItem ? [removeLocalItem] : []),
         ...(onRemoveFromQueue
           ? [
@@ -394,7 +369,6 @@ export function useSongMenuItems(ctx: SongMenuContext): DropdownMenuItem[] {
     playlistTitle,
     onRemoveFromQueue,
     removeLocalItem,
-    changeVersionItem,
     liked,
     handleLike,
     handleShare,

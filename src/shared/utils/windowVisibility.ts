@@ -16,6 +16,10 @@ function ensureSubscribed(): void {
   window.gearmusicElectron?.onWindowStateChange?.((state) => {
     applyWindowVisibility(state.isVisible !== false);
   });
+  window.gearmusicElectron
+    ?.getWindowState?.()
+    .then((state) => applyWindowVisibility(state.isVisible !== false))
+    .catch(() => {});
 }
 
 export function isWindowVisible(): boolean {

@@ -25,7 +25,10 @@ import {
   AlbumFill,
   PlaylistFill,
 } from "@mingcute/react";
-import Header from "./Header";
+import Header, {
+  SEARCH_PILL_LAYOUT_ID,
+  SEARCH_PILL_MORPH,
+} from "./Header";
 import Sidebar from "./Sidebar";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { pushMobileOverlay } from "@/mobile/backNavigation";
@@ -39,6 +42,9 @@ import { FullscreenRouteContext } from "../fullscreenRouteContext";
 import DynamicBlurBackground from "./DynamicBlurBackground";
 import { useGlobalShortcuts } from "../hooks/useGlobalShortcuts";
 import { useDisableButtonFocus } from "../hooks/useDisableButtonFocus";
+import { useSidebarCollapsed } from "../hooks/useSidebarCollapsed";
+import { useQueueDrawerStore } from "@/features/player/store/queueDrawerStore";
+import { useLocalProfile } from "@/features/profile/store/localProfileStore";
 import { useWindowPresence } from "../hooks/useWindowPresence";
 import { useWindowState } from "../hooks/useWindowState";
 import {
@@ -51,7 +57,6 @@ import {
 import { mediaUrl, toClientTrack, toMaxQualityAvatarUrl } from "@/shared/api";
 import { playerEngine } from "@/features/player/engine/playerEngine";
 import { usePlayerStore } from "@/features/player/store/playerStore";
-import { useTrackSourceModalStore } from "@/features/player/store/trackSourceModalStore";
 import MiniPlayer from "@/features/player/ui/MiniPlayer";
 import SearchResultsList from "@/features/search/ui/SearchResultsList";
 import { SearchHistoryList, useSearchHistoryStore } from "@/features/search";
@@ -96,11 +101,6 @@ const ImportReviewModal = lazy(
 const CreatePlaylistModal = lazy(
   () => import("@/features/library/ui/modals/CreatePlaylistModal"),
 );
-const TrackSourceModal = lazy(() =>
-  import("@/features/player/ui/TrackSourceModal").then((module) => ({
-    default: module.TrackSourceModal,
-  })),
-);
 
 // Overlays mount on first open, then stay mounted so their close animations
 // and local state keep working exactly like before.
@@ -124,7 +124,6 @@ interface AppFrameProps {
 }
 
 const RIGHT_DRAWER_WIDTH = 440;
-const SIDEBAR_WIDTH = 52;
 const SHELL_EDGE_GAP = 6;
 const SEARCH_QUERY_CACHE_TTL_MS = 60_000;
 const LEGACY_LAYOUT_STORAGE_KEYS = [
@@ -147,9 +146,6 @@ const AppOverlays = memo(function AppOverlays() {
   const importLikesOpen = useModalStore((state) => state.importLikesOpen);
   const importReviewOpen = useModalStore((state) => state.importReviewOpen);
   const createPlaylistOpen = useModalStore((state) => state.createPlaylistOpen);
-  const trackSourceOpen = useTrackSourceModalStore(
-    (state) => state.track !== null,
-  );
   const [settingsMounted, setSettingsMounted] = useState(false);
 
   // Load the settings bundle on first open, then keep it mounted so its close
@@ -187,9 +183,6 @@ const AppOverlays = memo(function AppOverlays() {
           <SettingsModal />
         </Suspense>
       )}
-      <DeferredOverlay open={trackSourceOpen}>
-        <TrackSourceModal />
-      </DeferredOverlay>
       <UpdateModal />
       <YoutubeSignInNotice />
       {/* cloudflare's check when the edge challenges an api call after sign-in;
@@ -224,6 +217,15 @@ export default function AppFrame({ children }: AppFrameProps) {
   const openSettings = useModalStore((state) => state.openSettings);
   const offline = useOfflineModeStore((state) => state.offline);
 
+  const {
+    collapsed: sidebarCollapsed,
+    toggle: toggleSidebar,
+    width: sidebarWidth,
+  } = useSidebarCollapsed();
+  const sidebarEase = "ease-[cubic-bezier(0.22,1,0.36,1)]";
+  const homeNickname = useLocalProfile((state) => state.nickname);
+  const showDashboardSearch =
+    (pathname === "/" || pathname === "/home") && Boolean(homeNickname?.trim());
   const isMobile =
     typeof document !== "undefined" &&
     document.documentElement.classList.contains("mobile-mode");
@@ -231,7 +233,17 @@ export default function AppFrame({ children }: AppFrameProps) {
   useStatsSync();
   useLiveStatusPublisher();
   const [searchQuery, setSearchQuery] = useState("");
-  const [queuePopupOpen, setQueuePopupOpen] = useState(false);
+  const queuePopupOpen = useQueueDrawerStore((state) => state.open);
+  const setQueuePopupOpen = useCallback(
+    (value: boolean | ((current: boolean) => boolean)) => {
+      const store = useQueueDrawerStore.getState();
+      const next = typeof value === "function" ? value(store.open) : value;
+      if (next === store.open) return;
+      if (next) store.openQueue();
+      else store.closeQueue();
+    },
+    [],
+  );
   const fullscreenPlayerOpen = usePlayerStore((state) => state.fullscreen);
   const setFullscreenPlayerOpen = usePlayerStore(
     (state) => state.setFullscreen,
@@ -266,13 +278,16 @@ export default function AppFrame({ children }: AppFrameProps) {
     }
   }, []);
 
-  const handleQueuePopupToggle = useCallback((open: boolean) => {
-    setQueuePopupOpen(open);
-  }, []);
+  const handleQueuePopupToggle = useCallback(
+    (open: boolean) => {
+      setQueuePopupOpen(open);
+    },
+    [setQueuePopupOpen],
+  );
 
   const handleQueuePopupToggleRequest = useCallback(() => {
     setQueuePopupOpen((current) => !current);
-  }, []);
+  }, [setQueuePopupOpen]);
 
   const shouldShowMiniPlayer = useSyncExternalStore(
     playerEngine.subscribe,
@@ -452,8 +467,14 @@ export default function AppFrame({ children }: AppFrameProps) {
     }
   }, [isFullscreenPlayer, hasCurrentTrack, handleCloseFullscreen]);
 
-  const openRightPanel = useCallback(() => setQueuePopupOpen(true), []);
-  const closeRightPanel = useCallback(() => setQueuePopupOpen(false), []);
+  const openRightPanel = useCallback(
+    () => setQueuePopupOpen(true),
+    [setQueuePopupOpen],
+  );
+  const closeRightPanel = useCallback(
+    () => setQueuePopupOpen(false),
+    [setQueuePopupOpen],
+  );
 
   const isBackNavigableRoute =
     pathname === "/artist" ||
@@ -704,7 +725,7 @@ export default function AppFrame({ children }: AppFrameProps) {
       setQueuePopupOpen(false);
       closeSearch();
     }
-  }, [isFullscreenPlayer, closeSearch]);
+  }, [isFullscreenPlayer, closeSearch, setQueuePopupOpen]);
 
   useEffect(() => {
     const onGlobalPointerDown = (event: MouseEvent) => {
@@ -929,15 +950,39 @@ export default function AppFrame({ children }: AppFrameProps) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.22, ease: "easeOut" }}
-            className="absolute left-[64px] right-1.5 top-1.5 z-[45]"
+            style={{ left: isMobile ? 0 : sidebarWidth + SHELL_EDGE_GAP }}
+            className={cn(
+              "absolute right-1.5 top-1.5 z-[45] transition-[left] duration-[240ms]",
+              sidebarEase,
+            )}
           >
             <Header
               searchOpen={searchOpen}
               onSearchToggle={handleSearchToggle}
+              showSearch={showDashboardSearch}
             />
           </motion.div>
         )}
       </AnimatePresence>
+
+      {!isMobile && (
+        <aside
+          ref={sidebarRef}
+          style={{ width: sidebarWidth }}
+          className={cn(
+            "absolute bottom-1.5 left-1.5 top-1.5 z-[49] flex flex-col transition-[width] duration-[240ms]",
+            sidebarEase,
+            fullscreenPlayerOpen && fullscreenEffectsReady && "invisible",
+          )}
+        >
+          <Sidebar
+            searchOpen={searchOpen}
+            onSearchToggle={handleSearchToggle}
+            collapsed={sidebarCollapsed}
+            onToggleCollapsed={toggleSidebar}
+          />
+        </aside>
+      )}
 
       <div
         className={cn(
@@ -945,17 +990,16 @@ export default function AppFrame({ children }: AppFrameProps) {
           fullscreenPlayerOpen && fullscreenEffectsReady && "invisible",
         )}
       >
-        <aside
-          ref={sidebarRef}
-          className={`w-[52px] shrink-0 z-[45] relative flex flex-col ${
-            isMobile ? "!hidden" : ""
-          }`}
-        >
-          <Sidebar
-            searchOpen={searchOpen}
-            onSearchToggle={handleSearchToggle}
+        {!isMobile && (
+          <div
+            aria-hidden="true"
+            style={{ width: sidebarWidth }}
+            className={cn(
+              "shrink-0 transition-[width] duration-[240ms]",
+              sidebarEase,
+            )}
           />
-        </aside>
+        )}
 
         <div className="flex-1 flex flex-col min-w-0 h-full relative gap-1.5 overflow-hidden">
           <main
@@ -1088,21 +1132,23 @@ export default function AppFrame({ children }: AppFrameProps) {
           <motion.div
             key="search-popup-wrapper"
             ref={searchPopupRef}
-            initial={{ opacity: 0, y: -12, scale: 0.99 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -12, scale: 0.99 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             className={`absolute right-0 z-[60] flex flex-col items-center pointer-events-none ${
               isMobile ? "px-[12px] pt-[10px]" : "pt-[54px]"
             }`}
             style={{
-              left: isMobile ? 0 : SIDEBAR_WIDTH + SHELL_EDGE_GAP,
+              left: isMobile ? 0 : sidebarWidth + SHELL_EDGE_GAP,
               right: isMobile ? 0 : SHELL_EDGE_GAP,
               top: isMobile ? 0 : 6,
               ...(isMobile ? { bottom: 0 } : {}),
             }}
           >
-            <div
+            <motion.div
+              layoutId={isMobile ? undefined : SEARCH_PILL_LAYOUT_ID}
+              transition={SEARCH_PILL_MORPH}
               className={`pointer-events-auto flex items-center gap-[12px] bg-bg-panel border border-border-primary/50 ${
                 isMobile
                   ? "w-full h-[52px] rounded-[16px] px-[16px]"
@@ -1152,7 +1198,7 @@ export default function AppFrame({ children }: AppFrameProps) {
                     runSearchNow();
                   }
                 }}
-                className="w-full flex-1 bg-transparent border-none outline-none text-text-primary text-[16px] placeholder:text-text-tertiary font-[400] tracking-tight"
+                className="w-full flex-1 bg-transparent border-none outline-none text-text-primary text-[16px] placeholder:text-text-tertiary font-[400] tracking-tight [&:placeholder-shown]:[caret-animation:manual]"
                 style={{
                   lineHeight: "1.2",
                 }}
@@ -1178,7 +1224,7 @@ export default function AppFrame({ children }: AppFrameProps) {
                   </motion.button>
                 )}
               </AnimatePresence>
-            </div>
+            </motion.div>
 
             <AnimatePresence mode="wait">
               {hasSearchQuery ? (

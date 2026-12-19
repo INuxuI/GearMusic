@@ -6,7 +6,7 @@ import {
   type DiscordStatusDisplayType,
 } from "@/features/discord";
 import { ToggleSwitch, MenuSelect } from "@/shared/ui";
-import { SettingRow, SettingSection } from "../controls";
+import { SettingRow, SettingSection, SETTINGS_PANEL_CLASS } from "../controls";
 
 export function DiscordTab({ searchQuery }: { searchQuery?: string }) {
   const { t } = useTranslation();
@@ -51,8 +51,12 @@ export function DiscordTab({ searchQuery }: { searchQuery?: string }) {
   }, []);
 
   return (
-    <div className="flex flex-col gap-[28px]">
-      {!searchQuery?.trim() && <DiscordAccountCard />}
+    <div className="flex flex-col gap-[20px]">
+      {!searchQuery?.trim() && (
+        <div className={SETTINGS_PANEL_CLASS}>
+          <DiscordAccountCard />
+        </div>
+      )}
 
       {/* Main enable switch */}
       <SettingSection>

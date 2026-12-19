@@ -30,7 +30,6 @@ import {
   signCoverUrl,
   signRequest,
   signMonitorRequest,
-  signRawPayload,
   setDevSigningSecret,
   syncServerTime,
   getServerTimeOffset,
@@ -1812,22 +1811,6 @@ if (!gotTheLock) {
             err,
           );
           return { error: String(err?.message || err) };
-        }
-      },
-    );
-
-    handleTrusted(
-      "signer:sign-raw-payload",
-      (_event, payload: number[] | Uint8Array) => {
-        try {
-          const buf = Buffer.from(payload);
-          return signRawPayload(buf);
-        } catch (err) {
-          console.error(
-            "\x1b[41;37m signer \x1b[0m signRawPayload error:",
-            err,
-          );
-          return "";
         }
       },
     );
